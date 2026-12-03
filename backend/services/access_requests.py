@@ -168,4 +168,23 @@ def review_request(user, request_id, approve, comment=''):
             acl.permission = 'view'
             acl.granted_by = user.id
     db.session.flush()
+
+    from .notifications import notify
+
+    if approve:
+        notify(
+            request.user_id,
+            'access_approved',
+            '访问申请已批准',
+            f'你对“{node.name}”的访问申请已批准，已授予查看权限。',
+            f'/nodes/{node.id}',
+        )
+    else:
+        notify(
+            request.user_id,
+            'access_rejected',
+            '访问申请被驳回',
+            request.review_comment or f'你对“{node.name}”的访问申请被驳回。',
+            f'/nodes/{node.id}',
+        )
     return request

@@ -11,6 +11,7 @@ from .table_meta import TableMeta, TableField
 from .attachment import Attachment
 from .document import Document, DocumentVersion
 from .access_request import AccessRequest
+from .notification import Notification
 
 __all__ = [
     'User', 'File', 'TableMetadata', 'TableAccess',
@@ -20,4 +21,5 @@ __all__ = [
     'TableMeta', 'TableField', 'Attachment',
     'Document', 'DocumentVersion',
     'AccessRequest',
+    'Notification',
 ]

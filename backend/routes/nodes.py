@@ -265,6 +265,16 @@ def grant_acl(node_id):
         },
         user=user,
     )
+    if principal_type == 'user':
+        from ..services.notifications import notify
+
+        notify(
+            int(principal_id),
+            'permission_granted',
+            '获得新权限',
+            f'你获得了“{g.current_node.name}”的 {permission} 权限。',
+            f'/nodes/{node_id}',
+        )
     db.session.commit()
     return jsonify({'message': '授权成功'}), 201
 

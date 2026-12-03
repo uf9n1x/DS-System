@@ -137,6 +137,7 @@ def _register_blueprints(app):
     from .routes.documents import bp as documents_bp
     from .routes.files import bp as files_bp
     from .routes.nodes import bp as nodes_bp
+    from .routes.notifications import bp as notifications_bp
     from .routes.recycle_bin import bp as recycle_bin_bp
     from .routes.search import bp as search_bp
     from .routes.tables import bp as tables_bp
@@ -150,6 +151,7 @@ def _register_blueprints(app):
     app.register_blueprint(documents_bp)
     app.register_blueprint(files_bp)
     app.register_blueprint(nodes_bp)
+    app.register_blueprint(notifications_bp)
     app.register_blueprint(recycle_bin_bp)
     app.register_blueprint(search_bp)
     app.register_blueprint(tables_bp)
