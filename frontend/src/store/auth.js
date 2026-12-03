@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import axios from 'axios'
+import client from '../api/client'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -20,7 +20,7 @@ export const useAuthStore = defineStore('auth', {
       this.error = null
       
       try {
-        const response = await axios.post('/auth/login', {
+        const response = await client.post('/auth/login', {
           username,
           password
         })
@@ -46,7 +46,7 @@ export const useAuthStore = defineStore('auth', {
       this.error = null
       
       try {
-        const response = await axios.post('/auth/register', {
+        const response = await client.post('/auth/register', {
           username,
           password,
           email
@@ -67,7 +67,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         // 检查是否有token，如果没有则不发送请求
         if (this.token) {
-          await axios.post('/auth/logout')
+          await client.post('/auth/logout')
         }
       } catch (error) {
         // 忽略错误，因为即使请求失败，我们也需要清除登录状态
@@ -86,7 +86,7 @@ export const useAuthStore = defineStore('auth', {
       this.isLoading = true
       
       try {
-        const response = await axios.get('/auth/me')
+        const response = await client.get('/auth/me')
         
         // 更新用户信息到localStorage和state
         const user = response.data.user
