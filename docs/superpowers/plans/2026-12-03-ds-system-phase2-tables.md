@@ -3775,7 +3775,7 @@ def register_hooks():
 - Produces: `/api/tables` 下全部端点（见规格 13.3）
 - Produces: `purge_table_nodes(nodes)` 回收站物理清理处理器
 
-- [ ] **Step 1: 写失败的 API 测试**
+- [x] **Step 1: 写失败的 API 测试**
 
 `tests/test_tables_api.py`：
 
@@ -4066,7 +4066,7 @@ def test_non_admin_cannot_create_root_table(client, login, make_user):
     assert response.status_code in (403, 400)
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_tables_api.py -v
@@ -4074,7 +4074,7 @@ def test_non_admin_cannot_create_root_table(client, login, make_user):
 
 预期：`ModuleNotFoundError: No module named 'backend.routes.tables'`。
 
-- [ ] **Step 3: 实现资料表路由**
+- [x] **Step 3: 实现资料表路由**
 
 `backend/routes/tables.py`：
 
@@ -4477,7 +4477,7 @@ from .routes.tables import bp as tables_bp
 app.register_blueprint(tables_bp)
 ```
 
-- [ ] **Step 4: 接入回收站物理清理**
+- [x] **Step 4: 接入回收站物理清理**
 
 在 `backend/services/recycle_bin.py` 末尾追加：
 
@@ -4508,7 +4508,7 @@ def purge_table_nodes(nodes):
 register_purge_handler('table', purge_table_nodes)
 ```
 
-- [ ] **Step 5: 写第二阶段迁移脚本**
+- [x] **Step 5: 写第二阶段迁移脚本**
 
 `backend/scripts/migrate_phase2.py`：
 
@@ -4567,7 +4567,7 @@ if __name__ == '__main__':
     sys.exit(main())
 ```
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_tables_api.py -v
@@ -4575,7 +4575,7 @@ if __name__ == '__main__':
 
 预期：10 passed。
 
-- [ ] **Step 7: 全量回归**
+- [x] **Step 7: 全量回归**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
