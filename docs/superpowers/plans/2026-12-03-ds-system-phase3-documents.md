@@ -1963,7 +1963,7 @@ register_purge_handler('document', purge_document_nodes)
 - Produces: `global_search(user, keyword, limit=20) -> dict`
 - Produces: `GET /api/search?q=`
 
-- [ ] **Step 1: 写失败的搜索测试**
+- [x] **Step 1: 写失败的搜索测试**
 
 `tests/test_search_documents.py`：
 
@@ -2037,10 +2037,10 @@ def test_search_documents_hides_confidential(app, db_session, make_user):
     admin = make_user('admin', role='admin')
     user = make_user('bob')
     parent = create_node(db_session, '项目', is_confidential=True)
-    create_document(admin, parent.id, '机密报告', b'机密正文', 'a.txt')
+    create_document(admin, parent.id, '受保护报告', '受保护正文'.encode(), 'a.txt')
     db_session.commit()
 
-    assert search_documents(user, '机密') == []
+    assert search_documents(user, '受保护') == []
 
 
 def test_global_search_groups_by_type(app, db_session, make_user):
@@ -2098,7 +2098,7 @@ def create_node_from_api(client, headers, name):
     return response.get_json()['node']
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_search_documents.py -v
@@ -2106,7 +2106,7 @@ def create_node_from_api(client, headers, name):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.search'`。
 
-- [ ] **Step 3: 实现搜索服务**
+- [x] **Step 3: 实现搜索服务**
 
 `backend/services/search.py`：
 
@@ -2315,7 +2315,7 @@ def global_search(user, keyword, limit=20):
     }
 ```
 
-- [ ] **Step 4: 实现搜索路由**
+- [x] **Step 4: 实现搜索路由**
 
 `backend/routes/search.py`：
 
@@ -2352,7 +2352,7 @@ from .routes.search import bp as search_bp
 app.register_blueprint(search_bp)
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_search_documents.py -v
@@ -2360,7 +2360,7 @@ app.register_blueprint(search_bp)
 
 预期：8 passed。
 
-- [ ] **Step 6: 检查点**
+- [x] **Step 6: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
