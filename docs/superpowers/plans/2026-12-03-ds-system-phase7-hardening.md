@@ -189,7 +189,7 @@ git commit -m "refactor(core): 阶段七 Task1 删除一期旧路由与旧模型
 - Produces: `cleanup_legacy.py --yes`，只删除 `files`、`table_access`、`table_metadata` 三张已知旧表。
 - Produces: `init_db.py --check`，打印当前表清单与旧表残留。
 
-- [ ] **Step 1: 写失败的 schema 测试**
+- [x] **Step 1: 写失败的 schema 测试**
 
 `tests/test_schema_cleanup.py`：
 
@@ -218,7 +218,7 @@ def test_cleanup_script_only_targets_known_tables():
     assert targets == {'files', 'table_access', 'table_metadata'}
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_schema_cleanup.py -v
@@ -226,7 +226,7 @@ def test_cleanup_script_only_targets_known_tables():
 
 预期：测试库仍存在旧表或模块不存在。
 
-- [ ] **Step 3: 修复迁移与初始化**
+- [x] **Step 3: 修复迁移与初始化**
 
 要求：
 
@@ -243,7 +243,7 @@ def test_cleanup_script_only_targets_known_tables():
    - 只对 `ds_system` 执行。
 4. 生产库清理前必须先执行一次备份，脚本提示 `backup_cli` 命令。
 
-- [ ] **Step 4: 在测试库验证**
+- [x] **Step 4: 在测试库验证**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_schema_cleanup.py -v
@@ -251,7 +251,7 @@ def test_cleanup_script_only_targets_known_tables():
 
 预期：2 passed。
 
-- [ ] **Step 5: 手动验证 `--check`**
+- [x] **Step 5: 手动验证 `--check`**
 
 ```powershell
 .venv\Scripts\python.exe -m backend.scripts.init_db --check
@@ -259,7 +259,7 @@ def test_cleanup_script_only_targets_known_tables():
 
 预期：输出当前表清单，并明确提示旧表是否存在。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add backend/scripts/migrate_phase2.py backend/scripts/init_db.py backend/scripts/cleanup_legacy.py tests/test_schema_cleanup.py
