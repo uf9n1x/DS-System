@@ -2666,7 +2666,7 @@ npm run build
 - Consumes: `adminApi`、`nodesApi.aclPanel`、`nodesApi.grantAcl`、`nodesApi.revokeAcl`、`nodesApi.explain`
 - Produces: 用户审核/停用/重置密码、组管理、审计筛选、回收站恢复/彻底删除、授权面板
 
-- [ ] **Step 1: 实现授权面板**
+- [x] **Step 1: 实现授权面板**
 
 `frontend/src/components/AclPanel.vue`：
 
@@ -2846,7 +2846,7 @@ onMounted(load)
 </style>
 ```
 
-- [ ] **Step 2: 在分类页挂授权入口**
+- [x] **Step 2: 在分类页挂授权入口**
 
 在 `CategoryView.vue` 的操作区增加按钮：
 
@@ -2875,7 +2875,7 @@ import AclPanel from '../components/AclPanel.vue'
 const aclVisible = ref(false)
 ```
 
-- [ ] **Step 3: 实现用户管理页**
+- [x] **Step 3: 实现用户管理页**
 
 `frontend/src/views/AdminUsersView.vue`：
 
@@ -2993,7 +2993,7 @@ onMounted(load)
 </style>
 ```
 
-- [ ] **Step 4: 实现用户组页**
+- [x] **Step 4: 实现用户组页**
 
 `frontend/src/views/AdminGroupsView.vue`：
 
@@ -3116,7 +3116,7 @@ onMounted(load)
 </style>
 ```
 
-- [ ] **Step 5: 实现审计与回收站页**
+- [x] **Step 5: 实现审计与回收站页**
 
 `frontend/src/views/AuditLogView.vue`：
 
@@ -3289,7 +3289,7 @@ onMounted(load)
 </script>
 ```
 
-- [ ] **Step 6: 编译验证**
+- [x] **Step 6: 编译验证**
 
 ```powershell
 npm run build
