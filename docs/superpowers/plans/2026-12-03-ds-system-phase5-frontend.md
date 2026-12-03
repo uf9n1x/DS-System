@@ -2127,7 +2127,7 @@ npm run build
 - Consumes: `documentsApi`、`searchApi`、`/notifications`
 - Produces: 文档预览/版本/回滚/内置编辑、搜索结果分组、通知列表与已读
 
-- [ ] **Step 1: 实现文档与通知 store**
+- [x] **Step 1: 实现文档与通知 store**
 
 `frontend/src/store/document.js`：
 
@@ -2207,7 +2207,7 @@ export const useNotificationStore = defineStore('notification', {
 })
 ```
 
-- [ ] **Step 2: 实现文档页**
+- [x] **Step 2: 实现文档页**
 
 `frontend/src/views/DocumentView.vue`：
 
@@ -2430,7 +2430,7 @@ onMounted(load)
 </style>
 ```
 
-- [ ] **Step 3: 实现搜索页**
+- [x] **Step 3: 实现搜索页**
 
 `frontend/src/views/SearchView.vue`：
 
@@ -2553,7 +2553,7 @@ onMounted(() => { if (keyword.value) search() })
 </style>
 ```
 
-- [ ] **Step 4: 实现通知页并接上铃铛**
+- [x] **Step 4: 实现通知页并接上铃铛**
 
 `frontend/src/views/NotificationsView.vue`：
 
@@ -2642,7 +2642,7 @@ onMounted(() => store.load())
       },
 ```
 
-- [ ] **Step 5: 编译验证**
+- [x] **Step 5: 编译验证**
 
 ```powershell
 npm run build
