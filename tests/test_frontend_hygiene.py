@@ -58,3 +58,15 @@ def test_deleted_modules_are_not_referenced():
         if any(name in text for name in names):
             offenders.append(str(path.relative_to(SRC)))
     assert offenders == []
+
+
+def test_no_native_browser_dialogs():
+    """交互反馈统一走 toast / 弹层，不能再用原生 alert/confirm/prompt。"""
+    offenders = []
+    for path in SRC.rglob('*'):
+        if path.suffix not in {'.js', '.vue'}:
+            continue
+        text = path.read_text(encoding='utf-8')
+        if re.search(r'window\.(alert|confirm|prompt)', text):
+            offenders.append(str(path.relative_to(SRC)))
+    assert offenders == []
