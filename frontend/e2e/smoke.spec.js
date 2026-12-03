@@ -118,8 +118,10 @@ test.beforeAll(async ({ request }) => {
 })
 
 test.afterAll(async ({ request }) => {
-  if (!state.adminToken) return
-  const headers = { Authorization: `Bearer ${state.adminToken}` }
+  if (!ADMIN_PASSWORD) return
+  // UI 登录会刷新单点登录标识，清理时必须重新获取管理员令牌
+  const admin = await apiLogin(request, 'admin', ADMIN_PASSWORD)
+  const headers = admin.headers
   if (state.rootId) {
     const deleted = await request.delete(`/api/nodes/${state.rootId}`, { headers })
     if (deleted.ok()) {
