@@ -71,7 +71,7 @@ tests/
 - Produces: `save_version_file(document_id, stream, filename) -> tuple[str, int]`
 - Produces: `remove_version_file(version) -> bool`
 
-- [ ] **Step 1: 写失败的白名单与模型测试**
+- [x] **Step 1: 写失败的白名单与模型测试**
 
 `tests/test_document_files.py`：
 
@@ -165,7 +165,7 @@ def test_remove_version_file_is_idempotent(app, db_session):
     assert version_path(version).endswith('missing.txt')
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_document_files.py -v
@@ -173,7 +173,7 @@ def test_remove_version_file_is_idempotent(app, db_session):
 
 预期：`ModuleNotFoundError: No module named 'backend.models.document'`。
 
-- [ ] **Step 3: 实现文档模型**
+- [x] **Step 3: 实现文档模型**
 
 `backend/models/document.py`：
 
@@ -295,7 +295,7 @@ from .document import Document, DocumentVersion
 __all__ += ['Document', 'DocumentVersion']
 ```
 
-- [ ] **Step 4: 实现文件服务**
+- [x] **Step 4: 实现文件服务**
 
 `backend/services/document_files.py`：
 
@@ -447,7 +447,7 @@ def remove_version_file(version):
     return False
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_document_files.py -v
@@ -455,7 +455,7 @@ def remove_version_file(version):
 
 预期：6 passed。
 
-- [ ] **Step 6: 检查点**
+- [x] **Step 6: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -2415,4 +2415,3 @@ app.register_blueprint(search_bp)
 - 文档接口统一用 `document`、`version` 两个包裹键。
 - 预览与下载都通过 `version_path(version)` 取文件，避免路径拼接分散。
 - 搜索结果的文档项使用 `document.id`，表与分类项使用 `node.id`，前端按 `node_type` 区分跳转。
-
