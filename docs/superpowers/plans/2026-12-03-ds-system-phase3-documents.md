@@ -1302,7 +1302,7 @@ def document_payload(document, user):
 - Produces: `/api/documents` 下全部端点（规格 13.4）
 - Produces: `purge_document_nodes(nodes)`
 
-- [ ] **Step 1: 写失败的文档 API 测试**
+- [x] **Step 1: 写失败的文档 API 测试**
 
 `tests/test_documents_api.py`：
 
@@ -1609,7 +1609,7 @@ def test_purge_document_removes_versions_and_files(
     assert not __import__('os').path.exists(path)
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_documents_api.py -v
@@ -1617,7 +1617,7 @@ def test_purge_document_removes_versions_and_files(
 
 预期：`ModuleNotFoundError: No module named 'backend.routes.documents'`。
 
-- [ ] **Step 3: 实现文档路由**
+- [x] **Step 3: 实现文档路由**
 
 `backend/routes/documents.py`：
 
@@ -1897,7 +1897,7 @@ from .routes.documents import bp as documents_bp
 app.register_blueprint(documents_bp)
 ```
 
-- [ ] **Step 4: 接入回收站清理**
+- [x] **Step 4: 接入回收站清理**
 
 在 `backend/services/recycle_bin.py` 末尾追加：
 
@@ -1927,7 +1927,7 @@ def purge_document_nodes(nodes):
 register_purge_handler('document', purge_document_nodes)
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_documents_api.py -v
@@ -1935,7 +1935,7 @@ register_purge_handler('document', purge_document_nodes)
 
 预期：13 passed。
 
-- [ ] **Step 6: 检查点**
+- [x] **Step 6: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
