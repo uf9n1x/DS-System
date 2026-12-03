@@ -536,7 +536,7 @@ app.register_blueprint(admin_groups_bp)
 - Produces: `list_my_requests(user) -> list[AccessRequest]`
 - Produces: `POST /api/nodes/<id>/access-requests`、`GET /api/admin/access-requests`、`POST /api/admin/access-requests/<id>/review`
 
-- [ ] **Step 1: 写失败的申请测试**
+- [x] **Step 1: 写失败的申请测试**
 
 `tests/test_access_requests.py`：
 
@@ -719,7 +719,7 @@ def test_my_requests_returns_own_only(db_session, make_user):
     assert items[0].user_id == first.id
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_access_requests.py -v
@@ -727,7 +727,7 @@ def test_my_requests_returns_own_only(db_session, make_user):
 
 预期：`ModuleNotFoundError: No module named 'backend.models.access_request'`。
 
-- [ ] **Step 3: 实现模型**
+- [x] **Step 3: 实现模型**
 
 `backend/models/access_request.py`：
 
@@ -812,7 +812,7 @@ from .access_request import AccessRequest
 __all__ += ['AccessRequest']
 ```
 
-- [ ] **Step 4: 实现申请服务**
+- [x] **Step 4: 实现申请服务**
 
 `backend/services/access_requests.py`：
 
@@ -990,7 +990,7 @@ def review_request(user, request_id, approve, comment=''):
     return request
 ```
 
-- [ ] **Step 5: 实现申请接口**
+- [x] **Step 5: 实现申请接口**
 
 `backend/routes/access_requests.py`：
 
@@ -1102,7 +1102,7 @@ from .routes.access_requests import bp as access_requests_bp
 app.register_blueprint(access_requests_bp)
 ```
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_access_requests.py -v
@@ -1110,7 +1110,7 @@ app.register_blueprint(access_requests_bp)
 
 预期：11 passed。
 
-- [ ] **Step 7: 检查点**
+- [x] **Step 7: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
