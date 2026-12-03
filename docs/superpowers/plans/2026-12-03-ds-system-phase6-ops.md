@@ -957,7 +957,7 @@ Register-BackupTask
 - Modify: `.gitignore`（忽略 backups、logs）
 - Modify: `README.md`（补充部署入口）
 
-- [ ] **Step 1: 编写恢复脚本**
+- [x] **Step 1: 编写恢复脚本**
 
 `deploy/restore.ps1`：
 
@@ -1009,7 +1009,7 @@ Remove-Item -LiteralPath $temp -Recurse -Force
 Write-Host "恢复完成，请重启 DSSystem 服务"
 ```
 
-- [ ] **Step 2: 编写部署手册**
+- [x] **Step 2: 编写部署手册**
 
 `deploy/README.md`：
 
@@ -1077,7 +1077,7 @@ Restart-Service DSSystem
 5. `Start-Service DSSystem`
 ```
 
-- [ ] **Step 3: 更新忽略项**
+- [x] **Step 3: 更新忽略项**
 
 `.gitignore` 追加：
 
@@ -1088,7 +1088,7 @@ backups/
 logs/
 ```
 
-- [ ] **Step 4: 更新 README 入口**
+- [x] **Step 4: 更新 README 入口**
 
 在根 `README.md` 末尾追加：
 
@@ -1098,7 +1098,7 @@ logs/
 见 `deploy/README.md`。
 ```
 
-- [ ] **Step 5: 校验脚本语法**
+- [x] **Step 5: 校验脚本语法**
 
 ```powershell
 Get-ChildItem deploy\*.ps1 | ForEach-Object {
