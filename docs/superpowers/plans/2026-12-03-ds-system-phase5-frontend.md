@@ -88,14 +88,14 @@ frontend/src/
 - Produces: `tablesApi.create/get/update/remove/rows/createRow/updateRow/deleteRow/importPreview/importNew/importRows/exportUrl/attachments/uploadAttachment/deleteAttachment`
 - Produces: `documentsApi.create/get/update/remove/uploadVersion/downloadUrl/previewUrl/rollback/saveContent`
 
-- [ ] **Step 1: 安装前端依赖**
+- [x] **Step 1: 安装前端依赖**
 
 ```powershell
 cd D:\Mytools\Code_editor\All_code_project\other\DS-System\frontend
 npm install pdfjs-dist mammoth
 ```
 
-- [ ] **Step 2: 实现 axios 客户端**
+- [x] **Step 2: 实现 axios 客户端**
 
 `frontend/src/api/client.js`：
 
@@ -140,7 +140,7 @@ export function errorMessage(error, fallback = '操作失败') {
 export default client
 ```
 
-- [ ] **Step 3: 实现各域 API 封装**
+- [x] **Step 3: 实现各域 API 封装**
 
 `frontend/src/api/nodes.js`：
 
@@ -339,7 +339,7 @@ export const searchApi = {
 }
 ```
 
-- [ ] **Step 4: 替换 main.js 为使用统一客户端**
+- [x] **Step 4: 替换 main.js 为使用统一客户端**
 
 `frontend/src/main.js`：
 
@@ -354,7 +354,7 @@ import pinia from './store'
 createApp(App).use(router).use(pinia).mount('#app')
 ```
 
-- [ ] **Step 5: 重写路由**
+- [x] **Step 5: 重写路由**
 
 `frontend/src/router/index.js`：
 
@@ -450,7 +450,7 @@ router.beforeEach((to) => {
 export default router
 ```
 
-- [ ] **Step 6: 编译验证**
+- [x] **Step 6: 编译验证**
 
 ```powershell
 npm run build
@@ -477,7 +477,7 @@ npm run build
 - Produces: `PermissionBadge` 组件，props `permission`、`restricted`
 - Produces: `AppLayout` 提供左侧树 + 右侧 `<router-view>`
 
-- [ ] **Step 1: 实现树 store**
+- [x] **Step 1: 实现树 store**
 
 `frontend/src/store/tree.js`：
 
@@ -521,7 +521,7 @@ export const useTreeStore = defineStore('tree', {
 })
 ```
 
-- [ ] **Step 2: 实现权限徽标与空状态**
+- [x] **Step 2: 实现权限徽标与空状态**
 
 `frontend/src/components/PermissionBadge.vue`：
 
@@ -587,7 +587,7 @@ defineProps({ text: { type: String, default: '暂无内容' } })
 </script>
 ```
 
-- [ ] **Step 3: 实现树节点组件**
+- [x] **Step 3: 实现树节点组件**
 
 `frontend/src/components/TreeNode.vue`：
 
@@ -667,7 +667,7 @@ function onClick() {
 </script>
 ```
 
-- [ ] **Step 4: 实现侧树与顶栏**
+- [x] **Step 4: 实现侧树与顶栏**
 
 `frontend/src/components/SideTree.vue`：
 
@@ -786,7 +786,7 @@ async function logout() {
 </script>
 ```
 
-- [ ] **Step 5: 实现主框架并精简 App.vue**
+- [x] **Step 5: 实现主框架并精简 App.vue**
 
 `frontend/src/layouts/AppLayout.vue`：
 
@@ -877,7 +877,7 @@ async function createRootCategory() {
 </script>
 ```
 
-- [ ] **Step 6: 补通知组件占位**
+- [x] **Step 6: 补通知组件占位**
 
 `frontend/src/components/NotificationBell.vue`（Task 4 会补全逻辑）：
 
@@ -923,7 +923,7 @@ onMounted(refresh)
 </script>
 ```
 
-- [ ] **Step 7: 编译验证**
+- [x] **Step 7: 编译验证**
 
 ```powershell
 npm run build
