@@ -14,10 +14,13 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useNotificationStore } from '../store/notification'
 
 // 通知铃铛：显示未读数并跳转通知页
 const store = useNotificationStore()
-onMounted(() => store.load())
+const unread = computed(() => store.unread)
+onMounted(() => {
+  store.load().catch(() => {})
+})
 </script>

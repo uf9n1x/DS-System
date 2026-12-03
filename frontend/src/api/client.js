@@ -19,7 +19,11 @@ client.interceptors.request.use((config) => {
 client.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    const status = error.response?.status
+    const message = error.response?.data?.error || ''
+    const tokenInvalid = status === 401
+      || (status === 400 && message.includes('令牌'))
+    if (tokenInvalid) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       if (!window.location.pathname.startsWith('/login')) {

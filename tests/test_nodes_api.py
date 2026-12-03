@@ -95,6 +95,27 @@ def test_tree_exposes_table_and_document_ids(
     )['document_id'] == document.id
 
 
+def test_admin_can_open_confidential_category(client, login, make_user):
+    """管理员始终可以打开受保护分类及其子节点。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    root = _create_category(client, headers, '资料库')
+    protected = _create_category(
+        client, headers, '受保护资料', root['id'], confidential=True
+    )
+    child = _create_category(client, headers, '内部子分类', protected['id'])
+
+    detail = client.get(f"/api/nodes/{protected['id']}", headers=headers)
+    children = client.get(
+        f"/api/nodes/{protected['id']}/children", headers=headers
+    )
+
+    assert detail.status_code == 200, detail.get_json()
+    assert detail.get_json()['node']['permission'] == 'manage'
+    assert children.status_code == 200, children.get_json()
+    assert children.get_json()['children'][0]['id'] == child['id']
+
+
 def test_regular_user_cannot_create_in_other_category(
     client, login, make_user
 ):
