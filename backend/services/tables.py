@@ -35,7 +35,7 @@ SAFE_TRANSITIONS = {
 
 def _data_engine():
     """返回 ds_data 库的 engine。"""
-    return db.get_engine(bind='data')
+    return db.engines['data']
 
 
 def _normalize_field_payload(payload, index):

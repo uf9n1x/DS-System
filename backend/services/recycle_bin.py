@@ -331,7 +331,7 @@ def purge_table_nodes(nodes):
         Attachment.query.filter_by(table_meta_id=meta.id).delete(
             synchronize_session=False
         )
-        drop_physical_table(db.get_engine(bind='data'), meta.physical_name)
+        drop_physical_table(db.engines['data'], meta.physical_name)
         db.session.delete(meta)
     db.session.flush()
 

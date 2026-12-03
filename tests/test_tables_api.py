@@ -264,7 +264,7 @@ def test_delete_table_soft_deletes_and_purge_removes_physical(
     )
     assert purge.status_code == 200
 
-    engine = db.get_engine(bind='data')
+    engine = db.engines['data']
     assert table['physical_name'] not in inspect(engine).get_table_names()
     db_session.expire_all()
     assert db_session.get(TableMeta, table['id']) is None

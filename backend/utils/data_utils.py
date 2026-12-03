@@ -36,7 +36,7 @@ def check_table_exists(table_name, database=DATASHARE_DB_NAME):
     try:
         if database == DATASHARE_DB_NAME:
             # 使用datashare数据库连接
-            engine = db.get_engine(bind=DATASHARE_DB_BIND)
+            engine = db.engines[DATASHARE_DB_BIND]
         else:
             # 使用主数据库连接
             engine = db.engine
@@ -72,7 +72,7 @@ def global_search(search_query, database=DATASHARE_DB_NAME, tables_to_search=Non
     
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine
@@ -212,7 +212,7 @@ def get_table_data(table_name, page=1, per_page=10, sort_by=None, sort_order='as
     
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine
@@ -386,7 +386,7 @@ def get_table_columns(table_name, database=DATASHARE_DB_NAME):
     
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine
@@ -433,7 +433,7 @@ def export_table_data(table_name, format='csv', database=DATASHARE_DB_NAME):
     
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine
@@ -484,7 +484,7 @@ def get_all_tables(database=DATASHARE_DB_NAME):
     """
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
         inspector = db.inspect(engine)
     else:
         # 使用主数据库连接
@@ -513,7 +513,7 @@ def execute_sql_query(query, params=None, database=DATASHARE_DB_NAME):
     """
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine
@@ -541,7 +541,7 @@ def import_table_from_file(file_path, table_name, database=DATASHARE_DB_NAME):
     """
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine
@@ -648,7 +648,7 @@ def create_table_from_sql(sql_statement, database=DATASHARE_DB_NAME):
     """
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine
@@ -718,7 +718,7 @@ def insert_table_row(table_name, data, database=DATASHARE_DB_NAME):
     
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine
@@ -768,7 +768,7 @@ def update_table_row(table_name, id_value, data, primary_key='id', database=DATA
     
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine
@@ -820,7 +820,7 @@ def delete_table_row(table_name, id_value, primary_key='id', database=DATASHARE_
     
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine
@@ -865,7 +865,7 @@ def delete_table(table_name, database=DATASHARE_DB_NAME):
     
     if database == DATASHARE_DB_NAME:
         # 使用datashare数据库连接
-        engine = db.get_engine(bind=DATASHARE_DB_BIND)
+        engine = db.engines[DATASHARE_DB_BIND]
     else:
         # 使用主数据库连接
         engine = db.engine

@@ -39,7 +39,7 @@ def test_create_table_creates_node_meta_and_physical_table(
     assert node.name == '人员表'
     assert [field.name for field in meta.fields] == ['f_1', 'f_2', 'f_3']
 
-    engine = db.get_engine(bind='data')
+    engine = db.engines['data']
     from sqlalchemy import inspect
 
     assert meta.physical_name in inspect(engine).get_table_names()
@@ -154,7 +154,7 @@ def test_soft_delete_field_hides_but_keeps_column(app, db_session, make_user):
 
     names = [item['name'] for item in active_fields(db_session.get(TableMeta, meta.id))]
     assert 'f_1' not in names
-    engine = db.get_engine(bind='data')
+    engine = db.engines['data']
     from sqlalchemy import text
 
     with engine.connect() as connection:

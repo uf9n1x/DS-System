@@ -61,7 +61,7 @@ def test_physical_type_mapping():
 
 def test_create_physical_table_with_system_columns(app, db_session):
     """建表后包含系统列，且附件字段不建物理列。"""
-    engine = db.get_engine(bind='data')
+    engine = db.engines['data']
     name = generate_physical_name()
     create_physical_table(engine, name, _fields())
 
@@ -79,7 +79,7 @@ def test_create_physical_table_with_system_columns(app, db_session):
 
 def test_add_column_keeps_existing_data(app, db_session):
     """加列后旧数据保留，新列为 NULL。"""
-    engine = db.get_engine(bind='data')
+    engine = db.engines['data']
     name = generate_physical_name()
     create_physical_table(engine, name, _fields()[:1])
     with engine.begin() as connection:
@@ -101,14 +101,14 @@ def test_add_column_keeps_existing_data(app, db_session):
 
 def test_drop_physical_table_is_idempotent(app, db_session):
     """删除不存在的物理表不报错。"""
-    engine = db.get_engine(bind='data')
+    engine = db.engines['data']
     name = generate_physical_name()
     drop_physical_table(engine, name)
 
 
 def test_create_physical_table_writes_chinese_comments(app, db_session):
     """建表时写入表级与字段级中文备注。"""
-    engine = db.get_engine(bind='data')
+    engine = db.engines['data']
     name = generate_physical_name()
     create_physical_table(engine, name, _fields())
 
@@ -133,7 +133,7 @@ def test_update_column_comment_follows_display_name(app, db_session):
     """改字段显示名后，物理列 COMMENT 同步更新。"""
     from backend.services.table_schema import update_column_comment
 
-    engine = db.get_engine(bind='data')
+    engine = db.engines['data']
     name = generate_physical_name()
     create_physical_table(engine, name, _fields()[:1])
 

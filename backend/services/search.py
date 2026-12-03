@@ -126,7 +126,7 @@ def search_tables(user, keyword, limit=20):
         clauses = ' OR '.join(
             f'`{field["name"]}` LIKE :kw' for field in fields
         )
-        with db.get_engine(bind='data').connect() as connection:
+        with db.engines['data'].connect() as connection:
             rows = connection.execute(
                 text(
                     'SELECT id, '
