@@ -166,6 +166,9 @@ cython_debug/
 # Uploads directory
 backend/uploads/
 
+# 数据库备份与旧库导出（含真实业务数据，禁止入库）
+backups/
+
 # SQLite databases
 *.db
 *.sqlite
