@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
+import ChangePasswordView from '../views/ChangePasswordView.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import CategoryView from '../views/CategoryView.vue'
 import TableView from '../views/TableView.vue'
@@ -16,6 +17,12 @@ import AdminGroupsView from '../views/AdminGroupsView.vue'
 const routes = [
   { path: '/login', name: 'login', component: LoginView },
   { path: '/register', name: 'register', component: RegisterView },
+  {
+    path: '/change-password',
+    name: 'changePassword',
+    component: ChangePasswordView,
+    meta: { requiresAuth: true },
+  },
   {
     path: '/',
     component: AppLayout,
@@ -82,8 +89,11 @@ router.beforeEach((to) => {
   if (to.meta.requiresAuth && !token) {
     return { name: 'login' }
   }
+  const user = JSON.parse(localStorage.getItem('user') || 'null')
+  if (token && user?.must_change_password && to.name !== 'changePassword') {
+    return { name: 'changePassword' }
+  }
   if (to.meta.requiresAdmin) {
-    const user = JSON.parse(localStorage.getItem('user') || 'null')
     if (!user || user.role !== 'admin') {
       return { name: 'category', params: { nodeId: 'root' } }
     }

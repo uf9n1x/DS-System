@@ -109,8 +109,12 @@ const error = computed(() => authStore.error)
 const handleLogin = async () => {
   try {
     await authStore.login(username.value, password.value)
-    // 登录成功，跳转到仪表盘
-    router.push('/')
+    // 需要首次改密的账号先进入改密页
+    if (authStore.user?.must_change_password) {
+      router.push({ name: 'changePassword' })
+    } else {
+      router.push('/')
+    }
   } catch (error) {
     // 错误已经在store中处理
     console.error('登录失败:', error)

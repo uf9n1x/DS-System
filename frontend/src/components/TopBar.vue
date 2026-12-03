@@ -42,6 +42,9 @@
         <router-link to="/recycle-bin" class="block px-3 py-2 text-sm hover:bg-slate-50">
           回收站
         </router-link>
+        <router-link to="/change-password" class="block px-3 py-2 text-sm hover:bg-slate-50">
+          修改密码
+        </router-link>
         <button class="w-full text-left px-3 py-2 text-sm text-danger-600 hover:bg-slate-50" @click="logout">
           登出
         </button>

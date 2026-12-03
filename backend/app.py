@@ -3,7 +3,8 @@
 import os
 from datetime import timedelta
 
-from flask import Flask, jsonify, send_file, send_from_directory
+from flask import Flask, g, jsonify, request, send_file, send_from_directory
+from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
 
 from .config import (
     DATASHARE_DB_BIND,
@@ -52,6 +53,7 @@ def create_app(config_overrides=None):
     configure_logging()
     _init_extensions(app)
     _register_jwt_hooks(app)
+    _register_password_change_guard(app)
     _register_blueprints(app)
     _register_static_routes(app)
     register_error_handlers(app)
@@ -67,6 +69,44 @@ def _register_row_hooks():
     from .services.attachments import register_hooks
 
     register_hooks()
+
+
+def _register_password_change_guard(app):
+    """注册强制改密拦截，未改密用户只能访问认证白名单。"""
+    allowlist = {
+        '/api/auth/login',
+        '/api/auth/logout',
+        '/api/auth/me',
+        '/api/auth/change-password',
+        '/api/auth/health',
+    }
+
+    @app.before_request
+    def block_until_password_changed():
+        """在进入业务路由前拦截未完成首次改密的账号。"""
+        if not request.path.startswith('/api/') or request.path in allowlist:
+            return None
+        try:
+            verify_jwt_in_request(optional=True)
+            identity = get_jwt_identity()
+        except Exception:
+            return None
+        if not identity:
+            return None
+
+        from .models.user import User
+
+        user = db.session.get(User, int(identity))
+        if user is None:
+            return None
+        g.current_user = user
+        g.current_user_identity = identity
+        if user.must_change_password:
+            return jsonify({
+                'error': '请先修改初始密码',
+                'code': 'password_change_required',
+            }), 403
+        return None
 
 
 def _init_extensions(app):
