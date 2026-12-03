@@ -1,0 +1,175 @@
+"""附件：落盘、清单、删除与随行清理。"""
+
+import os
+import uuid
+
+from werkzeug.utils import secure_filename
+
+from ..config import UPLOAD_FOLDER
+from ..errors import ApiError
+from ..extensions import db
+from ..models.attachment import Attachment
+from ..models.node import Node
+from .acl import effective_permission, permission_at_least
+
+MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
+
+
+def attachment_dir(meta, row_id, field_id):
+    """
+    返回并创建附件目录。
+
+    Args:
+        meta: 表元数据。
+        row_id: 行主键。
+        field_id: 字段主键。
+
+    Returns:
+        str: 绝对目录路径。
+    """
+    path = os.path.join(
+        UPLOAD_FOLDER, 'attachments', str(meta.id), str(row_id), str(field_id)
+    )
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def _require_edit(meta, user):
+    """校验用户对表节点具备 edit 权限（附件属于行内容）。"""
+    node = db.session.get(Node, meta.node_id)
+    if node is None or node.deleted_at is not None:
+        raise ApiError('资料表不存在', 404)
+    permission = effective_permission(user, node)
+    if not permission_at_least(permission, 'edit'):
+        raise ApiError('没有编辑该资料表附件的权限', 403)
+
+
+def save_attachment(meta, field, row_id, user, stream, filename, mime=None):
+    """
+    保存一个附件。
+
+    Args:
+        meta: 表元数据。
+        field: TableField 对象，必须为 attachment 类型。
+        row_id: 行主键。
+        user: 操作人。
+        stream: 文件字节或文件对象。
+        filename: 原始文件名。
+        mime: MIME 类型。
+
+    Returns:
+        Attachment: 附件记录。
+    """
+    _require_edit(meta, user)
+    if field.field_type != 'attachment' or field.table_meta_id != meta.id:
+        raise ApiError('目标字段不是该表的附件字段')
+
+    data = stream.read() if hasattr(stream, 'read') else stream
+    if len(data) > MAX_ATTACHMENT_SIZE:
+        raise ApiError('单个附件不能超过 100MB', 413)
+    if not data:
+        raise ApiError('不能上传空文件')
+
+    original = (filename or '').strip() or 'unnamed'
+    safe_name = secure_filename(original) or 'unnamed'
+    stored = f'{uuid.uuid4().hex}_{safe_name}'
+    directory = attachment_dir(meta, row_id, field.id)
+    path = os.path.join(directory, stored)
+    with open(path, 'wb') as handle:
+        handle.write(data)
+
+    attachment = Attachment(
+        scope='row',
+        table_meta_id=meta.id,
+        row_id=int(row_id),
+        field_id=field.id,
+        filename=original,
+        stored_name=os.path.join(
+            'attachments', str(meta.id), str(row_id), str(field.id), stored
+        ),
+        size=len(data),
+        mime=mime,
+        uploaded_by=user.id,
+    )
+    db.session.add(attachment)
+    db.session.flush()
+    return attachment
+
+
+def _remove_file(attachment):
+    """删除附件对应的物理文件。"""
+    path = os.path.join(UPLOAD_FOLDER, attachment.stored_name)
+    if os.path.exists(path):
+        os.remove(path)
+
+
+def delete_attachment(meta, attachment_id, user):
+    """
+    删除一个附件。
+
+    Args:
+        meta: 表元数据。
+        attachment_id: 附件主键。
+        user: 操作人。
+    """
+    _require_edit(meta, user)
+    attachment = db.session.get(Attachment, attachment_id)
+    if attachment is None or attachment.table_meta_id != meta.id:
+        raise ApiError('附件不存在', 404)
+    _remove_file(attachment)
+    db.session.delete(attachment)
+    db.session.flush()
+
+
+def list_row_attachments(meta, row_id):
+    """
+    列出某一行的全部附件，按字段分组。
+
+    Args:
+        meta: 表元数据。
+        row_id: 行主键。
+
+    Returns:
+        dict[int, list[dict]]: 字段 ID 到附件列表。
+    """
+    rows = Attachment.query.filter_by(
+        scope='row', table_meta_id=meta.id, row_id=int(row_id)
+    ).order_by(Attachment.id.asc()).all()
+    grouped = {}
+    for item in rows:
+        grouped.setdefault(item.field_id, []).append(item.to_dict())
+    return grouped
+
+
+def purge_row_attachments(meta, row_id):
+    """
+    删除某行的全部附件文件与记录。
+
+    Args:
+        meta: 表元数据。
+        row_id: 行主键。
+
+    Returns:
+        int: 清理的附件数。
+    """
+    rows = Attachment.query.filter_by(
+        scope='row', table_meta_id=meta.id, row_id=int(row_id)
+    ).all()
+    for item in rows:
+        _remove_file(item)
+        db.session.delete(item)
+    db.session.flush()
+    return len(rows)
+
+
+def _purge_row_handler(meta, row_id):
+    """行删除钩子：清理该行附件。"""
+    purge_row_attachments(meta, row_id)
+
+
+def register_hooks():
+    """把行删除清理钩子注册到行服务。"""
+    from .table_rows import ROW_DELETE_HOOKS, register_row_delete_hook
+
+    if _purge_row_handler not in ROW_DELETE_HOOKS:
+        register_row_delete_hook(_purge_row_handler)

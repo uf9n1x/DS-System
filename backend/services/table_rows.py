@@ -147,7 +147,10 @@ def serialize_field_value(field, value):
 def _select_columns(meta):
     """生成安全的查询列清单。"""
     names = list(SYSTEM_COLUMNS)
-    names.extend(_field_map(meta).keys())
+    names.extend(
+        name for name, field in _field_map(meta).items()
+        if field['field_type'] != 'attachment'
+    )
     for name in names:
         if name not in SYSTEM_COLUMNS:
             validate_column_name(name)

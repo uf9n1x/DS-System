@@ -55,7 +55,15 @@ def create_app(config_overrides=None):
     _register_blueprints(app)
     _register_static_routes(app)
     register_error_handlers(app)
+    _register_row_hooks()
     return app
+
+
+def _register_row_hooks():
+    """注册资料表行删除后的附件清理钩子。"""
+    from .services.attachments import register_hooks
+
+    register_hooks()
 
 
 def _configure_logging(app):
