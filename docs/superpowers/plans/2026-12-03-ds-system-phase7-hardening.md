@@ -276,7 +276,7 @@ git commit -m "fix(db): 阶段七 Task2 修复迁移并增加旧表自检"
 **Interfaces:**
 - 覆盖：公开路由白名单、鉴权要求、统一错误结构、树/搜索/表行/文档字段契约。
 
-- [ ] **Step 1: 写契约测试**
+- [x] **Step 1: 写契约测试**
 
 `tests/test_api_contract.py` 至少包含：
 
@@ -316,24 +316,24 @@ def test_document_detail_contract(client, login, make_user):
     ...
 ```
 
-- [ ] **Step 2: 运行测试确认失败或暴露契约问题**
+- [x] **Step 2: 运行测试确认失败或暴露契约问题**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_api_contract.py -v
 ```
 
-- [ ] **Step 3: 修复契约问题**
+- [x] **Step 3: 修复契约问题**
 
 契约测试暴露的问题必须在本 Task 修复；不允许改测试绕过。
 
-- [ ] **Step 4: 跑该 Task 与全量**
+- [x] **Step 4: 跑该 Task 与全量**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_api_contract.py -v
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```powershell
 git add tests/test_api_contract.py
