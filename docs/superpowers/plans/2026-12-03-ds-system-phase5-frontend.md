@@ -943,7 +943,7 @@ npm run build
 - Consumes: `nodesApi.detail`、`nodesApi.create`、`nodesApi.update`、`nodesApi.remove`、`tablesApi.create`、`tablesApi.importPreview`、`tablesApi.importNew`、`documentsApi.create`
 - Produces: 分类页混排列表、类型筛选、建表向导、上传文档、重命名/删除/保密开关
 
-- [ ] **Step 1: 实现冲突弹窗**
+- [x] **Step 1: 实现冲突弹窗**
 
 `frontend/src/components/ConflictDialog.vue`：
 
@@ -987,7 +987,7 @@ defineEmits(['overwrite', 'reload'])
 </style>
 ```
 
-- [ ] **Step 2: 实现分类页**
+- [x] **Step 2: 实现分类页**
 
 `frontend/src/views/CategoryView.vue`：
 
@@ -1422,7 +1422,7 @@ onMounted(load)
 </style>
 ```
 
-- [ ] **Step 3: 编译验证**
+- [x] **Step 3: 编译验证**
 
 ```powershell
 npm run build
