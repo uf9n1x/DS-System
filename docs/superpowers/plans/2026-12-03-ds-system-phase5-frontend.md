@@ -1443,7 +1443,7 @@ npm run build
 - Consumes: `tablesApi` 全部方法、`ConflictDialog`
 - Produces: 表格分页/排序/搜索、行编辑抽屉、附件上传、导入导出、结构设计
 
-- [ ] **Step 1: 实现表 store**
+- [x] **Step 1: 实现表 store**
 
 `frontend/src/store/table.js`：
 
@@ -1502,7 +1502,7 @@ export const useTableStore = defineStore('table', {
 })
 ```
 
-- [ ] **Step 2: 实现表数据页**
+- [x] **Step 2: 实现表数据页**
 
 `frontend/src/views/TableView.vue`：
 
@@ -1942,7 +1942,7 @@ onMounted(load)
 </style>
 ```
 
-- [ ] **Step 3: 实现字段设计页**
+- [x] **Step 3: 实现字段设计页**
 
 `frontend/src/views/TableDesigner.vue`：
 
@@ -2102,7 +2102,7 @@ onMounted(load)
 </style>
 ```
 
-- [ ] **Step 4: 编译验证**
+- [x] **Step 4: 编译验证**
 
 ```powershell
 npm run build
