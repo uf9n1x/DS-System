@@ -129,6 +129,7 @@ def _register_jwt_hooks(app):
 def _register_blueprints(app):
     """注册现有路由蓝图。"""
     from .routes.auth import bp as auth_bp
+    from .routes.admin_groups import bp as admin_groups_bp
     from .routes.admin_users import bp as admin_users_bp
     from .routes.audit import bp as audit_bp
     from .routes.data import bp as data_bp
@@ -141,6 +142,7 @@ def _register_blueprints(app):
     from .routes.users import bp as users_bp
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_groups_bp)
     app.register_blueprint(admin_users_bp)
     app.register_blueprint(audit_bp)
     app.register_blueprint(documents_bp)
