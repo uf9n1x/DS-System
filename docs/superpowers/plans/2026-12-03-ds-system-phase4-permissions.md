@@ -1605,7 +1605,7 @@ app.register_blueprint(notifications_bp)
 - Produces: `restricted_nodes(user) -> list[dict]`
 - Produces: `GET /api/nodes/<id>/acl/explain`、`GET /api/nodes/restricted`
 
-- [ ] **Step 1: 写失败的授权面板测试**
+- [x] **Step 1: 写失败的授权面板测试**
 
 `tests/test_acl_view.py`：
 
@@ -1756,7 +1756,7 @@ def test_explain_endpoint(client, login, make_user):
     assert response.get_json()['explanation']['effective'] == 'view'
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_acl_view.py -v
@@ -1764,7 +1764,7 @@ def test_explain_endpoint(client, login, make_user):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.acl_view'`。
 
-- [ ] **Step 3: 实现授权面板服务**
+- [x] **Step 3: 实现授权面板服务**
 
 `backend/services/acl_view.py`：
 
@@ -1963,7 +1963,7 @@ def restricted_nodes(user):
     ]
 ```
 
-- [ ] **Step 4: 增加接口**
+- [x] **Step 4: 增加接口**
 
 在 `backend/routes/nodes.py` 追加：
 
@@ -2002,7 +2002,7 @@ def acl_panel_endpoint(node_id):
 
 注意：`/restricted` 必须放在 `/<int:node_id>` 之前注册，避免被整数转换器吞掉（Flask 对非整数路径不会匹配，但保持顺序更清晰）。
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_acl_view.py -v
@@ -2010,7 +2010,7 @@ def acl_panel_endpoint(node_id):
 
 预期：8 passed。
 
-- [ ] **Step 6: 检查点**
+- [x] **Step 6: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
