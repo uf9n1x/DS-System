@@ -358,7 +358,7 @@ git commit -m "test(api): 阶段七 Task3 增加主链路契约测试"
 - 无权限但非受保护的节点作为受限叶子，只返回名称与类型。
 - 用户组授权与用户授权取最高档。
 
-- [ ] **Step 1: 写权限矩阵测试**
+- [x] **Step 1: 写权限矩阵测试**
 
 覆盖矩阵：
 
@@ -373,24 +373,24 @@ git commit -m "test(api): 阶段七 Task3 增加主链路契约测试"
 | 回收站 | 管理员 | 可看所有批次 |
 | 回收站 | 普通用户 | 只看自己可管理的批次 |
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_permission_matrix.py -v
 ```
 
-- [ ] **Step 3: 修复权限实现**
+- [x] **Step 3: 修复权限实现**
 
 原则：先判断 `permission is None`，再判断受保护祖先；管理员跳过受保护隐藏逻辑。所有入口复用同一套 `effective_permission`。
 
-- [ ] **Step 4: 跑该 Task 与全量**
+- [x] **Step 4: 跑该 Task 与全量**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_permission_matrix.py -v
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```powershell
 git add backend/services tests/test_permission_matrix.py
