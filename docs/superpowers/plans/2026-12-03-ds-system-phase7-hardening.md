@@ -645,7 +645,7 @@ git commit -m "feat(ui): 阶段七 Task7 统一 toast 与确认弹层"
 6. 错误密码显示 toast，不跳页；
 7. 回收站页面可打开。
 
-- [ ] **Step 1: 安装 Playwright**
+- [x] **Step 1: 安装 Playwright**
 
 ```powershell
 cd frontend
@@ -659,7 +659,7 @@ npx playwright install chromium
 "test:e2e": "playwright test"
 ```
 
-- [ ] **Step 2: 配置**
+- [x] **Step 2: 配置**
 
 `playwright.config.js`：
 
@@ -667,7 +667,7 @@ npx playwright install chromium
 - `webServer` 不自动启动，要求用户先启动前后端；
 - 失败截图与 trace 保留。
 
-- [ ] **Step 3: 写冒烟用例**
+- [x] **Step 3: 写冒烟用例**
 
 使用环境变量读取管理员密码，不写死：
 
@@ -675,7 +675,7 @@ npx playwright install chromium
 const ADMIN_PASSWORD = process.env.DS_ADMIN_PASSWORD
 ```
 
-- [ ] **Step 4: 运行**
+- [x] **Step 4: 运行**
 
 ```powershell
 cd frontend
@@ -685,7 +685,7 @@ npm run test:e2e
 
 预期：7 个场景通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```powershell
 git add frontend/playwright.config.js frontend/e2e frontend/package.json frontend/package-lock.json
