@@ -3380,7 +3380,7 @@ def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
 - Produces: `purge_row_attachments(meta, row_id) -> int`
 - Produces: `MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024`
 
-- [ ] **Step 1: 写失败的附件测试**
+- [x] **Step 1: 写失败的附件测试**
 
 `tests/test_attachments.py`：
 
@@ -3544,7 +3544,7 @@ def test_purge_row_attachments_returns_count(app, db_session, table):
     assert Attachment.query.filter_by(row_id=row['id']).count() == 0
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_attachments.py -v
@@ -3552,7 +3552,7 @@ def test_purge_row_attachments_returns_count(app, db_session, table):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.attachments'`。
 
-- [ ] **Step 3: 实现附件服务**
+- [x] **Step 3: 实现附件服务**
 
 `backend/services/attachments.py`：
 
@@ -3733,7 +3733,7 @@ def register_hooks():
         register_row_delete_hook(handler)
 ```
 
-- [ ] **Step 4: 启动时注册钩子**
+- [x] **Step 4: 启动时注册钩子**
 
 `backend/app.py` 的 `create_app` 中，在 `_register_blueprints(app)` 之后加：
 
@@ -3743,7 +3743,7 @@ def register_hooks():
     register_hooks()
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_attachments.py -v
@@ -3751,7 +3751,7 @@ def register_hooks():
 
 预期：8 passed。
 
-- [ ] **Step 6: 检查点**
+- [x] **Step 6: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
