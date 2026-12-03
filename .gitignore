@@ -169,6 +169,9 @@ backend/uploads/
 # 数据库备份与旧库导出（含真实业务数据，禁止入库）
 backups/
 
+# 运行期日志目录
+logs/
+
 # SQLite databases
 *.db
 *.sqlite
