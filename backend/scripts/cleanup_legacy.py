@@ -7,8 +7,7 @@ from sqlalchemy import inspect, text
 
 from backend.app import create_app
 from backend.extensions import db
-
-LEGACY_TABLES = {'files', 'table_access', 'table_metadata'}
+from backend.services.schema import LEGACY_TABLES
 
 
 def legacy_table_counts():

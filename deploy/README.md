@@ -47,6 +47,9 @@ pwsh -ExecutionPolicy Bypass -File deploy\backup_task.ps1
 - 日志：`logs\app.log`，按天轮转，保留 30 天
 - 备份：`backups\ds_backup_*.zip`，保留 30 天
 - 手动备份：管理员登录后调用 `POST /api/admin/backup`
+- 启动自检：`.venv\Scripts\python.exe -m backend.scripts.check_env`
+- 健康检查：`GET /api/auth/health`，`status=healthy` 才表示数据库、目录、备份工具与旧表全部正常
+- 旧表清理：先备份，再执行 `.venv\Scripts\python.exe -m backend.scripts.cleanup_legacy --yes`
 
 ## 恢复
 

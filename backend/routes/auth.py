@@ -6,6 +6,7 @@ from flask_jwt_extended import jwt_required
 from ..extensions import db
 from ..models.user import User
 from ..services.audit import record_audit
+from ..services.health import collect_health
 from ..utils.auth import (
     create_jwt_token,
     get_current_user,
@@ -20,7 +21,9 @@ bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 @bp.route('/health', methods=['GET'], strict_slashes=False)
 def health_check():
     """健康检查端点。"""
-    return jsonify({'status': 'healthy', 'service': 'ds-system'}), 200
+    report = collect_health()
+    status_code = 200 if report['status'] == 'healthy' else 503
+    return jsonify(report), status_code
 
 
 @bp.route('/register', methods=['POST'], strict_slashes=False)
