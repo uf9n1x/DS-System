@@ -86,7 +86,9 @@ def test_global_search_groups_by_type(app, db_session, make_user):
     result = global_search(admin, '人员表')
 
     assert result['tables'][0]['title'] == '人员表'
+    assert result['tables'][0]['table_id'] is not None
     assert result['documents'][0]['title'] == '说明'
+    assert result['documents'][0]['document_id'] is not None
     assert 'categories' in result
 
 

@@ -106,6 +106,7 @@ def search_tables(user, keyword, limit=20):
     results = []
     for node in nodes:
         if keyword in node.name:
+            meta = TableMeta.query.filter_by(node_id=node.id).first()
             results.append({
                 'id': node.id,
                 'title': node.name,
@@ -113,6 +114,7 @@ def search_tables(user, keyword, limit=20):
                 'snippet': build_snippet(node.name, keyword),
                 'permission': permissions.get(node.id),
                 'match': 'name',
+                'table_id': meta.id if meta else None,
             })
         meta = TableMeta.query.filter_by(node_id=node.id).first()
         if meta is None:
@@ -154,6 +156,7 @@ def search_tables(user, keyword, limit=20):
                 'match': 'row',
                 'row_id': row['id'],
                 'field': hit['display_name'],
+                'table_id': meta.id,
             })
     return results[:limit]
 
@@ -190,6 +193,7 @@ def search_documents(user, keyword, limit=20):
             snippet = build_snippet(versions[0].content_text, keyword)
         results.append({
             'id': document.id,
+            'document_id': document.id,
             'node_id': node.id,
             'title': node.name,
             'node_type': node.node_type,

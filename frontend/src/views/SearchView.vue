@@ -85,9 +85,17 @@ function open(item) {
   if (item.node_type === 'category') {
     router.push({ name: 'category', params: { nodeId: item.id } })
   } else if (item.node_type === 'table') {
-    router.push({ name: 'table', params: { tableId: item.id } })
+    if (!item.table_id) {
+      window.alert('该资料表缺少元数据，请联系管理员修复')
+      return
+    }
+    router.push({ name: 'table', params: { tableId: item.table_id } })
   } else {
-    router.push({ name: 'document', params: { documentId: item.id } })
+    if (!item.document_id) {
+      window.alert('该文档缺少元数据，请联系管理员修复')
+      return
+    }
+    router.push({ name: 'document', params: { documentId: item.document_id } })
   }
 }
 

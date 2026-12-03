@@ -31,6 +31,70 @@ def test_admin_creates_category_tree(client, login, make_user):
     assert root_item['permission'] == 'manage'
 
 
+def test_tree_exposes_table_and_document_ids(
+    client, login, make_user, db_session
+):
+    """树节点附带真实表 ID 与文档 ID，供前端跳转详情页。"""
+    from backend.models.document import Document
+    from backend.models.table_meta import TableMeta
+
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    root = _create_category(client, headers, '资料库')
+    table = client.post('/api/tables', json={
+        'parent_id': root['id'],
+        'display_name': '人员表',
+        'fields': [{'display_name': '姓名', 'field_type': 'text'}],
+    }, headers=headers)
+    assert table.status_code == 201, table.get_json()
+    table_id = table.get_json()['table']['id']
+
+    document_node = Node(
+        parent_id=root['id'],
+        node_type='document',
+        name='说明文档',
+        path='',
+        depth=2,
+        sort_order=1,
+        created_by=admin.id,
+        updated_by=admin.id,
+    )
+    db_session.add(document_node)
+    db_session.flush()
+    document_node.path = f"/{root['id']}/{document_node.id}/"
+    document = Document(node_id=document_node.id)
+    db_session.add(document)
+    db_session.flush()
+
+    response = client.get('/api/nodes/tree', headers=headers)
+
+    assert response.status_code == 200
+    root_item = next(
+        item for item in response.get_json()['tree'] if item['id'] == root['id']
+    )
+    table_item = next(
+        item for item in root_item['children'] if item['node_type'] == 'table'
+    )
+    document_item = next(
+        item for item in root_item['children'] if item['node_type'] == 'document'
+    )
+    assert table_item['table_id'] == table_id
+    assert document_item['document_id'] == document.id
+    assert TableMeta.query.filter_by(node_id=table_item['id']).one().id == table_id
+
+    children = client.get(
+        f"/api/nodes/{root['id']}/children", headers=headers
+    )
+    assert children.status_code == 200
+    child_items = children.get_json()['children']
+    assert next(
+        item for item in child_items if item['node_type'] == 'table'
+    )['table_id'] == table_id
+    assert next(
+        item for item in child_items if item['node_type'] == 'document'
+    )['document_id'] == document.id
+
+
 def test_regular_user_cannot_create_in_other_category(
     client, login, make_user
 ):

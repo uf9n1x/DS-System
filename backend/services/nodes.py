@@ -268,6 +268,35 @@ def _payload(node, permission, restricted=False):
     return payload
 
 
+def _detail_ids(nodes):
+    """
+    批量查询表节点与文档节点对应的业务主键。
+
+    Args:
+        nodes: 当前树的 Node 列表。
+
+    Returns:
+        tuple[dict[int, int], dict[int, int]]: 节点 ID 到表 ID、节点 ID 到文档 ID。
+    """
+    from ..models.document import Document
+    from ..models.table_meta import TableMeta
+
+    node_ids = [item.id for item in nodes]
+    if not node_ids:
+        return {}, {}
+    table_map = dict(
+        db.session.query(TableMeta.node_id, TableMeta.id)
+        .filter(TableMeta.node_id.in_(node_ids))
+        .all()
+    )
+    document_map = dict(
+        db.session.query(Document.node_id, Document.id)
+        .filter(Document.node_id.in_(node_ids))
+        .all()
+    )
+    return table_map, document_map
+
+
 def confidential_ancestor_ids(nodes):
     """
     批量找出节点集合中处于保密祖先链下的节点 ID。
@@ -326,6 +355,7 @@ def build_tree(user, root_id=None):
     ).all()
     permissions = effective_permission_map(user, nodes)
     hidden_ids = confidential_ancestor_ids(nodes)
+    table_map, document_map = _detail_ids(nodes)
 
     by_parent = {}
     for item in nodes:
@@ -344,6 +374,10 @@ def build_tree(user, root_id=None):
             if child_payload is not None:
                 children.append(child_payload)
         payload = _payload(item, permission)
+        if item.id in table_map:
+            payload['table_id'] = table_map[item.id]
+        if item.id in document_map:
+            payload['document_id'] = document_map[item.id]
         payload['children'] = children
         return payload
 
@@ -364,4 +398,11 @@ def serialize_node(node, permission, restricted=False):
     Returns:
         dict: 前端可用的节点结构。
     """
-    return _payload(node, permission, restricted)
+    payload = _payload(node, permission, restricted)
+    if not restricted:
+        table_map, document_map = _detail_ids([node])
+        if node.id in table_map:
+            payload['table_id'] = table_map[node.id]
+        if node.id in document_map:
+            payload['document_id'] = document_map[node.id]
+    return payload
