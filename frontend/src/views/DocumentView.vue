@@ -82,6 +82,7 @@ import { documentsApi } from '../api/documents'
 import { errorMessage } from '../api/client'
 import { useDocumentStore } from '../store/document'
 import { useTreeStore } from '../store/tree'
+import { useUiStore } from '../store/ui'
 import EmptyState from '../components/EmptyState.vue'
 
 // 文档页：预览、版本、回滚与内置编辑
@@ -90,6 +91,7 @@ const route = useRoute()
 const router = useRouter()
 const store = useDocumentStore()
 const treeStore = useTreeStore()
+const ui = useUiStore()
 
 const currentVersion = computed(() =>
   store.document?.versions?.find((item) => item.id === store.selectedVersionId)
@@ -116,7 +118,7 @@ async function load() {
   try {
     await store.load(props.documentId)
   } catch (error) {
-    window.alert(errorMessage(error, '加载文档失败'))
+    ui.toast(errorMessage(error, '加载文档失败'), 'error')
   }
 }
 
@@ -136,7 +138,7 @@ function uploadVersion() {
       await documentsApi.uploadVersion(props.documentId, file)
       await Promise.all([load(), treeStore.refresh()])
     } catch (error) {
-      window.alert(errorMessage(error, '上传失败'))
+      ui.toast(errorMessage(error, '上传失败'), 'error')
     }
   }
   input.click()
@@ -147,44 +149,59 @@ async function saveContent() {
   try {
     await documentsApi.saveContent(props.documentId, store.content)
     await load()
-    window.alert('已保存为新版本')
+    ui.toast('已保存为新版本', 'success')
   } catch (error) {
-    window.alert(errorMessage(error, '保存失败'))
+    ui.toast(errorMessage(error, '保存失败'), 'error')
   }
 }
 
 // 回滚到指定版本
 async function rollback(version) {
-  if (!window.confirm(`回滚到 v${version.version_no}？将生成新版本。`)) return
+  const confirmed = await ui.confirm({
+    title: '回滚版本',
+    message: `回滚到 v${version.version_no}？将生成新版本。`,
+    confirmText: '回滚',
+  })
+  if (!confirmed) return
   try {
     await documentsApi.rollback(props.documentId, version.id)
     await load()
   } catch (error) {
-    window.alert(errorMessage(error, '回滚失败'))
+    ui.toast(errorMessage(error, '回滚失败'), 'error')
   }
 }
 
 // 重命名
 async function rename() {
-  const title = window.prompt('新标题：', store.document.title)
+  const title = await ui.prompt({
+    title: '重命名文档',
+    label: '新标题',
+    defaultValue: store.document.title,
+  })
   if (!title || title === store.document.title) return
   try {
     await documentsApi.update(props.documentId, { title })
     await Promise.all([load(), treeStore.refresh()])
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 
 // 删除文档
 async function remove() {
-  if (!window.confirm('删除后进入回收站，确定继续？')) return
+  const confirmed = await ui.confirm({
+    title: '删除文档',
+    message: '删除后进入回收站，确定继续？',
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!confirmed) return
   try {
     await documentsApi.remove(props.documentId)
     await treeStore.refresh()
     router.push('/')
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 

@@ -76,10 +76,12 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { nodesApi } from '../api/nodes'
 import { adminApi } from '../api/admin'
 import { errorMessage } from '../api/client'
+import { useUiStore } from '../store/ui'
 
 // 授权面板：直接授权、继承说明与新增授权
 const props = defineProps({ nodeId: { type: [String, Number], required: true } })
 const emit = defineEmits(['close', 'changed'])
+const ui = useUiStore()
 const panel = ref(null)
 const users = ref([])
 const groups = ref([])
@@ -103,14 +105,14 @@ async function load() {
     users.value = userResponse.data.users
     groups.value = groupResponse.data.groups
   } catch (error) {
-    window.alert(errorMessage(error, '加载授权面板失败'))
+    ui.toast(errorMessage(error, '加载授权面板失败'), 'error')
   }
 }
 
 // 新增或更新授权
 async function grant() {
   if (!draft.principal_id) {
-    window.alert('请选择授权对象')
+    ui.toast('请选择授权对象', 'error')
     return
   }
   try {
@@ -118,7 +120,7 @@ async function grant() {
     await load()
     emit('changed')
   } catch (error) {
-    window.alert(errorMessage(error, '授权失败'))
+    ui.toast(errorMessage(error, '授权失败'), 'error')
   }
 }
 
@@ -132,14 +134,20 @@ async function updateGrant(item) {
     })
     emit('changed')
   } catch (error) {
-    window.alert(errorMessage(error, '修改授权失败'))
+    ui.toast(errorMessage(error, '修改授权失败'), 'error')
     await load()
   }
 }
 
 // 撤销授权
 async function revoke(item) {
-  if (!window.confirm('撤销该授权？')) return
+  const confirmed = await ui.confirm({
+    title: '撤销授权',
+    message: '撤销该授权？',
+    confirmText: '撤销',
+    danger: true,
+  })
+  if (!confirmed) return
   try {
     await nodesApi.revokeAcl(props.nodeId, {
       principal_type: item.principal_type,
@@ -148,7 +156,7 @@ async function revoke(item) {
     await load()
     emit('changed')
   } catch (error) {
-    window.alert(errorMessage(error, '撤销失败'))
+    ui.toast(errorMessage(error, '撤销失败'), 'error')
   }
 }
 

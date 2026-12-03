@@ -44,6 +44,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { adminApi } from '../api/admin'
 import { errorMessage } from '../api/client'
+import { useUiStore } from '../store/ui'
 
 // 审计日志：筛选与分页
 const filters = reactive({ action: '', target_type: '', start: '', end: '' })
@@ -51,6 +52,7 @@ const items = ref([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = 20
+const ui = useUiStore()
 
 // 加载审计
 async function load() {
@@ -63,7 +65,7 @@ async function load() {
     items.value = response.data.items
     total.value = response.data.total
   } catch (error) {
-    window.alert(errorMessage(error, '加载审计失败'))
+    ui.toast(errorMessage(error, '加载审计失败'), 'error')
   }
 }
 

@@ -133,6 +133,7 @@ import { tablesApi } from '../api/tables'
 import { documentsApi } from '../api/documents'
 import { errorMessage } from '../api/client'
 import { useTreeStore } from '../store/tree'
+import { useUiStore } from '../store/ui'
 import PermissionBadge from '../components/PermissionBadge.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AclPanel from '../components/AclPanel.vue'
@@ -141,6 +142,7 @@ import AclPanel from '../components/AclPanel.vue'
 const route = useRoute()
 const router = useRouter()
 const treeStore = useTreeStore()
+const ui = useUiStore()
 const node = ref(null)
 const loading = ref(false)
 const filter = ref('all')
@@ -208,7 +210,7 @@ async function load() {
       }
     }
   } catch (error) {
-    window.alert(errorMessage(error, '加载分类失败'))
+    ui.toast(errorMessage(error, '加载分类失败'), 'error')
   } finally {
     loading.value = false
   }
@@ -225,13 +227,13 @@ function openChild(child) {
     router.push({ name: 'category', params: { nodeId: child.id } })
   } else if (child.node_type === 'table') {
     if (!child.table_id) {
-      window.alert('该资料表缺少元数据，请联系管理员修复')
+      ui.toast('该资料表缺少元数据，请联系管理员修复', 'error')
       return
     }
     router.push({ name: 'table', params: { tableId: child.table_id } })
   } else {
     if (!child.document_id) {
-      window.alert('该文档缺少元数据，请联系管理员修复')
+      ui.toast('该文档缺少元数据，请联系管理员修复', 'error')
       return
     }
     router.push({ name: 'document', params: { documentId: child.document_id } })
@@ -240,33 +242,39 @@ function openChild(child) {
 
 // 新建子分类
 async function createSubCategory() {
-  const name = window.prompt('子分类名称：')
+  const name = await ui.prompt({
+    title: '新建子分类',
+    label: '子分类名称',
+  })
   if (!name) return
   try {
     await nodesApi.create({ parent_id: node.value.id, node_type: 'category', name })
     await Promise.all([load(), treeStore.refresh()])
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 
 // 在根层新建分类（仅管理员，由后端校验）
 async function createRootCategory() {
-  const name = window.prompt('根分类名称：')
+  const name = await ui.prompt({
+    title: '新建根分类',
+    label: '根分类名称',
+  })
   if (!name) return
   try {
     await nodesApi.create({ parent_id: null, node_type: 'category', name })
     await load()
     await treeStore.refresh()
   } catch (error) {
-    window.alert(errorMessage(error, '新建失败'))
+    ui.toast(errorMessage(error, '新建失败'), 'error')
   }
 }
 
 // 打开建表向导
 function openTableWizard() {
   if (isRoot.value) {
-    window.alert('请先进入具体分类再建表')
+    ui.toast('请先进入具体分类再建表', 'error')
     return
   }
   wizard.visible = true
@@ -294,14 +302,14 @@ async function onPreviewFile(event) {
       wizard.name = file.name.replace(/\.(xlsx|csv)$/i, '')
     }
   } catch (error) {
-    window.alert(errorMessage(error, '文件解析失败'))
+    ui.toast(errorMessage(error, '文件解析失败'), 'error')
   }
 }
 
 // 提交建表
 async function submitWizard() {
   if (!wizard.name.trim()) {
-    window.alert('请填写表显示名')
+    ui.toast('请填写表显示名', 'error')
     return
   }
   wizard.saving = true
@@ -310,7 +318,7 @@ async function submitWizard() {
     if (wizard.mode === 'design') {
       const fields = wizard.fields.filter((field) => field.display_name.trim())
       if (!fields.length) {
-        window.alert('至少需要一个字段')
+        ui.toast('至少需要一个字段', 'error')
         return
       }
       response = await tablesApi.create({
@@ -320,7 +328,7 @@ async function submitWizard() {
       })
     } else {
       if (!wizard.file) {
-        window.alert('请选择导入文件')
+        ui.toast('请选择导入文件', 'error')
         return
       }
       response = await tablesApi.importNew(wizard.file, node.value.id, wizard.name)
@@ -329,7 +337,7 @@ async function submitWizard() {
     await Promise.all([load(), treeStore.refresh()])
     router.push({ name: 'table', params: { tableId: response.data.table.id } })
   } catch (error) {
-    window.alert(errorMessage(error, '建表失败'))
+    ui.toast(errorMessage(error, '建表失败'), 'error')
   } finally {
     wizard.saving = false
   }
@@ -338,7 +346,7 @@ async function submitWizard() {
 // 上传文档
 async function uploadDocument() {
   if (isRoot.value) {
-    window.alert('请先进入具体分类再上传文档')
+    ui.toast('请先进入具体分类再上传文档', 'error')
     return
   }
   const input = document.createElement('input')
@@ -350,7 +358,11 @@ async function uploadDocument() {
   input.onchange = async () => {
     const file = input.files?.[0]
     if (!file) return
-    const title = window.prompt('文档标题：', file.name.replace(/\.[^.]+$/, ''))
+    const title = await ui.prompt({
+      title: '上传文档',
+      label: '文档标题',
+      defaultValue: file.name.replace(/\.[^.]+$/, ''),
+    })
     if (!title) return
     try {
       const response = await documentsApi.create(node.value.id, title, file)
@@ -360,7 +372,7 @@ async function uploadDocument() {
         params: { documentId: response.data.document.id },
       })
     } catch (error) {
-      window.alert(errorMessage(error, '上传失败'))
+      ui.toast(errorMessage(error, '上传失败'), 'error')
     }
   }
   input.click()
@@ -368,36 +380,52 @@ async function uploadDocument() {
 
 // 重命名当前节点
 async function renameNode() {
-  const name = window.prompt('新名称：', node.value.name)
+  const name = await ui.prompt({
+    title: '重命名',
+    label: '新名称',
+    defaultValue: node.value.name,
+  })
   if (!name || name === node.value.name) return
   try {
     await nodesApi.update(node.value.id, { name })
     await Promise.all([load(), treeStore.refresh()])
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 
 // 删除当前节点
 async function deleteNode() {
-  if (!window.confirm(`确定删除“${node.value.name}”及其全部子内容？`)) return
+  const confirmed = await ui.confirm({
+    title: '删除分类',
+    message: `确定删除“${node.value.name}”及其全部子内容？`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!confirmed) return
   try {
     await nodesApi.remove(node.value.id)
     await treeStore.refresh()
     router.push('/')
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 
 // 删除子节点
 async function removeChild(child) {
-  if (!window.confirm(`确定删除“${child.name}”？`)) return
+  const confirmed = await ui.confirm({
+    title: '删除内容',
+    message: `确定删除“${child.name}”？`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!confirmed) return
   try {
     await nodesApi.remove(child.id)
     await Promise.all([load(), treeStore.refresh()])
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 

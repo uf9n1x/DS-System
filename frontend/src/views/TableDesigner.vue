@@ -49,10 +49,12 @@ import { onMounted, ref } from 'vue'
 import { tablesApi } from '../api/tables'
 import { errorMessage } from '../api/client'
 import { useTableStore } from '../store/table'
+import { useUiStore } from '../store/ui'
 
 // 字段设计页：加字段、改显示名/类型、软删字段
 const props = defineProps({ tableId: { type: String, required: true } })
 const store = useTableStore()
+const ui = useUiStore()
 const fields = ref([])
 const deletedIds = ref([])
 
@@ -120,9 +122,9 @@ async function save() {
     })
     deletedIds.value = []
     await load()
-    window.alert('结构已保存')
+    ui.toast('结构已保存', 'success')
   } catch (error) {
-    window.alert(errorMessage(error, '保存结构失败'))
+    ui.toast(errorMessage(error, '保存结构失败'), 'error')
   }
 }
 

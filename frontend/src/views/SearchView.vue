@@ -36,12 +36,14 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { searchApi } from '../api/search'
 import { errorMessage } from '../api/client'
+import { useUiStore } from '../store/ui'
 import PermissionBadge from '../components/PermissionBadge.vue'
 import EmptyState from '../components/EmptyState.vue'
 
 // 搜索页：分组展示分类、表、文档结果并高亮关键词
 const route = useRoute()
 const router = useRouter()
+const ui = useUiStore()
 const keyword = ref(route.query.q || '')
 const result = ref({ categories: [], tables: [], documents: [] })
 const loading = ref(false)
@@ -60,7 +62,7 @@ async function search() {
     const response = await searchApi.query(keyword.value.trim())
     result.value = response.data
   } catch (error) {
-    window.alert(errorMessage(error, '搜索失败'))
+    ui.toast(errorMessage(error, '搜索失败'), 'error')
   } finally {
     loading.value = false
   }
@@ -86,13 +88,13 @@ function open(item) {
     router.push({ name: 'category', params: { nodeId: item.id } })
   } else if (item.node_type === 'table') {
     if (!item.table_id) {
-      window.alert('该资料表缺少元数据，请联系管理员修复')
+      ui.toast('该资料表缺少元数据，请联系管理员修复', 'error')
       return
     }
     router.push({ name: 'table', params: { tableId: item.table_id } })
   } else {
     if (!item.document_id) {
-      window.alert('该文档缺少元数据，请联系管理员修复')
+      ui.toast('该文档缺少元数据，请联系管理员修复', 'error')
       return
     }
     router.push({ name: 'document', params: { documentId: item.document_id } })

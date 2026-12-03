@@ -42,9 +42,11 @@
 import { onMounted, ref } from 'vue'
 import { adminApi } from '../api/admin'
 import { errorMessage } from '../api/client'
+import { useUiStore } from '../store/ui'
 
 // 用户管理：审核、停用/启用、重置密码
 const users = ref([])
+const ui = useUiStore()
 
 // 状态中文
 function statusLabel(status) {
@@ -57,7 +59,7 @@ async function load() {
     const response = await adminApi.users()
     users.value = response.data.users
   } catch (error) {
-    window.alert(errorMessage(error, '加载用户失败'))
+    ui.toast(errorMessage(error, '加载用户失败'), 'error')
   }
 }
 
@@ -67,33 +69,50 @@ async function setStatus(user, status) {
     await adminApi.updateUser(user.id, { status })
     await load()
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 
 // 重置密码并展示临时密码
 async function resetPassword(user) {
-  if (!window.confirm(`重置 ${user.username} 的密码？`)) return
+  const confirmed = await ui.confirm({
+    title: '重置密码',
+    message: `重置 ${user.username} 的密码？`,
+    confirmText: '重置',
+    danger: true,
+  })
+  if (!confirmed) return
   try {
     const response = await adminApi.updateUser(user.id, { reset_password: true })
-    window.alert(`临时密码：${response.data.temporary_password}\n请转告用户首次登录后修改。`)
+    await ui.confirm({
+      title: '密码已重置',
+      message: `临时密码：${response.data.temporary_password}\n请转告用户首次登录后修改。`,
+      confirmText: '知道了',
+      cancelText: '关闭',
+    })
     await load()
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 
 // 新建用户
 async function createUser() {
-  const username = window.prompt('用户名：')
+  const username = await ui.prompt({
+    title: '新建用户',
+    label: '用户名',
+  })
   if (!username) return
-  const password = window.prompt('初始密码（至少 8 位，含字母与数字）：')
+  const password = await ui.prompt({
+    title: '设置初始密码',
+    label: '初始密码（至少 8 位，含字母与数字）',
+  })
   if (!password) return
   try {
     await adminApi.createUser({ username, password })
     await load()
   } catch (error) {
-    window.alert(errorMessage(error, '创建失败'))
+    ui.toast(errorMessage(error, '创建失败'), 'error')
   }
 }
 

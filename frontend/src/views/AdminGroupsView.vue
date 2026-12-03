@@ -34,11 +34,13 @@
 import { onMounted, ref } from 'vue'
 import { adminApi } from '../api/admin'
 import { errorMessage } from '../api/client'
+import { useUiStore } from '../store/ui'
 import EmptyState from '../components/EmptyState.vue'
 
 // 用户组管理：建组、管理成员、删除
 const groups = ref([])
 const users = ref([])
+const ui = useUiStore()
 
 // 用户名映射
 function usernameOf(userId) {
@@ -55,27 +57,37 @@ async function load() {
     groups.value = groupResponse.data.groups
     users.value = userResponse.data.users
   } catch (error) {
-    window.alert(errorMessage(error, '加载用户组失败'))
+    ui.toast(errorMessage(error, '加载用户组失败'), 'error')
   }
 }
 
 // 新建组
 async function createGroup() {
-  const name = window.prompt('用户组名称：')
+  const name = await ui.prompt({
+    title: '新建用户组',
+    label: '用户组名称',
+  })
   if (!name) return
-  const description = window.prompt('说明（可空）：') || ''
+  const description = await ui.prompt({
+    title: '用户组说明',
+    label: '说明（可空）',
+  }) || ''
   try {
     await adminApi.createGroup({ name, description })
     await load()
   } catch (error) {
-    window.alert(errorMessage(error, '创建失败'))
+    ui.toast(errorMessage(error, '创建失败'), 'error')
   }
 }
 
 // 管理成员：输入逗号分隔的用户名
 async function editMembers(group) {
   const current = group.member_ids.map(usernameOf).join(',')
-  const input = window.prompt('输入成员用户名，逗号分隔：', current)
+  const input = await ui.prompt({
+    title: '管理成员',
+    label: '输入成员用户名，逗号分隔',
+    defaultValue: current,
+  })
   if (input === null) return
   const ids = input
     .split(',')
@@ -87,18 +99,24 @@ async function editMembers(group) {
     await adminApi.updateGroup(group.id, { member_ids: ids })
     await load()
   } catch (error) {
-    window.alert(errorMessage(error, '保存成员失败'))
+    ui.toast(errorMessage(error, '保存成员失败'), 'error')
   }
 }
 
 // 删除组
 async function removeGroup(group) {
-  if (!window.confirm(`删除用户组“${group.name}”？`)) return
+  const confirmed = await ui.confirm({
+    title: '删除用户组',
+    message: `删除用户组“${group.name}”？`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!confirmed) return
   try {
     await adminApi.removeGroup(group.id)
     await load()
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 

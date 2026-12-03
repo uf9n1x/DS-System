@@ -175,6 +175,7 @@ import { useRouter } from 'vue-router'
 import { tablesApi } from '../api/tables'
 import { errorMessage } from '../api/client'
 import { useTableStore } from '../store/table'
+import { useUiStore } from '../store/ui'
 import EmptyState from '../components/EmptyState.vue'
 import ConflictDialog from '../components/ConflictDialog.vue'
 
@@ -182,6 +183,7 @@ import ConflictDialog from '../components/ConflictDialog.vue'
 const props = defineProps({ tableId: { type: String, required: true } })
 const router = useRouter()
 const store = useTableStore()
+const ui = useUiStore()
 const filterInputs = reactive({})
 
 const editor = reactive({
@@ -222,7 +224,7 @@ async function load() {
     await store.loadMeta(props.tableId)
     await store.loadRows(props.tableId)
   } catch (error) {
-    window.alert(errorMessage(error, '加载资料表失败'))
+    ui.toast(errorMessage(error, '加载资料表失败'), 'error')
   }
 }
 
@@ -292,7 +294,7 @@ async function saveRow() {
       conflict.values = { ...editor.values }
       return
     }
-    window.alert(errorMessage(error, '保存失败'))
+    ui.toast(errorMessage(error, '保存失败'), 'error')
   }
 }
 
@@ -308,7 +310,7 @@ async function overwrite() {
     editor.visible = false
     await store.loadRows(props.tableId)
   } catch (error) {
-    window.alert(errorMessage(error, '覆盖失败'))
+    ui.toast(errorMessage(error, '覆盖失败'), 'error')
   }
 }
 
@@ -321,12 +323,18 @@ async function reloadAfterConflict() {
 
 // 删除行
 async function removeRow(row) {
-  if (!window.confirm('删除后不可恢复，确定删除该行？')) return
+  const confirmed = await ui.confirm({
+    title: '删除行',
+    message: '删除后不可恢复，确定删除该行？',
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!confirmed) return
   try {
     await tablesApi.deleteRow(props.tableId, row.id)
     await store.loadRows(props.tableId)
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 
@@ -352,7 +360,7 @@ async function uploadAttachment(event) {
     )
     await openAttachments(attachmentPanel.row, attachmentPanel.field)
   } catch (error) {
-    window.alert(errorMessage(error, '上传失败'))
+    ui.toast(errorMessage(error, '上传失败'), 'error')
   }
 }
 
@@ -366,7 +374,7 @@ async function removeAttachment(item) {
     )
     await openAttachments(attachmentPanel.row, attachmentPanel.field)
   } catch (error) {
-    window.alert(errorMessage(error))
+    ui.toast(errorMessage(error), 'error')
   }
 }
 
@@ -377,17 +385,22 @@ async function onImport(event) {
   try {
     await tablesApi.importRows(props.tableId, file)
     await store.loadRows(props.tableId)
-    window.alert('导入成功')
+    ui.toast('导入成功', 'success')
   } catch (error) {
     const detail = error.response?.data?.detail
     if (error.response?.status === 409 && detail?.duplicate_rows) {
-      if (window.confirm(`检测到 ${detail.duplicate_rows} 行重复，仍要继续？`)) {
+      const confirmed = await ui.confirm({
+        title: '发现重复行',
+        message: `检测到 ${detail.duplicate_rows} 行重复，仍要继续？`,
+        confirmText: '继续导入',
+      })
+      if (confirmed) {
         await tablesApi.importRows(props.tableId, file, true)
         await store.loadRows(props.tableId)
         return
       }
     }
-    window.alert(errorMessage(error, '导入失败'))
+    ui.toast(errorMessage(error, '导入失败'), 'error')
   }
 }
 
