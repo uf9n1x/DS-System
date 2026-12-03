@@ -2963,7 +2963,7 @@ def build_error_report(errors, frame=None):
 - Produces: `export_filename(meta, fmt) -> str`
 - Produces: `attachment_path(attachment) -> str`
 
-- [ ] **Step 1: 写失败的导出测试**
+- [x] **Step 1: 写失败的导出测试**
 
 `tests/test_table_export.py`：
 
@@ -3118,7 +3118,7 @@ def test_export_requires_view_permission(app, db_session, make_user, table):
     assert exc.value.status_code == 403
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_table_export.py -v
@@ -3126,7 +3126,7 @@ def test_export_requires_view_permission(app, db_session, make_user, table):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.table_export'`。
 
-- [ ] **Step 3: 实现导出服务**
+- [x] **Step 3: 实现导出服务**
 
 `backend/services/table_export.py`：
 
@@ -3347,7 +3347,7 @@ def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
     return archive, export_filename(meta, fmt).rsplit('.', 1)[0] + '.zip', 'application/zip'
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_table_export.py -v
@@ -3355,7 +3355,7 @@ def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
 
 预期：7 passed。
 
-- [ ] **Step 5: 检查点**
+- [x] **Step 5: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
