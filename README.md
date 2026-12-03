@@ -92,14 +92,14 @@ uv pip install -r requirements.txt
 #### 2.2 数据库配置
 
 1. 创建两个MySQL数据库：
-   - 主数据库：`webtools`（用于存储用户、文件等系统数据）
-   - 数据共享数据库：`datashare`（用于存储共享数据表）
+   - 系统库：`ds_system`（用户、节点树、ACL、审计、通知等）
+   - 物理数据表库：`ds_data`（各资料表的物理数据表）
 
 2. 在MySQL中执行以下命令：
 
 ```sql
-CREATE DATABASE webtools DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-CREATE DATABASE datashare DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE ds_system DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE ds_data DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
 3. 配置说明
@@ -123,8 +123,9 @@ DB_USER=root
 DB_PASSWORD=your_password
 DB_HOST=localhost
 DB_PORT=3306
-DB_NAME=webtools
-DATASHARE_DB_NAME=datashare
+DB_NAME=ds_system
+DATASHARE_DB_NAME=ds_data
+DATASHARE_DB_BIND=data
 
 # JWT配置
 JWT_SECRET_KEY=a-very-secure-jwt-secret-key-change-this-in-production
@@ -239,8 +240,8 @@ uv pip install gunicorn
 # 示例：设置生产环境变量
 set DB_USER=root
 set DB_PASSWORD=your_strong_production_password
-set DB_NAME=webtools_prod
-set DATASHARE_DB_NAME=datashare_prod
+set DB_NAME=ds_system_prod
+set DATASHARE_DB_NAME=ds_data_prod
 set JWT_SECRET_KEY=your-very-strong-jwt-secret-key-production
 set DEBUG=False
 set SECRET_KEY=your-very-strong-flask-secret-key-production
@@ -254,8 +255,8 @@ DB_USER=root
 DB_PASSWORD=your_strong_production_password
 DB_HOST=localhost
 DB_PORT=3306
-DB_NAME=webtools_prod
-DATASHARE_DB_NAME=datashare_prod
+DB_NAME=ds_system_prod
+DATASHARE_DB_NAME=ds_data_prod
 JWT_SECRET_KEY=your-very-strong-jwt-secret-key-production
 JWT_ACCESS_TOKEN_EXPIRES=3600
 DEBUG=False
@@ -341,10 +342,33 @@ systemctl enable nginx
 ### 3. 部署注意事项
 
 - 确保MySQL服务已启动并正常运行
-- 确保创建了所需的数据库（webtools和datashare）
+- 确保创建了所需的数据库（ds_system和ds_data）
 - 生产环境务必使用强密码和密钥
 - 定期备份数据库和上传文件
 - 配置适当的防火墙规则，只开放必要的端口
+
+## 数据库初始化（第一阶段）
+
+1. 确认本机 MySQL 8.0 已启动。
+2. 复制 `.env.example` 为 `.env`，按实际账号修改。
+3. 执行：
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+.venv\Scripts\python.exe -m backend.scripts.init_db
+```
+
+4. 运行测试：
+
+```powershell
+.venv\Scripts\python.exe -m pytest -v
+```
+
+说明：
+
+- 默认管理员账号由 `ADMIN_INIT_USERNAME` / `ADMIN_INIT_PASSWORD` 决定，首次登录强制改密。
+- `--reset` 会删除并重建 `ds_system` 与 `ds_data`，需二次确认；日常请勿使用。
+- 测试使用独立库 `ds_system_test` / `ds_data_test`，不会写入业务库。
 
 ## 项目结构
 
@@ -406,8 +430,9 @@ DS-System/
 | DB_PASSWORD | 数据库密码 | root |
 | DB_HOST | 数据库主机 | localhost |
 | DB_PORT | 数据库端口 | 3306 |
-| DB_NAME | 主数据库名称 | webtools |
-| DATASHARE_DB_NAME | 数据共享数据库名称 | datashare |
+| DB_NAME | 系统库名称 | ds_system |
+| DATASHARE_DB_NAME | 物理数据表库名称 | ds_data |
+| DATASHARE_DB_BIND | 物理数据表库绑定名 | data |
 | JWT_SECRET_KEY | JWT密钥 | a-very-secure-jwt-secret-key-1234567890 |
 | JWT_ACCESS_TOKEN_EXPIRES | JWT令牌过期时间（秒） | 3600 |
 | UPLOAD_FOLDER | 文件上传目录 | backend/uploads |
