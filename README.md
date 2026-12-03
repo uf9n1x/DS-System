@@ -1,45 +1,39 @@
-# DS-System - 简单局域网数字共享系统
+# DS-System - 局域网知识库与资料共享系统
 
 ## 项目介绍
 
-DS-System是一个基于Flask和Vue.js开发的简单局域网数字共享系统，旨在提供一个安全、高效的方式在局域网内共享数据和文件。系统支持用户认证、文件管理、数据共享等核心功能，适合小型团队或家庭内部使用。
+DS-System 是一个基于 Flask 和 Vue.js 的私有局域网知识库系统，面向 50 人以内的小团队。系统以节点树组织分类、资料表与文档，内置权限控制、访问申请、审计日志、回收站与每日备份，适合长期内网使用。
 
 ## 功能特性
 
-### 用户管理
-- 用户注册、登录、登出功能
-- 支持角色权限管理（管理员/普通用户）
-- 在线状态显示
-- JWT令牌验证，防止同一账号多处同时登录
+### 账号与权限
+- 账号注册、审核、登录、登出与强制改密
+- 管理员/普通用户角色，JWT 单点登录校验
+- 节点级 ACL：查看、编辑、管理、导出
+- 受保护节点整棵子树隐藏，受限叶子只返回名称与类型
+- 用户组、访问申请、通知与授权面板
 
-### 文件管理
-- 文件上传、下载功能
-- 支持多种文件类型
-- 文件列表展示
-- 文件搜索功能
-- 支持大文件上传（最大100MB）
+### 知识库
+- 分类树统一组织资料表与文档
+- 资料表字段设计、行 CRUD、导入导出与附件
+- 文档上传、版本、回滚、预览与正文抽取
+- 全文搜索，按权限过滤结果
+- 回收站保留 30 天，可恢复或彻底删除
 
-### 数据共享
-- 数据表创建和管理
-- 数据增删改查功能
-- 支持表格权限控制（查看/编辑/导出）
-- 数据导出功能
-
-### 其他功能
-- 响应式设计，支持多种设备访问
-- RESTful API设计
-- 日志记录功能
-- 安全的数据传输
+### 运维
+- 审计日志覆盖登录、权限、数据与备份操作
+- 每日数据库与上传目录备份，保留 30 天
+- 应用日志按天轮转，保留 30 天
+- waitress 托管，nssm 注册 Windows 服务
 
 ## 技术栈
 
 ### 后端
-- Python 3.8+
-- Flask Web框架
+- Python 3.11
+- Flask 3 + Flask-SQLAlchemy
 - Flask-JWT-Extended 认证
-- Flask-CORS 跨域支持
-- SQLAlchemy ORM
-- MySQL 数据库
+- MySQL 8.0.45（`ds_system` 系统库 + `ds_data` 物理表库）
+- APScheduler 定时任务、waitress 生产托管
 
 ### 前端
 - Vue.js 3
@@ -52,9 +46,10 @@ DS-System是一个基于Flask和Vue.js开发的简单局域网数字共享系统
 ## 安装和配置
 
 ### 环境要求
-- Python 3.8+
-- Node.js 16+
-- MySQL 5.7+
+- Windows 10/11 或 Windows Server 2019+
+- Python 3.11
+- Node.js 18+
+- MySQL 8.0.45
 
 ### 1. 克隆项目
 
@@ -65,27 +60,13 @@ cd DS-System
 
 ### 2. 后端配置
 
-#### 2.1 安装Python依赖
+#### 2.1 安装 Python 依赖
 
-**方法1：使用标准虚拟环境**
-```bash
-# 创建虚拟环境
-python -m venv venv
-# Windows激活虚拟环境
-venv\Scripts\activate
-# Linux/Mac激活虚拟环境
-source venv/bin/activate
-# 安装依赖
-pip install -r requirements.txt
-```
+本项目固定使用 `uv` 管理依赖，虚拟环境位于 `.venv`：
 
-**方法2：使用uv包管理器（推荐）**
-```bash
-# 创建虚拟环境
-uv venv --python python311
-# 激活虚拟环境
-uv venv activate
-# 安装依赖
+```powershell
+uv venv --python 3.11
+.\.venv\Scripts\Activate.ps1
 uv pip install -r requirements.txt
 ```
 
@@ -151,17 +132,12 @@ MAX_CONTENT_LENGTH=100
 
 #### 2.3 初始化数据库
 
-运行主应用，系统会自动创建数据库表：
-
-```bash
-python app.py
+```powershell
+.\.venv\Scripts\Activate.ps1
+.venv\Scripts\python.exe -m backend.scripts.init_db
 ```
 
-首次运行时，系统会自动创建默认管理员用户：
-- 用户名：`admin`
-- 密码：`admin123`
-
-**建议**：登录后立即修改管理员密码。
+管理员账号由 `ADMIN_INIT_USERNAME` / `ADMIN_INIT_PASSWORD` 决定，首次登录强制改密。`--reset` 会删除并重建两个业务库，日常请勿使用。
 
 ### 3. 前端配置
 
@@ -189,17 +165,17 @@ npm install
 
 **步骤1：启动后端服务**
 
-```bash
+```powershell
 # 在项目根目录下
 # 确保已激活虚拟环境
-python app.py
+.\.venv\Scripts\python.exe app.py
 ```
 
 后端服务将运行在 `http://0.0.0.0:5001`
 
 **步骤2：启动前端开发服务器**
 
-```bash
+```powershell
 # 在frontend目录下
 npm run dev
 ```
@@ -215,137 +191,21 @@ npm run dev
 - 确保后端服务和前端开发服务器都在运行
 - 前端会自动将所有`/api`请求代理到后端服务
 
-### 生产环境部署说明
+### 生产环境部署
 
-### 1. 后端部署
+生产环境使用 waitress 托管，并由 nssm 注册为 Windows 服务，完整步骤见 `deploy/README.md`。核心命令：
 
-**步骤1：准备生产环境**
-```bash
-# 1. 创建生产环境虚拟环境
-uv venv --python python311 venv_prod
-# 激活虚拟环境
-venv_prod\Scripts\activate
-# 安装生产依赖
-uv pip install -r requirements.txt
-# 安装Gunicorn WSGI服务器
-uv pip install gunicorn
+```powershell
+pwsh -ExecutionPolicy Bypass -File deploy\install_service.ps1
+pwsh -ExecutionPolicy Bypass -File deploy\backup_task.ps1
 ```
 
-**步骤2：配置生产环境变量**
+部署注意事项：
 
-生产环境配置支持以下方式（优先级从高到低）：
-
-**方式1：直接设置环境变量**（推荐）
-```bash
-# 示例：设置生产环境变量
-set DB_USER=root
-set DB_PASSWORD=your_strong_production_password
-set DB_NAME=ds_system_prod
-set DATASHARE_DB_NAME=ds_data_prod
-set JWT_SECRET_KEY=your-very-strong-jwt-secret-key-production
-set DEBUG=False
-set SECRET_KEY=your-very-strong-flask-secret-key-production
-```
-
-**方式2：使用.env.prod文件**
-```bash
-# 在项目根目录下创建.env.prod文件
-# 注意：生产环境务必使用强密码和密钥
-DB_USER=root
-DB_PASSWORD=your_strong_production_password
-DB_HOST=localhost
-DB_PORT=3306
-DB_NAME=ds_system_prod
-DATASHARE_DB_NAME=ds_data_prod
-JWT_SECRET_KEY=your-very-strong-jwt-secret-key-production
-JWT_ACCESS_TOKEN_EXPIRES=3600
-DEBUG=False
-SECRET_KEY=your-very-strong-flask-secret-key-production
-```
-
-**注意**：
-- 生产环境务必使用强密码和密钥
-- 建议使用环境变量方式配置，更安全
-- `.env.prod`文件是可选的，如果不创建，可以直接设置环境变量
-
-**步骤3：启动后端服务**
-
-使用Gunicorn启动后端服务：
-
-```bash
-# 使用Gunicorn启动后端服务
-# 示例：使用4个工作进程，绑定到0.0.0.0:5001
-gunicorn -w 4 -b 0.0.0.0:5001 app:app --daemon
-```
-
-### 2. 前端部署
-
-**步骤1：构建前端项目**
-
-```bash
-# 在frontend目录下
-npm install
-npm run build
-```
-
-构建完成后，将生成`dist`目录，包含所有静态文件。
-
-**步骤2：部署前端静态文件**
-
-使用Nginx部署前端静态文件并配置反向代理：
-
-**Nginx配置示例**：
-```nginx
-server {
-    listen 80;
-    server_name your-domain.com;
-    root /path/to/DS-System/frontend/dist;
-    index index.html;
-
-    # 处理单页应用路由
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    # 配置API反向代理，将/api请求转发到后端服务
-    location /api {
-        proxy_pass http://localhost:5001;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
-
-**步骤3：启动服务**
-
-```bash
-# 启动后端服务
-cd /path/to/DS-System
-venv_prod\Scripts\activate
-gunicorn -w 4 -b 0.0.0.0:5001 app:app --daemon
-
-# 启动Nginx服务
-# Windows系统
-net start nginx
-
-# Linux系统
-systemctl start nginx
-systemctl enable nginx
-```
-
-**步骤4：验证部署**
-
-在浏览器中访问：`http://your-domain.com` 或 `https://your-domain.com`（如果配置了HTTPS）
-
-### 3. 部署注意事项
-
-- 确保MySQL服务已启动并正常运行
-- 确保创建了所需的数据库（ds_system和ds_data）
-- 生产环境务必使用强密码和密钥
-- 定期备份数据库和上传文件
-- 配置适当的防火墙规则，只开放必要的端口
+- 服务使用专用低权限账号运行，不使用 Administrator
+- `.env` 必须设置强密码与强密钥，且不提交到仓库
+- 防火墙只开放必要端口，数据库仅监听本机
+- 备份目录 `backups/` 与日志目录 `logs/` 不进入版本库
 
 ## 数据库初始化（第一阶段）
 
@@ -374,50 +234,26 @@ systemctl enable nginx
 
 ```
 DS-System/
-├── backend/                # 后端代码目录
-│   ├── models/            # 数据模型
-│   │   ├── user.py        # 用户模型
-│   │   ├── file.py        # 文件模型
-│   │   └── data_share.py  # 数据共享模型
-│   ├── routes/            # API路由
-│   │   ├── auth.py        # 认证路由 (/api/auth)
-│   │   ├── files.py       # 文件路由 (/api/files)
-│   │   ├── users.py       # 用户路由 (/api/users)
-│   │   └── data.py        # 数据共享路由 (/api/data)
-│   ├── utils/             # 工具函数
-│   │   ├── auth.py        # 认证工具
-│   │   ├── file.py        # 文件工具
-│   │   └── data_utils.py  # 数据工具
-│   ├── sockets/           # WebSocket相关（预留）
-│   ├── uploads/           # 文件上传目录
-│   ├── config.py          # 配置文件
-│   ├── extensions.py      # 扩展初始化
-│   └── __init__.py        # 后端包初始化
-├── frontend/              # 前端代码目录
-│   ├── public/            # 静态资源
-│   ├── src/               # 源代码
-│   │   ├── assets/        # 资源文件
-│   │   ├── components/    # Vue组件
-│   │   ├── router/        # 路由配置
-│   │   ├── store/         # Pinia状态管理
-│   │   │   ├── index.js   # Pinia实例创建
-│   │   │   ├── auth.js    # 认证状态
-│   │   │   ├── files.js   # 文件状态
-│   │   │   ├── data.js    # 数据共享状态
-│   │   │   └── users.js   # 用户管理状态
-│   │   ├── views/         # 页面组件
-│   │   ├── App.vue        # 根组件
-│   │   ├── main.js        # 入口文件（含axios配置）
-│   │   └── style.css      # 全局样式
-│   ├── index.html         # HTML模板
-│   ├── package.json       # 依赖配置
-│   ├── vite.config.js     # Vite配置（含API代理）
-│   └── tailwind.config.js # Tailwind CSS配置
-├── app.py                 # 主应用入口
-├── requirements.txt       # Python依赖
-├── README.md              # 项目说明
-├── LICENSE                # 许可证
-└── .gitignore             # Git忽略文件
+├── backend/
+│   ├── models/            # 用户、节点、ACL、资料表、文档、通知等模型
+│   ├── routes/            # /api/auth、/api/nodes、/api/tables、/api/documents 等
+│   ├── services/          # ACL、节点、资料表、文档、回收站、备份、调度
+│   ├── scripts/           # init_db、migrate_phase2、backup_cli、run_waitress
+│   ├── utils/             # 认证、数据库与通用工具
+│   ├── uploads/           # 上传文件（不提交）
+│   ├── app.py             # 应用工厂
+│   ├── config.py          # 配置
+│   ├── logging_config.py  # 日志轮转
+│   └── errors.py          # 统一异常
+├── frontend/
+│   ├── src/               # Vue 3 + Pinia + Router 源码
+│   ├── dist/              # 构建产物（不提交）
+│   └── vite.config.js     # 开发代理
+├── deploy/                # nssm 服务、备份任务、恢复脚本与手册
+├── docs/superpowers/      # 规格与分阶段实施计划
+├── tests/                 # pytest 用例
+├── app.py                 # 开发入口
+└── requirements.txt
 ```
 
 ## 核心配置说明
@@ -512,25 +348,12 @@ axios.defaults.baseURL = '/api'
 - 可以根据实际需求在创建数据库时指定
 - 不同排序规则可能会影响字符串比较和排序结果
 
-## 贡献指南
+## 开发约定
 
-1. Fork 本仓库
-2. 创建功能分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
-
-## 许可证
-
-本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
-
-## 联系方式
-
-如有问题或建议，欢迎提交 Issue 或 Pull Request。
-
----
-
-**注意**：本项目仅供学习和内部使用，请勿用于生产环境或商业用途。在生产环境中使用前，请进行充分的安全测试和评估。
+- 本项目为私有单人项目，不引入 PR 流程、CI 与外部贡献指南
+- 每个任务一次提交，提交信息格式见仓库根 `AGENTS.md`
+- 测试串行执行，测试库固定 `ds_system_test` / `ds_data_test`
+- 所有数据库表与字段必须有中文 COMMENT，新增 Python 函数必须有中文 docstring
 
 ## 生产部署
 

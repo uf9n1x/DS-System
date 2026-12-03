@@ -10,8 +10,13 @@ $ErrorActionPreference = "Stop"
 function Remove-DsService {
     if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
         Stop-Service -Name $ServiceName -Force
-        & $NssmPath remove $ServiceName confirm
-        Write-Host "服务 $ServiceName 已卸载"
+        if (Test-Path $NssmPath) {
+            & $NssmPath remove $ServiceName confirm
+            Write-Host "服务 $ServiceName 已卸载"
+        } else {
+            sc.exe delete $ServiceName | Out-Null
+            Write-Host "未找到 nssm，已用 sc.exe 删除服务 $ServiceName"
+        }
     } else {
         Write-Host "服务 $ServiceName 不存在"
     }

@@ -29,8 +29,11 @@ cd ..
 4. 注册服务：
 
 ```powershell
-pwsh -ExecutionPolicy Bypass -File deploy\install_service.ps1
+net user ds_system "<强密码>" /add
+pwsh -ExecutionPolicy Bypass -File deploy\install_service.ps1 -RunAsUser ".\ds_system"
 ```
+
+`install_service.ps1` 会校验专用账号是否存在；未传 `-RunAsPassword` 时交互输入密码。仅本机调试可加 `-SkipAccount`，此时服务以 LocalSystem 运行。
 
 5. 注册每日备份任务：
 
