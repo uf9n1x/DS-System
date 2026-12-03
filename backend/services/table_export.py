@@ -1,0 +1,216 @@
+"""资料表导出：xlsx、csv、含附件 zip。"""
+
+import csv
+import os
+from datetime import date
+from io import BytesIO, StringIO
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from openpyxl import Workbook
+from openpyxl.utils import get_column_letter
+
+from ..config import UPLOAD_FOLDER
+from ..errors import ApiError
+from ..models.attachment import Attachment
+from .table_rows import list_rows
+from .tables import active_fields
+
+EXPORT_FORMATS = {'xlsx', 'csv'}
+EXPORT_PAGE_SIZE = 200
+
+
+def export_filename(meta, fmt):
+    """
+    生成导出文件名。
+
+    Args:
+        meta: 表元数据。
+        fmt: xlsx 或 csv。
+
+    Returns:
+        str: 形如 人员表_20261203.xlsx 的文件名。
+    """
+    node_name = meta.node.name if getattr(meta, 'node', None) else str(meta.id)
+    safe = ''.join(
+        char for char in node_name
+        if char not in '\\/:*?"<>|'
+    ).strip() or f'table_{meta.id}'
+    return f'{safe}_{date.today():%Y%m%d}.{fmt}'
+
+
+def _attachment_map(meta, row_ids):
+    """批量读取指定行的附件清单。"""
+    if not row_ids:
+        return {}
+    rows = Attachment.query.filter(
+        Attachment.scope == 'row',
+        Attachment.table_meta_id == meta.id,
+        Attachment.row_id.in_(list(row_ids)),
+    ).order_by(Attachment.id.asc()).all()
+    result = {}
+    for item in rows:
+        result.setdefault(item.row_id, {}).setdefault(item.field_id, []).append(item)
+    return result
+
+
+def _collect_rows(meta, filters, sort_by, sort_dir):
+    """
+    读取全部导出数据（不分页）。
+
+    Args:
+        meta: 表元数据。
+        filters: 筛选条件。
+        sort_by: 排序列。
+        sort_dir: 排序方向。
+
+    Returns:
+        list[dict]: 全部命中行。
+    """
+    items = []
+    page = 1
+    while True:
+        rows, total = list_rows(
+            meta, page=page, page_size=EXPORT_PAGE_SIZE,
+            sort_by=sort_by, sort_dir=sort_dir, filters=filters,
+        )
+        items.extend(rows)
+        if page * EXPORT_PAGE_SIZE >= total:
+            break
+        page += 1
+    return items
+
+
+def _export_matrix(meta, rows):
+    """
+    把行数据转换为表头与二维值矩阵。
+
+    Args:
+        meta: 表元数据。
+        rows: 行数据列表。
+
+    Returns:
+        tuple[list[str], list[list[object]]]: 表头与数据。
+    """
+    fields = active_fields(meta)
+    headers = [field['display_name'] for field in fields]
+    attachments = _attachment_map(meta, [row['id'] for row in rows])
+    matrix = []
+    for row in rows:
+        values = []
+        for field in fields:
+            if field['field_type'] == 'attachment':
+                items = attachments.get(row['id'], {}).get(field['id'], [])
+                values.append('\n'.join(item.filename for item in items) or None)
+            else:
+                values.append(row.get(field['name']))
+        matrix.append(values)
+    return headers, matrix
+
+
+def _to_xlsx(headers, matrix):
+    """生成 xlsx 字节。"""
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = '数据'
+    sheet.append(headers)
+    for row in matrix:
+        sheet.append(row)
+    for index, header in enumerate(headers, start=1):
+        width = max(len(str(header)) * 2 + 4, 12)
+        sheet.column_dimensions[get_column_letter(index)].width = min(width, 40)
+    buffer = BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+def _to_csv(headers, matrix):
+    """生成带 BOM 的 csv 字节。"""
+    buffer = StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(headers)
+    writer.writerows(matrix)
+    return b'\xef\xbb\xbf' + buffer.getvalue().encode('utf-8')
+
+
+def attachment_path(attachment):
+    """
+    返回附件的绝对路径。
+
+    Args:
+        attachment: Attachment 对象。
+
+    Returns:
+        str: 文件绝对路径。
+    """
+    return os.path.join(UPLOAD_FOLDER, attachment.stored_name)
+
+
+def _with_attachments(meta, rows, excel_bytes, excel_name):
+    """
+    把 Excel 与附件打包为 zip。
+
+    Args:
+        meta: 表元数据。
+        rows: 行数据。
+        excel_bytes: Excel 内容。
+        excel_name: Excel 文件名。
+
+    Returns:
+        bytes: zip 内容。
+    """
+    attachments = _attachment_map(meta, [row['id'] for row in rows])
+    buffer = BytesIO()
+    with ZipFile(buffer, 'w', ZIP_DEFLATED) as archive:
+        archive.writestr(excel_name, excel_bytes)
+        for row_id, by_field in attachments.items():
+            for items in by_field.values():
+                for item in items:
+                    path = attachment_path(item)
+                    if os.path.exists(path):
+                        archive.write(path, f'row_{row_id}/{item.filename}')
+    return buffer.getvalue()
+
+
+def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
+                 sort_dir='asc', include_attachments=False):
+    """
+    导出整表或筛选结果。
+
+    Args:
+        meta: 表元数据。
+        user: 操作人，用于审计上下文。
+        fmt: xlsx 或 csv。
+        filters: 筛选条件。
+        sort_by: 排序列。
+        sort_dir: 排序方向。
+        include_attachments: 是否打包附件。
+
+    Returns:
+        tuple[bytes, str, str]: 内容、文件名与 MIME。
+    """
+    fmt = (fmt or 'xlsx').lower()
+    if fmt not in EXPORT_FORMATS:
+        raise ApiError('仅支持 xlsx 与 csv 导出')
+
+    rows = _collect_rows(meta, filters, sort_by, sort_dir)
+    headers, matrix = _export_matrix(meta, rows)
+    if fmt == 'xlsx':
+        content = _to_xlsx(headers, matrix)
+        mime = (
+            'application/vnd.openxmlformats-officedocument.'
+            'spreadsheetml.sheet'
+        )
+    else:
+        content = _to_csv(headers, matrix)
+        mime = 'text/csv; charset=utf-8'
+
+    base_name = export_filename(meta, fmt)
+    if not include_attachments:
+        return content, base_name, mime
+
+    archive = _with_attachments(meta, rows, content, base_name)
+    return (
+        archive,
+        base_name.rsplit('.', 1)[0] + '.zip',
+        'application/zip',
+    )
