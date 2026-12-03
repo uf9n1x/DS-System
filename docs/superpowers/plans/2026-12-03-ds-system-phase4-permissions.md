@@ -71,7 +71,7 @@ tests/
 - Produces: `add_members(group, user_ids) -> int`、`remove_member(group, user_id) -> None`
 - Produces: `GET/POST /api/admin/groups`、`PUT/DELETE /api/admin/groups/<id>`、`PUT /api/admin/groups/<id>/members`
 
-- [ ] **Step 1: 写失败的组服务测试**
+- [x] **Step 1: 写失败的组服务测试**
 
 `tests/test_groups.py`：
 
@@ -196,7 +196,7 @@ def test_groups_api_crud(client, login, make_user):
     ).status_code == 200
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_groups.py -v
@@ -204,7 +204,7 @@ def test_groups_api_crud(client, login, make_user):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.groups'`。
 
-- [ ] **Step 3: 实现组服务**
+- [x] **Step 3: 实现组服务**
 
 `backend/services/groups.py`：
 
@@ -384,7 +384,7 @@ def replace_members(group, user_ids):
     return len(set(ids))
 ```
 
-- [ ] **Step 4: 实现组管理接口**
+- [x] **Step 4: 实现组管理接口**
 
 `backend/routes/admin_groups.py`：
 
@@ -500,7 +500,7 @@ from .routes.admin_groups import bp as admin_groups_bp
 app.register_blueprint(admin_groups_bp)
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_groups.py -v
@@ -508,7 +508,7 @@ app.register_blueprint(admin_groups_bp)
 
 预期：7 passed。
 
-- [ ] **Step 6: 检查点**
+- [x] **Step 6: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -2058,4 +2058,3 @@ def acl_panel_endpoint(node_id):
 - 通知类型统一 `access_approved`、`access_rejected`、`permission_granted`。
 - 授权主体统一 `user`/`group`，与 `node_acl` 一致。
 - 权限档位统一 `view`/`edit`/`manage`，与第一、二阶段一致。
-
