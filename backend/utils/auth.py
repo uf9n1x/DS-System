@@ -2,15 +2,34 @@
 认证工具函数
 """
 
+import re
+from functools import wraps
+from datetime import timedelta
+
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import create_access_token, get_jwt_identity
-from functools import wraps
-from flask import jsonify
-from datetime import timedelta
+from flask import g, jsonify
 from ..config import JWT_ACCESS_TOKEN_EXPIRES
 from ..models.user import User
 from ..models.data_share import TableAccess
 from ..extensions import db
+from ..errors import ApiError
+
+
+def validate_password_strength(password):
+    """
+    校验密码强度。
+
+    Args:
+        password: 原始密码。
+
+    Raises:
+        ValueError: 长度不足 8 位，或未同时包含字母与数字。
+    """
+    if not password or len(password) < 8:
+        raise ValueError('密码至少 8 位，且必须同时包含字母和数字')
+    if not re.search(r'[A-Za-z]', password) or not re.search(r'\d', password):
+        raise ValueError('密码至少 8 位，且必须同时包含字母和数字')
 
 def hash_password(password):
     """
@@ -63,6 +82,28 @@ def create_jwt_token(user_id):
     return access_token, token_identifier
 
 
+def get_current_user():
+    """
+    获取当前 JWT 用户，并在请求内缓存。
+
+    Returns:
+        User: 当前登录用户。
+
+    Raises:
+        ApiError: 身份缺失或用户不存在。
+    """
+    identity = get_jwt_identity()
+    if not identity:
+        raise ApiError('用户不存在', 401)
+    if g.get('current_user_identity') != identity:
+        user = db.session.get(User, int(identity))
+        if user is None:
+            raise ApiError('用户不存在', 401)
+        g.current_user = user
+        g.current_user_identity = identity
+    return g.current_user
+
+
 def check_table_access(table_name, required_permission='view'):
     """
     检查用户对表格的访问权限
@@ -75,8 +116,10 @@ def check_table_access(table_name, required_permission='view'):
         function: 装饰器函数
     """
     def decorator(func):
+        """把旧版单表权限校验包装成装饰器。"""
         @wraps(func)
         def wrapper(*args, **kwargs):
+            """在调用视图前校验当前用户对表格的权限。"""
             # 获取当前用户ID
             current_user_id = int(get_jwt_identity())
             user = User.query.get(current_user_id)

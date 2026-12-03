@@ -8,26 +8,26 @@ from dotenv import load_dotenv
 # 加载环境变量
 load_dotenv()
 
-# 数据库配置
+# 数据库配置（系统库）
 DB_CONFIG = {
     'user': os.getenv('DB_USER', 'root'),
     'password': os.getenv('DB_PASSWORD', 'root'),
     'host': os.getenv('DB_HOST', 'localhost'),
     'port': int(os.getenv('DB_PORT', '3306')),
-    'database': os.getenv('DB_NAME', 'webtools')
+    'database': os.getenv('DB_NAME', 'ds_system')
 }
 
-# 数据共享数据库配置
+# 物理数据表库配置
 DATASHARE_DB_CONFIG = {
     'user': os.getenv('DB_USER', 'root'),
     'password': os.getenv('DB_PASSWORD', 'root'),
     'host': os.getenv('DB_HOST', 'localhost'),
     'port': int(os.getenv('DB_PORT', '3306')),
-    'database': os.getenv('DATASHARE_DB_NAME', 'datashare')
+    'database': os.getenv('DATASHARE_DB_NAME', 'ds_data')
 }
 
-# 数据共享数据库绑定名称
-DATASHARE_DB_BIND = os.getenv('DATASHARE_DB_BIND', 'datashare')
+# 绑定名沿用 datashare，第二阶段重写资料表模块后再改名
+DATASHARE_DB_BIND = os.getenv('DATASHARE_DB_BIND', 'data')
 
 # JWT配置
 JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', 'a-very-secure-jwt-secret-key-1234567890')  # 生产环境应使用更安全的密钥
