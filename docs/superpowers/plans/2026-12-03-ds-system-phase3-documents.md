@@ -725,7 +725,7 @@ def extract_text(file_bytes, filename):
 - Produces: `rename_document(user, document, title) -> str`
 - Produces: `document_payload(document, user) -> dict`
 
-- [ ] **Step 1: 写失败的文档服务测试**
+- [x] **Step 1: 写失败的文档服务测试**
 
 `tests/test_documents.py`：
 
@@ -959,7 +959,7 @@ def test_get_document_hides_confidential(app, db_session, make_user, parent):
     assert exc.value.status_code == 404
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_documents.py -v
@@ -967,7 +967,7 @@ def test_get_document_hides_confidential(app, db_session, make_user, parent):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.documents'`。
 
-- [ ] **Step 3: 实现文档服务**
+- [x] **Step 3: 实现文档服务**
 
 `backend/services/documents.py`：
 
@@ -1271,7 +1271,7 @@ def document_payload(document, user):
     }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_documents.py -v
@@ -1279,7 +1279,7 @@ def document_payload(document, user):
 
 预期：15 passed。
 
-- [ ] **Step 5: 检查点**
+- [x] **Step 5: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
