@@ -509,7 +509,7 @@ git commit -m "feat(auth): 阶段七 Task5 强制改密与修改密码页"
 - Delete: `frontend/src/store/data.js`
 - Create: `tests/test_frontend_hygiene.py`
 
-- [ ] **Step 1: 写前端卫生测试**
+- [x] **Step 1: 写前端卫生测试**
 
 `tests/test_frontend_hygiene.py` 扫描 `frontend/src`：
 
@@ -517,13 +517,13 @@ git commit -m "feat(auth): 阶段七 Task5 强制改密与修改密码页"
 - 不允许引用已删除页面/组件/store；
 - 不允许出现旧路由字符串 `/data/`、`/files/`、`/users/`。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_frontend_hygiene.py -v
 ```
 
-- [ ] **Step 3: 删除死代码并修引用**
+- [x] **Step 3: 删除死代码并修引用**
 
 删除后运行：
 
@@ -533,14 +533,14 @@ npm run build
 cd ..
 ```
 
-- [ ] **Step 4: 验证**
+- [x] **Step 4: 验证**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_frontend_hygiene.py -v
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```powershell
 git add tests/test_frontend_hygiene.py
