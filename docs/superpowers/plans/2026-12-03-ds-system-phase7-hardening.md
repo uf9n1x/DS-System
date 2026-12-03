@@ -89,7 +89,7 @@ frontend/e2e/
 - 保留：`/api/auth/*`、`/api/nodes/*`、`/api/tables/*`、`/api/documents/*`、`/api/search`、`/api/notifications/*`、`/api/recycle-bin/*`、`/api/admin/*`、`/api/access-requests/*`
 - 删除：`/api/data/*`、`/api/files/*`、`/api/users/*`
 
-- [ ] **Step 1: 写失败的清理测试**
+- [x] **Step 1: 写失败的清理测试**
 
 `tests/test_legacy_cleanup.py`：
 
@@ -131,7 +131,7 @@ def test_url_map_has_no_legacy_prefix(app):
     assert not any(rule.startswith('/api/users') for rule in rules)
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_legacy_cleanup.py -v
@@ -139,7 +139,7 @@ def test_url_map_has_no_legacy_prefix(app):
 
 预期：旧路由返回 200/403，旧模型仍存在，测试失败。
 
-- [ ] **Step 3: 删除旧实现**
+- [x] **Step 3: 删除旧实现**
 
 执行顺序：
 
@@ -151,7 +151,7 @@ def test_url_map_has_no_legacy_prefix(app):
 6. 删除 `backend/utils/data_utils.py`、`file.py`。
 7. 全仓库搜索 `TableMetadata`、`TableAccess`、`backend.routes.data`、`backend.utils.file`，清掉残留引用。
 
-- [ ] **Step 4: 运行清理测试**
+- [x] **Step 4: 运行清理测试**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_legacy_cleanup.py -v
@@ -159,7 +159,7 @@ def test_url_map_has_no_legacy_prefix(app):
 
 预期：3 passed。
 
-- [ ] **Step 5: 跑全量测试**
+- [x] **Step 5: 跑全量测试**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -q
@@ -167,7 +167,7 @@ def test_url_map_has_no_legacy_prefix(app):
 
 预期：旧测试无引用后全量通过。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add backend/app.py backend/models/__init__.py backend/utils/auth.py tests/test_legacy_cleanup.py
