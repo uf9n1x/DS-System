@@ -419,7 +419,7 @@ git commit -m "fix(acl): 阶段七 Task4 统一权限矩阵与受保护节点口
 - 白名单：`/api/auth/login`、`/api/auth/logout`、`/api/auth/me`、`/api/auth/change-password`、`/api/auth/health`
 - 前端：`/change-password` 页面，登录后若 `must_change_password` 自动跳转。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `tests/test_force_password_change.py`：
 
@@ -452,13 +452,13 @@ def test_change_password_unblocks_content(client, login, make_user):
     assert client.get('/api/nodes/tree', headers=headers).status_code == 200
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_force_password_change.py -v
 ```
 
-- [ ] **Step 3: 实现后端拦截**
+- [x] **Step 3: 实现后端拦截**
 
 在 `create_app` 注册 `before_request`：
 
@@ -467,13 +467,13 @@ def test_change_password_unblocks_content(client, login, make_user):
 - 未登录交给 JWT 原有逻辑；
 - 已登录且 `must_change_password` 为真时返回 403 + `code`。
 
-- [ ] **Step 4: 实现前端改密页与守卫**
+- [x] **Step 4: 实现前端改密页与守卫**
 
 - `ChangePasswordView.vue`：原密码、新密码、确认新密码、强度提示、提交后清理登录态并回登录页。
 - 路由守卫：已登录且 `user.must_change_password` 时强制跳 `/change-password`。
 - TopBar 用户菜单增加“修改密码”。
 
-- [ ] **Step 5: 验证**
+- [x] **Step 5: 验证**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_force_password_change.py -v
@@ -482,7 +482,7 @@ npm run build
 cd ..
 ```
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add backend/app.py backend/utils/auth.py frontend/src/views/ChangePasswordView.vue frontend/src/router/index.js frontend/src/components/TopBar.vue tests/test_force_password_change.py
