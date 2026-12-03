@@ -1,174 +1,173 @@
-"""
-认证相关路由
-"""
+"""认证相关路由。"""
 
-from flask import Blueprint, request, jsonify
-from flask_jwt_extended import get_jwt_identity, jwt_required
+from flask import Blueprint, jsonify, request
+from flask_jwt_extended import jwt_required
+
 from ..extensions import db
 from ..models.user import User
-from ..utils.auth import hash_password, verify_password, create_jwt_token
+from ..services.audit import record_audit
+from ..utils.auth import (
+    create_jwt_token,
+    get_current_user,
+    hash_password,
+    validate_password_strength,
+    verify_password,
+)
 
-# 创建蓝图
 bp = Blueprint('auth', __name__, url_prefix='/api/auth')
+
 
 @bp.route('/health', methods=['GET'], strict_slashes=False)
 def health_check():
-    """
-    健康检查端点
-    
-    用于Docker健康检查和负载均衡器探测
-    
-    返回：
-    {"status": "healthy", "service": "ds-system"}
-    """
-    return jsonify({
-        'status': 'healthy',
-        'service': 'ds-system'
-    }), 200
+    """健康检查端点。"""
+    return jsonify({'status': 'healthy', 'service': 'ds-system'}), 200
+
 
 @bp.route('/register', methods=['POST'], strict_slashes=False)
 def register():
-    """
-    用户注册
-    
-    请求体：
-    {"username": "test", "password": "123456", "email": "test@example.com"}
-    
-    返回：
-    {"message": "注册成功", "user": {"id": 1, "username": "test", "email": "test@example.com"}}
-    """
+    """自助注册，落库状态固定为 pending。"""
+    data = request.get_json(silent=True) or {}
+    username = (data.get('username') or '').strip()
+    password = data.get('password') or ''
+    email = (data.get('email') or '').strip() or None
+
+    if not username:
+        return jsonify({'error': '用户名不能为空'}), 400
+    if len(username) > 50:
+        return jsonify({'error': '用户名不能超过 50 个字符'}), 400
     try:
-        data = request.get_json()
-        
-        # 检查用户名是否已存在
-        if User.query.filter_by(username=data['username']).first():
-            return jsonify({'error': '用户名已存在'}), 400
-        
-        # 检查邮箱是否已存在
-        if data.get('email') and User.query.filter_by(email=data['email']).first():
-            return jsonify({'error': '邮箱已存在'}), 400
-        
-        # 创建新用户
-        new_user = User(
-            username=data['username'],
-            password_hash=hash_password(data['password']),
-            email=data.get('email')
-        )
-        
-        db.session.add(new_user)
-        db.session.commit()
-        
-        return jsonify({
-            'message': '注册成功',
-            'user': {
-                'id': new_user.id,
-                'username': new_user.username,
-                'email': new_user.email,
-                'role': new_user.role
-            }
-        }), 201
-        
-    except KeyError as e:
-        return jsonify({'error': f'缺少必要字段: {str(e)}'}), 400
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        validate_password_strength(password)
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    if User.query.filter_by(username=username).first():
+        return jsonify({'error': '用户名已存在'}), 400
+    if email and User.query.filter_by(email=email).first():
+        return jsonify({'error': '邮箱已存在'}), 400
+
+    user = User(
+        username=username,
+        password_hash=hash_password(password),
+        email=email,
+        role='user',
+        status='pending',
+    )
+    db.session.add(user)
+    db.session.flush()
+    record_audit(
+        'auth.register',
+        target_type='user',
+        target_id=user.id,
+        target_name=user.username,
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({
+        'message': '注册成功，请等待管理员审核',
+        'user': {'id': user.id, 'username': user.username, 'status': user.status},
+    }), 201
+
 
 @bp.route('/login', methods=['POST'], strict_slashes=False)
 def login():
-    """
-    用户登录
-    
-    请求体：
-    {"username": "test", "password": "123456"}
-    
-    返回：
-    {"access_token": "jwt_token", "user": {"id": 1, "username": "test", "role": "user"}}
-    """
-    try:
-        data = request.get_json()
-        
-        # 查找用户
-        user = User.query.filter_by(username=data['username']).first()
-        
-        if not user or not verify_password(user.password_hash, data['password']):
-            return jsonify({'error': '用户名或密码错误'}), 401
-        
-        # 创建JWT令牌和唯一标识符
-        access_token, token_identifier = create_jwt_token(user.id)
-        
-        # 更新用户状态为在线，并存储令牌标识符
-        user.status = 'online'
-        user.jwt_token_identifier = token_identifier
+    """账号密码登录，待审核与停用账号拒绝。"""
+    data = request.get_json(silent=True) or {}
+    username = (data.get('username') or '').strip()
+    password = data.get('password') or ''
+    user = User.query.filter_by(username=username).first()
+
+    if not user or not verify_password(user.password_hash, password):
+        record_audit(
+            'auth.login_failed',
+            target_type='user',
+            target_name=username or None,
+            detail={'reason': 'bad_credentials'},
+        )
         db.session.commit()
-        
-        return jsonify({
-            'access_token': access_token,
-            'user': {
-                'id': user.id,
-                'username': user.username,
-                'email': user.email,
-                'role': user.role,
-                'status': user.status
-            }
-        }), 200
-        
-    except KeyError as e:
-        return jsonify({'error': f'缺少必要字段: {str(e)}'}), 400
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': '用户名或密码错误'}), 401
+    if user.status == 'pending':
+        return jsonify({'error': '账号待审核，请联系管理员'}), 403
+    if user.status == 'disabled':
+        return jsonify({'error': '账号已停用'}), 403
+
+    access_token, token_identifier = create_jwt_token(user.id)
+    user.jwt_token_identifier = token_identifier
+    record_audit(
+        'auth.login',
+        target_type='user',
+        target_id=user.id,
+        target_name=user.username,
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({
+        'access_token': access_token,
+        'user': {
+            'id': user.id,
+            'username': user.username,
+            'email': user.email,
+            'role': user.role,
+            'status': user.status,
+            'must_change_password': user.must_change_password,
+        },
+    }), 200
+
 
 @bp.route('/logout', methods=['POST'], strict_slashes=False)
 @jwt_required()
 def logout():
-    """
-    用户登出
-    
-    返回：
-    {"message": "登出成功"}
-    """
-    try:
-        # 获取当前用户ID
-        current_user_id = int(get_jwt_identity())  # 将字符串转换为整数
-        
-        # 更新用户状态为离线，并清除令牌标识符
-        user = User.query.get(current_user_id)
-        if user:
-            user.status = 'offline'
-            user.jwt_token_identifier = None
-            db.session.commit()
-        
-        return jsonify({'message': '登出成功'}), 200
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    """登出并清除单点登录标识。"""
+    user = get_current_user()
+    user.jwt_token_identifier = None
+    record_audit(
+        'auth.logout',
+        target_type='user',
+        target_id=user.id,
+        target_name=user.username,
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'message': '登出成功'}), 200
+
 
 @bp.route('/me', methods=['GET'], strict_slashes=False)
 @jwt_required()
-def get_current_user():
-    """
-    获取当前登录用户信息
-    
-    返回：
-    {"user": {"id": 1, "username": "test", "role": "user"}}
-    """
+def get_current_user_info():
+    """返回当前登录用户信息。"""
+    user = get_current_user()
+    return jsonify({'user': {
+        'id': user.id,
+        'username': user.username,
+        'email': user.email,
+        'role': user.role,
+        'status': user.status,
+        'must_change_password': user.must_change_password,
+    }}), 200
+
+
+@bp.route('/change-password', methods=['POST'], strict_slashes=False)
+@jwt_required()
+def change_password():
+    """用户修改自己的密码。"""
+    user = get_current_user()
+    data = request.get_json(silent=True) or {}
+    old_password = data.get('old_password') or ''
+    new_password = data.get('new_password') or ''
+
+    if not verify_password(user.password_hash, old_password):
+        return jsonify({'error': '原密码不正确'}), 400
     try:
-        # 获取当前用户ID
-        current_user_id = int(get_jwt_identity())  # 将字符串转换为整数
-        
-        # 查询用户信息
-        user = User.query.get(current_user_id)
-        if not user:
-            return jsonify({'error': '用户不存在'}), 404
-        
-        return jsonify({
-            'user': {
-                'id': user.id,
-                'username': user.username,
-                'email': user.email,
-                'role': user.role,
-                'status': user.status
-            }
-        }), 200
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        validate_password_strength(new_password)
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+
+    user.password_hash = hash_password(new_password)
+    user.must_change_password = False
+    record_audit(
+        'auth.change_password',
+        target_type='user',
+        target_id=user.id,
+        target_name=user.username,
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'message': '密码修改成功'}), 200
