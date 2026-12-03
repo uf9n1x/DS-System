@@ -15,6 +15,7 @@ from ..services.acl import (
     effective_permission_map,
     permission_at_least,
 )
+from ..services.acl_view import acl_panel, explain_permission, restricted_nodes
 from ..services.audit import record_audit
 from ..services.nodes import (
     build_tree,
@@ -38,6 +39,34 @@ def tree():
     """返回当前用户可见的节点树。"""
     user = get_current_user()
     return jsonify({'tree': build_tree(user)}), 200
+
+
+@bp.route('/restricted', methods=['GET'], strict_slashes=False)
+@jwt_required()
+def list_restricted():
+    """返回当前用户无权限但可见名称的节点。"""
+    user = get_current_user()
+    return jsonify({'nodes': restricted_nodes(user)}), 200
+
+
+@bp.route('/<int:node_id>/acl/explain', methods=['GET'], strict_slashes=False)
+@jwt_required()
+def explain_node_permission(node_id):
+    """解释当前用户对节点的有效权限来源。"""
+    user = get_current_user()
+    node = get_node(node_id)
+    if effective_permission(user, node) is None and node.is_confidential:
+        raise ApiError('节点不存在', 404)
+    return jsonify({'explanation': explain_permission(user, node)}), 200
+
+
+@bp.route('/<int:node_id>/acl/panel', methods=['GET'], strict_slashes=False)
+@jwt_required()
+def acl_panel_endpoint(node_id):
+    """返回授权面板数据。"""
+    user = get_current_user()
+    node = get_node(node_id)
+    return jsonify({'panel': acl_panel(user, node)}), 200
 
 
 @bp.route('/<int:node_id>', methods=['GET'], strict_slashes=False)
