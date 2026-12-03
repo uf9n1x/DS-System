@@ -286,3 +286,29 @@ def purge_expired(days=30):
     for batch_id in batch_ids:
         removed += _purge_batch_unchecked(batch_id)
     return removed
+
+
+def purge_table_nodes(nodes):
+    """
+    彻底删除资料表：先删附件与物理表，再删元数据。
+
+    Args:
+        nodes: 属于 table 类型的节点列表。
+    """
+    from ..models.attachment import Attachment
+    from ..models.table_meta import TableMeta
+    from .table_schema import drop_physical_table
+
+    meta_rows = TableMeta.query.filter(
+        TableMeta.node_id.in_([node.id for node in nodes])
+    ).all()
+    for meta in meta_rows:
+        Attachment.query.filter_by(table_meta_id=meta.id).delete(
+            synchronize_session=False
+        )
+        drop_physical_table(db.get_engine(bind='data'), meta.physical_name)
+        db.session.delete(meta)
+    db.session.flush()
+
+
+register_purge_handler('table', purge_table_nodes)

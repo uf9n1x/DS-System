@@ -1,0 +1,402 @@
+"""资料表接口：建表、结构、行、导入导出、附件。"""
+
+from flask import Blueprint, Response, jsonify, request
+from flask_jwt_extended import jwt_required
+
+from ..errors import ApiError
+from ..extensions import db
+from ..models.table_meta import TableField
+from ..services.attachments import (
+    delete_attachment,
+    list_row_attachments,
+    save_attachment,
+)
+from ..services.audit import record_audit
+from ..services.nodes import get_node, soft_delete_subtree
+from ..services.table_export import export_table
+from ..services.table_import import (
+    import_into_new_table,
+    import_rows,
+    infer_columns,
+)
+from ..services.table_rows import (
+    create_row,
+    delete_row,
+    list_rows,
+    update_row,
+)
+from ..services.tables import (
+    active_fields,
+    create_table,
+    get_table_meta,
+    update_table_structure,
+)
+from ..utils.auth import get_current_user
+
+bp = Blueprint('tables', __name__, url_prefix='/api/tables')
+
+
+def _table_payload(meta, user=None):
+    """把表元数据序列化为接口结构，并附带当前用户权限。"""
+    from ..services.acl import effective_permission
+
+    node = meta.node
+    return {
+        'id': meta.id,
+        'node_id': meta.node_id,
+        'display_name': node.name if node else None,
+        'physical_name': meta.physical_name,
+        'description': meta.description,
+        'row_count': meta.row_count,
+        'version': meta.version,
+        'permission': effective_permission(user, node) if user else None,
+        'fields': active_fields(meta),
+    }
+
+
+def _read_upload(field_name='file'):
+    """读取并校验上传文件。"""
+    upload = request.files.get(field_name)
+    if upload is None or not upload.filename:
+        raise ApiError('请选择要上传的文件')
+    return upload.read(), upload.filename
+
+
+def _row_filters():
+    """从查询参数中提取 f_ 前缀的字段筛选条件。"""
+    return {
+        key: value
+        for key, value in request.args.items()
+        if key.startswith('f_') and value
+    }
+
+
+@bp.route('', methods=['POST'], strict_slashes=False)
+@jwt_required()
+def create_table_endpoint():
+    """字段设计器建表。"""
+    user = get_current_user()
+    data = request.get_json(silent=True) or {}
+    if data.get('parent_id') is None:
+        raise ApiError('请选择分类后再建表', 400)
+    meta = create_table(
+        user,
+        data.get('parent_id'),
+        data.get('display_name'),
+        data.get('description', ''),
+        data.get('fields') or [],
+    )
+    record_audit(
+        'table.create',
+        target_type='table',
+        target_id=meta.id,
+        target_name=data.get('display_name'),
+        detail={'physical_name': meta.physical_name},
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'table': _table_payload(meta, user)}), 201
+
+
+@bp.route('/import', methods=['POST'], strict_slashes=False)
+@jwt_required()
+def import_table_endpoint():
+    """导入建表；mode=preview 时只返回类型推断结果。"""
+    user = get_current_user()
+    file_bytes, filename = _read_upload()
+    if request.args.get('mode', 'commit') == 'preview':
+        return jsonify({'columns': infer_columns(file_bytes, filename)}), 200
+
+    parent_id = request.form.get('parent_id', type=int)
+    display_name = (request.form.get('display_name') or '').strip()
+    if not display_name:
+        raise ApiError('缺少表显示名')
+    meta, imported = import_into_new_table(
+        user, parent_id, display_name, file_bytes, filename
+    )
+    record_audit(
+        'table.import_create',
+        target_type='table',
+        target_id=meta.id,
+        target_name=display_name,
+        detail={'imported': imported},
+        user=user,
+    )
+    return jsonify({
+        'table': _table_payload(meta, user),
+        'imported': imported,
+    }), 201
+
+
+@bp.route('/<int:table_id>', methods=['GET'], strict_slashes=False)
+@jwt_required()
+def table_detail(table_id):
+    """返回表元数据与字段定义。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'view')
+    return jsonify({'table': _table_payload(meta, user)}), 200
+
+
+@bp.route('/<int:table_id>', methods=['PUT'], strict_slashes=False)
+@jwt_required()
+def update_table_endpoint(table_id):
+    """修改表显示名、说明与结构。"""
+    user = get_current_user()
+    meta = update_table_structure(
+        user, table_id, request.get_json(silent=True) or {}
+    )
+    record_audit(
+        'table.update',
+        target_type='table',
+        target_id=meta.id,
+        target_name=_table_payload(meta, user)['display_name'],
+        detail={'version': meta.version},
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'table': _table_payload(meta, user)}), 200
+
+
+@bp.route('/<int:table_id>', methods=['DELETE'], strict_slashes=False)
+@jwt_required()
+def delete_table_endpoint(table_id):
+    """软删除资料表节点。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'manage')
+    node = get_node(meta.node_id)
+    batch_id, deleted_count = soft_delete_subtree(user, node)
+    record_audit(
+        'table.delete',
+        target_type='table',
+        target_id=meta.id,
+        target_name=node.name,
+        detail={'batch_id': batch_id},
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'batch_id': batch_id, 'deleted_count': deleted_count}), 200
+
+
+@bp.route('/<int:table_id>/rows', methods=['GET'], strict_slashes=False)
+@jwt_required()
+def list_rows_endpoint(table_id):
+    """分页、排序、搜索行数据。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'view')
+    page = int(request.args.get('page', 1))
+    page_size = int(request.args.get('page_size', 50))
+    items, total = list_rows(
+        meta,
+        page=page,
+        page_size=page_size,
+        sort_by=request.args.get('sort_by'),
+        sort_dir=request.args.get('sort_dir', 'asc'),
+        filters=_row_filters(),
+    )
+    return jsonify({
+        'rows': items,
+        'total': total,
+        'page': page,
+        'page_size': page_size,
+        'fields': active_fields(meta),
+    }), 200
+
+
+@bp.route('/<int:table_id>/rows', methods=['POST'], strict_slashes=False)
+@jwt_required()
+def create_row_endpoint(table_id):
+    """新增一行。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'edit')
+    data = request.get_json(silent=True) or {}
+    row = create_row(meta, user, data.get('values') or {})
+    record_audit(
+        'table.row.create',
+        target_type='table_row',
+        target_id=row['id'],
+        target_name=meta.physical_name,
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'row': row}), 201
+
+
+@bp.route('/<int:table_id>/rows/<int:row_id>', methods=['PUT'], strict_slashes=False)
+@jwt_required()
+def update_row_endpoint(table_id, row_id):
+    """更新一行，默认启用乐观锁。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'edit')
+    data = request.get_json(silent=True) or {}
+    if 'version' not in data:
+        raise ApiError('缺少 version，无法校验并发')
+    row = update_row(
+        meta, user, row_id,
+        data.get('values') or {},
+        data['version'],
+        force=bool(data.get('force', False)),
+    )
+    record_audit(
+        'table.row.update',
+        target_type='table_row',
+        target_id=row_id,
+        target_name=meta.physical_name,
+        detail={'force': bool(data.get('force', False))},
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'row': row}), 200
+
+
+@bp.route('/<int:table_id>/rows/<int:row_id>', methods=['DELETE'], strict_slashes=False)
+@jwt_required()
+def delete_row_endpoint(table_id, row_id):
+    """物理删除一行及其附件。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'edit')
+    delete_row(meta, user, row_id)
+    record_audit(
+        'table.row.delete',
+        target_type='table_row',
+        target_id=row_id,
+        target_name=meta.physical_name,
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'message': '已删除'}), 200
+
+
+@bp.route('/<int:table_id>/rows/import', methods=['POST'], strict_slashes=False)
+@jwt_required()
+def import_rows_endpoint(table_id):
+    """向已有表导入，全有或全无。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'edit')
+    file_bytes, filename = _read_upload()
+    allow_duplicates = request.form.get('allow_duplicates', 'false') == 'true'
+    try:
+        result = import_rows(
+            meta, user, file_bytes, filename, allow_duplicates=allow_duplicates
+        )
+    except ApiError as error:
+        if error.detail and error.detail.get('report'):
+            error.detail['report'] = _encode_report(error.detail['report'])
+        raise
+    record_audit(
+        'table.import',
+        target_type='table',
+        target_id=meta.id,
+        target_name=meta.physical_name,
+        detail=result,
+        user=user,
+    )
+    return jsonify(result), 200
+
+
+def _encode_report(content):
+    """把错误报告字节转为可 JSON 传输的 base64。"""
+    import base64
+
+    return base64.b64encode(content).decode('ascii')
+
+
+@bp.route('/<int:table_id>/export', methods=['GET'], strict_slashes=False)
+@jwt_required()
+def export_endpoint(table_id):
+    """导出 xlsx / csv，可选含附件。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'view')
+    fmt = request.args.get('format', 'xlsx')
+    include_attachments = request.args.get('include_attachments') == 'true'
+    content, filename, mime = export_table(
+        meta, user,
+        fmt=fmt,
+        filters=_row_filters(),
+        sort_by=request.args.get('sort_by'),
+        sort_dir=request.args.get('sort_dir', 'asc'),
+        include_attachments=include_attachments,
+    )
+    record_audit(
+        'table.export',
+        target_type='table',
+        target_id=meta.id,
+        target_name=meta.physical_name,
+        detail={
+            'format': fmt,
+            'filters': _row_filters(),
+            'include_attachments': include_attachments,
+        },
+        user=user,
+    )
+    db.session.commit()
+    return Response(
+        content,
+        mimetype=mime,
+        headers={'Content-Disposition': f'attachment; filename="{filename}"'},
+    )
+
+
+@bp.route(
+    '/<int:table_id>/rows/<int:row_id>/attachments',
+    methods=['GET'],
+    strict_slashes=False,
+)
+@jwt_required()
+def list_attachments_endpoint(table_id, row_id):
+    """列出某行的附件。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'view')
+    return jsonify({'attachments': list_row_attachments(meta, row_id)}), 200
+
+
+@bp.route(
+    '/<int:table_id>/rows/<int:row_id>/attachments',
+    methods=['POST'],
+    strict_slashes=False,
+)
+@jwt_required()
+def upload_attachment_endpoint(table_id, row_id):
+    """给某行上传附件。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'edit')
+    field_id = request.form.get('field_id', type=int)
+    field = db.session.get(TableField, field_id) if field_id else None
+    if field is None or field.table_meta_id != meta.id:
+        raise ApiError('附件字段不存在', 404)
+    upload = request.files.get('file')
+    if upload is None or not upload.filename:
+        raise ApiError('请选择要上传的文件')
+    attachment = save_attachment(
+        meta, field, row_id, user, upload, upload.filename, upload.mimetype
+    )
+    record_audit(
+        'table.attachment.upload',
+        target_type='attachment',
+        target_id=attachment.id,
+        target_name=attachment.filename,
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'attachment': attachment.to_dict()}), 201
+
+
+@bp.route(
+    '/<int:table_id>/rows/<int:row_id>/attachments/<int:attachment_id>',
+    methods=['DELETE'],
+    strict_slashes=False,
+)
+@jwt_required()
+def delete_attachment_endpoint(table_id, row_id, attachment_id):
+    """删除一个附件。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'edit')
+    delete_attachment(meta, attachment_id, user)
+    record_audit(
+        'table.attachment.delete',
+        target_type='attachment',
+        target_id=attachment_id,
+        target_name=meta.physical_name,
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'message': '附件已删除'}), 200
