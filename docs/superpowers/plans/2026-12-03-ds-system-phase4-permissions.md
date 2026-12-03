@@ -1139,7 +1139,7 @@ app.register_blueprint(access_requests_bp)
 - Produces: `mark_read(user, notification_id) -> Notification`、`mark_all_read(user) -> int`
 - Produces: `GET /api/notifications`、`POST /api/notifications/<id>/read`、`POST /api/notifications/read-all`
 
-- [ ] **Step 1: 写失败的通知测试**
+- [x] **Step 1: 写失败的通知测试**
 
 `tests/test_notifications.py`：
 
@@ -1275,7 +1275,7 @@ def test_notifications_api(client, login, make_user, db_session):
     assert marked.get_json()['notification']['is_read'] is True
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_notifications.py -v
@@ -1283,7 +1283,7 @@ def test_notifications_api(client, login, make_user, db_session):
 
 预期：`ModuleNotFoundError: No module named 'backend.models.notification'`。
 
-- [ ] **Step 3: 实现模型与通知服务**
+- [x] **Step 3: 实现模型与通知服务**
 
 `backend/models/notification.py`：
 
@@ -1471,7 +1471,7 @@ def mark_all_read(user):
     return updated
 ```
 
-- [ ] **Step 4: 接入审批与授权通知**
+- [x] **Step 4: 接入审批与授权通知**
 
 在 `backend/services/access_requests.py` 的 `review_request` 末尾追加：
 
@@ -1511,7 +1511,7 @@ def mark_all_read(user):
         )
 ```
 
-- [ ] **Step 5: 实现通知接口**
+- [x] **Step 5: 实现通知接口**
 
 `backend/routes/notifications.py`：
 
@@ -1574,7 +1574,7 @@ from .routes.notifications import bp as notifications_bp
 app.register_blueprint(notifications_bp)
 ```
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_notifications.py -v
@@ -1582,7 +1582,7 @@ app.register_blueprint(notifications_bp)
 
 预期：8 passed。
 
-- [ ] **Step 7: 检查点**
+- [x] **Step 7: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
