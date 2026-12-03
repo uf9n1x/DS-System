@@ -1,0 +1,193 @@
+import { expect, test } from '@playwright/test'
+
+const ADMIN_PASSWORD = process.env.DS_ADMIN_PASSWORD
+const E2E_USER_PASSWORD = '{{SECRET_e2euser1}}'
+
+test.skip(!ADMIN_PASSWORD, '需要设置 DS_ADMIN_PASSWORD 才能运行 E2E')
+
+const state = {
+  adminToken: '',
+  rootId: null,
+  rootName: '',
+  protectedId: null,
+  protectedName: '',
+  tableId: null,
+  tableName: '',
+  documentId: null,
+  documentName: '',
+  userId: null,
+}
+
+// 通过 API 登录并返回鉴权头
+async function apiLogin(request, username, password) {
+  const response = await request.post('/api/auth/login', {
+    data: { username, password },
+  })
+  expect(response.ok()).toBeTruthy()
+  const body = await response.json()
+  return {
+    token: body.access_token,
+    headers: { Authorization: `Bearer ${body.access_token}` },
+  }
+}
+
+// 页面登录
+async function login(page, username, password, expectSuccess = true) {
+  await page.goto('/login')
+  await page.getByLabel('用户名').fill(username)
+  await page.getByLabel('密码').fill(password)
+  await page.getByRole('button', { name: '登录' }).click()
+  if (expectSuccess) {
+    await page.waitForURL(/\/(category\/root|change-password)/)
+  }
+}
+
+test.beforeAll(async ({ request }) => {
+  const admin = await apiLogin(request, 'admin', ADMIN_PASSWORD)
+  state.adminToken = admin.token
+  const headers = admin.headers
+  const suffix = Date.now().toString(36)
+  state.rootName = `E2E资料库-${suffix}`
+  state.protectedName = `E2E受保护-${suffix}`
+  state.tableName = `E2E表-${suffix}`
+  state.documentName = `E2E文档-${suffix}`
+
+  const root = await request.post('/api/nodes', {
+    headers,
+    data: { parent_id: null, node_type: 'category', name: state.rootName },
+  })
+  expect(root.ok()).toBeTruthy()
+  state.rootId = (await root.json()).node.id
+
+  const protectedNode = await request.post('/api/nodes', {
+    headers,
+    data: {
+      parent_id: state.rootId,
+      node_type: 'category',
+      name: state.protectedName,
+      is_confidential: true,
+    },
+  })
+  expect(protectedNode.ok()).toBeTruthy()
+  state.protectedId = (await protectedNode.json()).node.id
+
+  const table = await request.post('/api/tables', {
+    headers,
+    data: {
+      parent_id: state.rootId,
+      display_name: state.tableName,
+      fields: [
+        { display_name: '姓名', field_type: 'text' },
+        { display_name: '数量', field_type: 'int' },
+      ],
+    },
+  })
+  expect(table.ok()).toBeTruthy()
+  state.tableId = (await table.json()).table.id
+  await request.post(`/api/tables/${state.tableId}/rows`, {
+    headers,
+    data: { values: { f_1: 'E2E行', f_2: 1 } },
+  })
+
+  const document = await request.post('/api/documents', {
+    headers,
+    multipart: {
+      parent_id: String(state.rootId),
+      title: state.documentName,
+      file: {
+        name: 'e2e.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('E2E 文档正文'),
+      },
+    },
+  })
+  expect(document.ok()).toBeTruthy()
+  state.documentId = (await document.json()).document.id
+
+  const user = await request.post('/api/admin/users', {
+    headers,
+    data: {
+      username: `e2euser${suffix}`,
+      password: E2E_USER_PASSWORD,
+      role: 'user',
+    },
+  })
+  expect(user.ok()).toBeTruthy()
+  state.userId = (await user.json()).user.id
+  state.userName = `e2euser${suffix}`
+})
+
+test.afterAll(async ({ request }) => {
+  if (!state.adminToken) return
+  const headers = { Authorization: `Bearer ${state.adminToken}` }
+  if (state.rootId) {
+    const deleted = await request.delete(`/api/nodes/${state.rootId}`, { headers })
+    if (deleted.ok()) {
+      const batchId = (await deleted.json()).batch_id
+      await request.delete(`/api/recycle-bin/${batchId}`, {
+        headers,
+        data: { confirm_name: state.rootName },
+      })
+    }
+  }
+  if (state.userId) {
+    await request.put(`/api/admin/users/${state.userId}`, {
+      headers,
+      data: { status: 'disabled' },
+    })
+  }
+})
+
+test('管理员登录后看到分类树', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await expect(page).toHaveURL(/\/category\/root/)
+  await expect(page.getByText(state.rootName).first()).toBeVisible()
+})
+
+test('管理员可打开受保护分类', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto(`/category/${state.protectedId}`)
+  await expect(page.getByRole('heading', { name: state.protectedName })).toBeVisible()
+})
+
+test('资料表详情与行数据可打开', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto(`/table/${state.tableId}`)
+  await expect(page.getByText(state.tableName).first()).toBeVisible()
+  await expect(page.getByText('E2E行')).toBeVisible()
+})
+
+test('文档详情可打开', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto(`/document/${state.documentId}`)
+  await expect(page.getByRole('heading', { name: state.documentName })).toBeVisible()
+  await expect(page.locator('textarea').first()).toHaveValue(/E2E 文档正文/)
+})
+
+test('新建子分类成功', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto(`/category/${state.rootId}`)
+  const name = `E2E子分类-${Date.now().toString(36)}`
+  await page.getByRole('button', { name: '新建子分类' }).click()
+  await page.getByRole('dialog').locator('input').fill(name)
+  await page.getByRole('dialog').getByRole('button', { name: '确定' }).click()
+  await expect(page.getByText(name).first()).toBeVisible()
+})
+
+test('错误密码显示 toast 且停留在登录页', async ({ page }) => {
+  await login(page, 'admin', 'wrong-password', false)
+  await expect(page.getByText('用户名或密码错误')).toBeVisible()
+  await expect(page).toHaveURL(/\/login/)
+})
+
+test('普通用户看不到受保护分类', async ({ page }) => {
+  await login(page, state.userName, E2E_USER_PASSWORD)
+  await expect(page).toHaveURL(/\/category\/root/)
+  await expect(page.getByText(state.protectedName)).toHaveCount(0)
+})
+
+test('回收站页面可打开', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto('/recycle-bin')
+  await expect(page.getByRole('heading', { name: '回收站' })).toBeVisible()
+})

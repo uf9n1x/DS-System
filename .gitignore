@@ -172,6 +172,10 @@ backups/
 # 运行期日志目录
 logs/
 
+# Playwright 运行产物
+frontend/test-results/
+frontend/playwright-report/
+
 # SQLite databases
 *.db
 *.sqlite
