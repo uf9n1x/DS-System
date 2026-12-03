@@ -477,7 +477,7 @@ def remove_version_file(version):
 - Produces: `extract_text(file_bytes, filename) -> ExtractResult`
 - Produces: `normalize_text(raw) -> str`
 
-- [ ] **Step 1: 安装依赖**
+- [x] **Step 1: 安装依赖**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -493,7 +493,7 @@ python-docx==1.1.2
 pdfplumber==0.11.4
 ```
 
-- [ ] **Step 2: 写失败的抽取测试**
+- [x] **Step 2: 写失败的抽取测试**
 
 `tests/test_extractors.py`：
 
@@ -576,7 +576,7 @@ def test_normalize_text_collapses_whitespace():
     assert normalize_text(raw) == '第一段\n\n第二段'
 ```
 
-- [ ] **Step 3: 运行测试确认失败**
+- [x] **Step 3: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_extractors.py -v
@@ -584,7 +584,7 @@ def test_normalize_text_collapses_whitespace():
 
 预期：`ModuleNotFoundError: No module named 'backend.services.extractors'`。
 
-- [ ] **Step 4: 实现抽取器**
+- [x] **Step 4: 实现抽取器**
 
 `backend/services/extractors.py`：
 
@@ -691,7 +691,7 @@ def extract_text(file_bytes, filename):
     return ExtractResult('skipped', '', '该类型不参与正文索引')
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_extractors.py -v
@@ -699,7 +699,7 @@ def extract_text(file_bytes, filename):
 
 预期：7 passed。若本机缺 `reportlab`，执行 `uv pip install "reportlab==4.2.5"` 后重跑（仅测试依赖）。
 
-- [ ] **Step 6: 检查点**
+- [x] **Step 6: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
