@@ -3,29 +3,28 @@
 import argparse
 import sys
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from backend.app import create_app
 from backend.extensions import db
+from backend.scripts.cleanup_legacy import LEGACY_TABLES
 
 
 def drop_legacy_tables():
     """
-    删除旧的 table_metadata 与 table_access 表。
+        删除一期旧表。
 
     Returns:
         list[str]: 实际删除的表名。
     """
-    removed = []
+    existing = set(inspect(db.engine).get_table_names())
+    targets = sorted(LEGACY_TABLES & existing)
+    if not targets:
+        return []
     with db.engine.begin() as connection:
-        existing = {
-            row[0] for row in connection.execute(text('SHOW TABLES'))
-        }
-        for name in ('table_access', 'table_metadata', 'files'):
-            if name in existing:
-                connection.execute(text(f'DROP TABLE `{name}`'))
-                removed.append(name)
-    return removed
+        for name in targets:
+            connection.execute(text(f'DROP TABLE `{name}`'))
+    return targets
 
 
 def main():
@@ -42,6 +41,9 @@ def main():
     app = create_app()
     with app.app_context():
         removed = drop_legacy_tables()
+        remaining = set(inspect(db.engine).get_table_names()) & LEGACY_TABLES
+        if remaining:
+            raise RuntimeError(f'旧表未清理干净：{sorted(remaining)}')
         db.create_all()
         print(f'已删除旧表：{", ".join(removed) or "无"}')
         print('新元数据表已建立')
