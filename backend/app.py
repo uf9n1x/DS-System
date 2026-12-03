@@ -1,6 +1,5 @@
 """应用工厂：创建并配置 Flask 应用实例。"""
 
-import logging
 import os
 from datetime import timedelta
 
@@ -19,6 +18,7 @@ from .config import (
 )
 from .errors import register_error_handlers
 from .extensions import cors, db, jwt
+from .logging_config import configure_logging
 from .utils.db import build_mysql_uri
 
 
@@ -49,13 +49,16 @@ def create_app(config_overrides=None):
         app.config.update(config_overrides)
 
     app.json.ensure_ascii = False
-    _configure_logging(app)
+    configure_logging()
     _init_extensions(app)
     _register_jwt_hooks(app)
     _register_blueprints(app)
     _register_static_routes(app)
     register_error_handlers(app)
     _register_row_hooks()
+    from .services.scheduler import start_scheduler
+
+    start_scheduler(app)
     return app
 
 
@@ -64,17 +67,6 @@ def _register_row_hooks():
     from .services.attachments import register_hooks
 
     register_hooks()
-
-
-def _configure_logging(app):
-    """配置生产日志；测试环境不写文件。"""
-    if app.config.get('TESTING'):
-        return
-    logging.basicConfig(
-        level=logging.DEBUG,
-        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-        handlers=[logging.FileHandler('app.log'), logging.StreamHandler()],
-    )
 
 
 def _init_extensions(app):
