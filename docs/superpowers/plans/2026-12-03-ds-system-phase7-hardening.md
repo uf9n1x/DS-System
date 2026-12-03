@@ -566,7 +566,7 @@ git commit -m "refactor(frontend): 阶段七 Task6 清理死代码并统一 API 
 - `ui.confirm({ title, message, danger })`：返回 `Promise<boolean>`
 - `ui.prompt({ title, label, defaultValue })`：返回 `Promise<string|null>`
 
-- [ ] **Step 1: 安装测试依赖**
+- [x] **Step 1: 安装测试依赖**
 
 ```powershell
 cd frontend
@@ -579,7 +579,7 @@ npm install -D vitest @vue/test-utils jsdom
 "test:unit": "vitest run"
 ```
 
-- [ ] **Step 2: 实现 UI store 与三个组件**
+- [x] **Step 2: 实现 UI store 与三个组件**
 
 要求：
 
@@ -589,7 +589,7 @@ npm install -D vitest @vue/test-utils jsdom
 - 所有弹层 `role="dialog"`、`aria-modal="true"`、焦点圈可见；
 - 支持 `prefers-reduced-motion`。
 
-- [ ] **Step 3: 替换原生弹窗**
+- [x] **Step 3: 替换原生弹窗**
 
 全仓库清理 `window.alert/confirm/prompt`，按语义替换：
 
@@ -598,7 +598,7 @@ npm install -D vitest @vue/test-utils jsdom
 - 删除确认 → `ui.confirm({ danger: true })`
 - 命名输入 → `ui.prompt(...)`
 
-- [ ] **Step 4: 写组件测试**
+- [x] **Step 4: 写组件测试**
 
 至少覆盖：
 
@@ -607,7 +607,7 @@ npm install -D vitest @vue/test-utils jsdom
 - prompt 返回输入值/null；
 - ESC 关闭。
 
-- [ ] **Step 5: 验证**
+- [x] **Step 5: 验证**
 
 ```powershell
 cd frontend
@@ -618,7 +618,7 @@ cd ..
 
 预期：测试通过，构建通过，源码中无原生弹窗。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add frontend/src/store/ui.js frontend/src/components/AppToaster.vue frontend/src/components/ConfirmDialog.vue frontend/src/components/PromptDialog.vue frontend/src/App.vue frontend/package.json frontend/package-lock.json
