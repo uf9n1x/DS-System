@@ -288,6 +288,31 @@ def purge_expired(days=30):
     return removed
 
 
+def purge_document_nodes(nodes):
+    """
+    彻底删除文档：先删版本文件，再删文档与版本记录。
+
+    Args:
+        nodes: 属于 document 类型的节点列表。
+    """
+    from ..models.document import Document, DocumentVersion
+    from .document_files import remove_version_file
+
+    documents = Document.query.filter(
+        Document.node_id.in_([node.id for node in nodes])
+    ).all()
+    for document in documents:
+        versions = DocumentVersion.query.filter_by(document_id=document.id).all()
+        for version in versions:
+            remove_version_file(version)
+            db.session.delete(version)
+        db.session.delete(document)
+    db.session.flush()
+
+
+register_purge_handler('document', purge_document_nodes)
+
+
 def purge_table_nodes(nodes):
     """
     彻底删除资料表：先删附件与物理表，再删元数据。

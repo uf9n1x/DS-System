@@ -130,23 +130,23 @@ def test_recycle_bin_api_flow(client, login, make_user):
     assert purge.get_json()['purged_count'] == 1
 
 
-def test_placeholder_handler_refuses_once_module_lands(
-    db_session, make_user, monkeypatch
-):
-    """文档模块落地后，占位清理器必须拒绝，避免漏删文件。"""
+def test_document_purge_handler_replaces_placeholder(db_session, make_user):
+    """文档模块落地后，真实清理器必须接管，占位器不再生效。"""
     from backend.services import recycle_bin
 
     admin = make_user('admin', role='admin')
     root, child, document, batch_id, _ = _deleted_tree(db_session, admin)
-    monkeypatch.setattr(recycle_bin, '_table_exists', lambda name: name == 'documents')
 
-    with pytest.raises(ApiError) as exc:
-        recycle_bin.purge_batch(admin, batch_id, root.name)
-
-    assert exc.value.status_code == 409
-    assert '尚未注册' in exc.value.message
+    assert 'document' not in recycle_bin.PLACEHOLDER_NODE_TYPES
+    assert (
+        recycle_bin.PURGE_HANDLERS['document'].__name__
+        == 'purge_document_nodes'
+    )
+    removed = recycle_bin.purge_batch(admin, batch_id, root.name)
     db_session.expire_all()
-    assert db_session.get(Node, document.id) is not None
+
+    assert removed == 3
+    assert db_session.get(Node, document.id) is None
 
 
 def test_delete_parent_keeps_existing_child_batch(db_session, make_user):
