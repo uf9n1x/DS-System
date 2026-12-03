@@ -10,6 +10,7 @@ from .audit import AuditLog
 from .table_meta import TableMeta, TableField
 from .attachment import Attachment
 from .document import Document, DocumentVersion
+from .access_request import AccessRequest
 
 __all__ = [
     'User', 'File', 'TableMetadata', 'TableAccess',
@@ -18,4 +19,5 @@ __all__ = [
     'NodeAcl', 'AuditLog',
     'TableMeta', 'TableField', 'Attachment',
     'Document', 'DocumentVersion',
+    'AccessRequest',
 ]
