@@ -62,7 +62,7 @@ tests/
 - Create: `backend/scripts/backup_cli.py`
 - Create: `tests/test_backup.py`
 
-- [ ] **Step 1: 写失败的备份测试**
+- [x] **Step 1: 写失败的备份测试**
 
 `tests/test_backup.py`：
 
@@ -155,7 +155,7 @@ def test_dump_database_rejects_missing_mysqldump(monkeypatch, tmp_path):
     assert 'mysqldump' in exc.value.message
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_backup.py -v
@@ -163,7 +163,7 @@ def test_dump_database_rejects_missing_mysqldump(monkeypatch, tmp_path):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.backup'`。
 
-- [ ] **Step 3: 实现备份服务**
+- [x] **Step 3: 实现备份服务**
 
 `backend/services/backup.py`：
 
@@ -326,7 +326,7 @@ def list_backups():
     return sorted(items, key=lambda item: item['created_at'], reverse=True)
 ```
 
-- [ ] **Step 4: 实现命令行备份入口**
+- [x] **Step 4: 实现命令行备份入口**
 
 `backend/scripts/backup_cli.py`：
 
@@ -355,7 +355,7 @@ if __name__ == '__main__':
     sys.exit(main())
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_backup.py -v
@@ -363,7 +363,7 @@ if __name__ == '__main__':
 
 预期：5 passed。
 
-- [ ] **Step 6: 手动执行一次真实备份**
+- [x] **Step 6: 手动执行一次真实备份**
 
 ```powershell
 .venv\Scripts\python.exe -m backend.scripts.backup_cli
