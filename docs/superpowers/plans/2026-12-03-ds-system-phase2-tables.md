@@ -2375,7 +2375,7 @@ def create_rows_bulk(meta, user, rows):
 - Produces: `import_rows(meta, user, file_bytes, filename, allow_duplicates=False, commit=True) -> dict`
 - Produces: `build_error_report(errors) -> bytes`
 
-- [ ] **Step 1: 写失败的导入测试**
+- [x] **Step 1: 写失败的导入测试**
 
 `tests/test_table_import.py`：
 
@@ -2597,7 +2597,7 @@ def test_build_error_report_marks_cells_red():
     assert detail.cell(row=2, column=2).value == '年龄'
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_table_import.py -v
@@ -2605,7 +2605,7 @@ def test_build_error_report_marks_cells_red():
 
 预期：`ModuleNotFoundError: No module named 'backend.services.table_import'`。
 
-- [ ] **Step 3: 实现导入服务**
+- [x] **Step 3: 实现导入服务**
 
 `backend/services/table_import.py`：
 
@@ -2933,7 +2933,7 @@ def build_error_report(errors, frame=None):
     return buffer.getvalue()
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_table_import.py -v
@@ -2941,7 +2941,7 @@ def build_error_report(errors, frame=None):
 
 预期：11 passed。
 
-- [ ] **Step 5: 检查点**
+- [x] **Step 5: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
