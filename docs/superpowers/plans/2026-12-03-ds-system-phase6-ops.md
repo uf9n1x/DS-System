@@ -383,7 +383,7 @@ if __name__ == '__main__':
 - Modify: `backend/app.py`（初始化日志与调度器）
 - Modify: `requirements.txt`
 
-- [ ] **Step 1: 安装 APScheduler**
+- [x] **Step 1: 安装 APScheduler**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -398,7 +398,7 @@ uv pip install "APScheduler==3.10.4"
 APScheduler==3.10.4
 ```
 
-- [ ] **Step 2: 写失败的定时与日志测试**
+- [x] **Step 2: 写失败的定时与日志测试**
 
 `tests/test_scheduler.py`：
 
@@ -483,7 +483,7 @@ def test_configure_logging_writes_daily_files(tmp_path, monkeypatch):
     assert 'app.log' in os.listdir(tmp_path)
 ```
 
-- [ ] **Step 3: 运行测试确认失败**
+- [x] **Step 3: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_scheduler.py tests/test_logging_config.py -v
@@ -491,7 +491,7 @@ def test_configure_logging_writes_daily_files(tmp_path, monkeypatch):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.scheduler'`。
 
-- [ ] **Step 4: 实现日志配置**
+- [x] **Step 4: 实现日志配置**
 
 `backend/logging_config.py`：
 
@@ -547,7 +547,7 @@ def configure_logging(force=False):
 
 注意：`TimedRotatingFileHandler` 的 `suffix` 决定轮转文件名，实际轮转后为 `app.log.20261203`；当天写入的仍是 `app.log`，测试已按此断言。
 
-- [ ] **Step 5: 实现调度器**
+- [x] **Step 5: 实现调度器**
 
 `backend/services/scheduler.py`：
 
@@ -641,7 +641,7 @@ def start_scheduler(app):
     return scheduler
 ```
 
-- [ ] **Step 6: 在应用工厂接入**
+- [x] **Step 6: 在应用工厂接入**
 
 `backend/app.py` 的 `create_app` 中，替换 `_configure_logging` 调用为：
 
@@ -661,7 +661,7 @@ start_scheduler(app)
 
 同时把 `backend/app.py` 中原来的 `_configure_logging` 函数删除，避免重复配置。
 
-- [ ] **Step 7: 运行测试确认通过**
+- [x] **Step 7: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_scheduler.py tests/test_logging_config.py -v
@@ -669,7 +669,7 @@ start_scheduler(app)
 
 预期：4 passed。
 
-- [ ] **Step 8: 检查点**
+- [x] **Step 8: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
