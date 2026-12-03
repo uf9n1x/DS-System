@@ -779,7 +779,7 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5001/api/admin/backup -Head
 - Create: `deploy/backup_task.ps1`
 - Modify: `requirements.txt`
 
-- [ ] **Step 1: 安装 waitress**
+- [x] **Step 1: 安装 waitress**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -794,7 +794,7 @@ uv pip install "waitress==3.0.2"
 waitress==3.0.2
 ```
 
-- [ ] **Step 2: 实现生产启动入口**
+- [x] **Step 2: 实现生产启动入口**
 
 `backend/scripts/run_waitress.py`：
 
@@ -827,7 +827,7 @@ if __name__ == '__main__':
     main()
 ```
 
-- [ ] **Step 3: 编写服务安装脚本**
+- [x] **Step 3: 编写服务安装脚本**
 
 `deploy/install_service.ps1`：
 
@@ -883,7 +883,7 @@ Start-Service $ServiceName
 Write-Host "服务 $ServiceName 已安装并启动，访问 http://<本机IP>:5001"
 ```
 
-- [ ] **Step 4: 编写卸载与备份任务脚本**
+- [x] **Step 4: 编写卸载与备份任务脚本**
 
 `deploy/uninstall_service.ps1`：
 
@@ -939,7 +939,7 @@ function Register-BackupTask {
 Register-BackupTask
 ```
 
-- [ ] **Step 5: 验证启动入口**
+- [x] **Step 5: 验证启动入口**
 
 ```powershell
 .venv\Scripts\python.exe -c "import backend.scripts.run_waitress as m; print('ok')"
