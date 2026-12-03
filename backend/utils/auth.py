@@ -3,15 +3,13 @@
 """
 
 import re
-from functools import wraps
 from datetime import timedelta
 
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import create_access_token, get_jwt_identity
-from flask import g, jsonify
+from flask import g
 from ..config import JWT_ACCESS_TOKEN_EXPIRES
 from ..models.user import User
-from ..models.data_share import TableAccess
 from ..extensions import db
 from ..errors import ApiError
 
@@ -102,49 +100,3 @@ def get_current_user():
         g.current_user = user
         g.current_user_identity = identity
     return g.current_user
-
-
-def check_table_access(table_name, required_permission='view'):
-    """
-    检查用户对表格的访问权限
-    
-    Args:
-        table_name: 表格名称
-        required_permission: 所需权限，可选值为'view'、'edit'、'export'
-    
-    Returns:
-        function: 装饰器函数
-    """
-    def decorator(func):
-        """把旧版单表权限校验包装成装饰器。"""
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            """在调用视图前校验当前用户对表格的权限。"""
-            # 获取当前用户ID
-            current_user_id = int(get_jwt_identity())
-            user = User.query.get(current_user_id)
-            
-            # 管理员直接通过
-            if user.role == 'admin':
-                return func(*args, **kwargs)
-            
-            # 检查用户权限
-            table_access = TableAccess.query.filter_by(
-                user_id=current_user_id,
-                table_name=table_name
-            ).first()
-            
-            if not table_access:
-                return jsonify({'error': '没有访问该表格的权限'}), 403
-            
-            # 检查具体权限
-            if required_permission == 'view' and not table_access.can_view:
-                return jsonify({'error': '没有查看该表格的权限'}), 403
-            elif required_permission == 'edit' and not table_access.can_edit:
-                return jsonify({'error': '没有编辑该表格的权限'}), 403
-            elif required_permission == 'export' and not table_access.can_export:
-                return jsonify({'error': '没有导出该表格的权限'}), 403
-            
-            return func(*args, **kwargs)
-        return wrapper
-    return decorator

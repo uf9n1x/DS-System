@@ -126,15 +126,12 @@ def _register_blueprints(app):
     from .routes.admin_groups import bp as admin_groups_bp
     from .routes.admin_users import bp as admin_users_bp
     from .routes.audit import bp as audit_bp
-    from .routes.data import bp as data_bp
     from .routes.documents import bp as documents_bp
-    from .routes.files import bp as files_bp
     from .routes.nodes import bp as nodes_bp
     from .routes.notifications import bp as notifications_bp
     from .routes.recycle_bin import bp as recycle_bin_bp
     from .routes.search import bp as search_bp
     from .routes.tables import bp as tables_bp
-    from .routes.users import bp as users_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_backup_bp)
@@ -143,14 +140,11 @@ def _register_blueprints(app):
     app.register_blueprint(admin_users_bp)
     app.register_blueprint(audit_bp)
     app.register_blueprint(documents_bp)
-    app.register_blueprint(files_bp)
     app.register_blueprint(nodes_bp)
     app.register_blueprint(notifications_bp)
     app.register_blueprint(recycle_bin_bp)
     app.register_blueprint(search_bp)
     app.register_blueprint(tables_bp)
-    app.register_blueprint(users_bp)
-    app.register_blueprint(data_bp)
 
 
 def _register_static_routes(app):

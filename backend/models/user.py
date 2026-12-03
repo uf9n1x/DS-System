@@ -41,8 +41,6 @@ class User(db.Model):
         comment='更新时间',
     )
 
-    files = db.relationship('File', backref='user', lazy=True, cascade='all, delete-orphan')
-
     def __repr__(self):
         """返回便于调试的用户摘要。"""
         return f"<User {self.username} ({self.role})>"
