@@ -718,7 +718,7 @@ git commit -m "test(e2e): 阶段七 Task8 增加主链路冒烟"
 }
 ```
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 覆盖：
 
@@ -726,7 +726,7 @@ git commit -m "test(e2e): 阶段七 Task8 增加主链路冒烟"
 - 旧表存在时 `legacy_tables` 非空；
 - `check_env.py` 在缺 mysqldump 时返回非 0。
 
-- [ ] **Step 2: 实现 `check_env.py`**
+- [x] **Step 2: 实现 `check_env.py`**
 
 检查项：
 
@@ -738,18 +738,18 @@ git commit -m "test(e2e): 阶段七 Task8 增加主链路冒烟"
 - `MYSQLDUMP` 路径存在；
 - `nssm` 路径仅提示，不阻断开发环境。
 
-- [ ] **Step 3: 接入健康检查**
+- [x] **Step 3: 接入健康检查**
 
 `/api/auth/health` 每次请求做轻量检查，不执行重查询。
 
-- [ ] **Step 4: 验证**
+- [x] **Step 4: 验证**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_health.py -v
 .venv\Scripts\python.exe -m backend.scripts.check_env
 ```
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```powershell
 git add backend/scripts/check_env.py backend/routes/auth.py tests/test_health.py deploy/README.md
@@ -760,13 +760,13 @@ git commit -m "feat(ops): 阶段七 Task9 增加启动自检与健康检查"
 
 ## 阶段七验收
 
-- [ ] 旧路由与旧模型全部删除，`app.url_map` 无 `/api/data`、`/api/files`、`/api/users`
-- [ ] 旧表不再被 `create_all` 重建，`cleanup_legacy.py` 可显式清理
-- [ ] 契约测试、权限矩阵、强制改密、前端卫生、健康检查全部通过
-- [ ] 前端无全局 axios、无死页面、无原生弹窗
-- [ ] Playwright 冒烟通过
-- [ ] 清空测试库后全量 `pytest` 通过
-- [ ] 打 tag：`v0.7-phase7`
+- [x] 旧路由与旧模型全部删除，`app.url_map` 无 `/api/data`、`/api/files`、`/api/users`
+- [x] 旧表不再被 `create_all` 重建，`cleanup_legacy.py` 可显式清理
+- [x] 契约测试、权限矩阵、强制改密、前端卫生、健康检查全部通过
+- [x] 前端无全局 axios、无死页面、无原生弹窗
+- [x] Playwright 冒烟通过
+- [x] 清空测试库后全量 `pytest` 通过
+- [x] 打 tag：`v0.7-phase7`
 
 ---
 
