@@ -689,7 +689,7 @@ start_scheduler(app)
 - Produces: `GET /api/admin/backup`（备份列表）
 - Produces: `POST /api/admin/backup`（立即备份，返回文件名与大小）
 
-- [ ] **Step 1: 实现接口**
+- [x] **Step 1: 实现接口**
 
 `backend/routes/admin_backup.py`：
 
@@ -751,7 +751,7 @@ from .routes.admin_backup import bp as admin_backup_bp
 app.register_blueprint(admin_backup_bp)
 ```
 
-- [ ] **Step 2: 手动验证**
+- [x] **Step 2: 手动验证**
 
 启动开发服务后：
 
