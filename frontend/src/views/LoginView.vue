@@ -110,7 +110,7 @@ const handleLogin = async () => {
   try {
     await authStore.login(username.value, password.value)
     // 登录成功，跳转到仪表盘
-    router.push('/dashboard')
+    router.push('/')
   } catch (error) {
     // 错误已经在store中处理
     console.error('登录失败:', error)
