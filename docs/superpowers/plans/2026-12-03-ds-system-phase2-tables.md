@@ -1639,7 +1639,7 @@ def update_table_structure(user, table_id, payload):
 - Produces: `register_row_delete_hook(handler)`
 - Produces: `recount_rows(meta) -> int`
 
-- [ ] **Step 1: 写失败的行操作测试**
+- [x] **Step 1: 写失败的行操作测试**
 
 `tests/test_table_rows.py`：
 
@@ -1868,7 +1868,7 @@ def test_recount_rows_repairs_denormalized_count(db_session, make_user, table):
     assert table.row_count == 1
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_table_rows.py -v
@@ -1876,7 +1876,7 @@ def test_recount_rows_repairs_denormalized_count(db_session, make_user, table):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.table_rows'`。
 
-- [ ] **Step 3: 实现行服务**
+- [x] **Step 3: 实现行服务**
 
 `backend/services/table_rows.py`：
 
@@ -2344,7 +2344,7 @@ def create_rows_bulk(meta, user, rows):
     return len(rows)
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_table_rows.py -v
@@ -2352,7 +2352,7 @@ def create_rows_bulk(meta, user, rows):
 
 预期：12 passed。
 
-- [ ] **Step 5: 检查点**
+- [x] **Step 5: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
