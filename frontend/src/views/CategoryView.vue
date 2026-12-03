@@ -16,6 +16,7 @@
           <button v-if="canManage" class="btn-primary" @click="createSubCategory">新建子分类</button>
           <button v-if="canManage" class="btn-secondary" @click="openTableWizard">新建资料表</button>
           <button v-if="canManage" class="btn-secondary" @click="uploadDocument">上传文档</button>
+          <button v-if="canManage" class="btn-secondary" @click="aclVisible = true">授权</button>
           <button v-if="canManage" class="btn-secondary" @click="renameNode">重命名</button>
           <button v-if="canManage" class="btn-danger" @click="deleteNode">删除</button>
         </template>
@@ -114,6 +115,13 @@
         </div>
       </div>
     </div>
+
+    <AclPanel
+      v-if="aclVisible && node?.id"
+      :node-id="node.id"
+      @close="aclVisible = false"
+      @changed="load"
+    />
   </div>
 </template>
 
@@ -127,6 +135,7 @@ import { errorMessage } from '../api/client'
 import { useTreeStore } from '../store/tree'
 import PermissionBadge from '../components/PermissionBadge.vue'
 import EmptyState from '../components/EmptyState.vue'
+import AclPanel from '../components/AclPanel.vue'
 
 // 分类页：混排展示子分类、资料表与文档，并提供新建入口
 const route = useRoute()
@@ -135,6 +144,7 @@ const treeStore = useTreeStore()
 const node = ref(null)
 const loading = ref(false)
 const filter = ref('all')
+const aclVisible = ref(false)
 
 const filters = [
   { value: 'all', label: '全部' },
