@@ -99,7 +99,7 @@ cd D:\Mytools\Code_editor\All_code_project\other\DS-System
 - Produces: `backend.errors.ApiError(message: str, status_code: int = 400, detail: dict | None = None)`
 - Produces: pytest fixtures `app`、`db_session`、`client`、`make_user`、`login`
 
-- [ ] **Step 1: 安装 pytest 并写入依赖**
+- [x] **Step 1: 安装 pytest 并写入依赖**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -114,7 +114,7 @@ uv pip install "pytest==8.3.4"
 pytest==8.3.4
 ```
 
-- [ ] **Step 2: 写失败的冒烟测试**
+- [x] **Step 2: 写失败的冒烟测试**
 
 `tests/test_app_factory.py`：
 
@@ -143,7 +143,7 @@ def test_unknown_api_returns_json_404(client):
     assert response.get_json()['error'] == '接口不存在'
 ```
 
-- [ ] **Step 3: 运行测试确认失败**
+- [x] **Step 3: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_app_factory.py -v
@@ -151,7 +151,7 @@ def test_unknown_api_returns_json_404(client):
 
 预期：`ModuleNotFoundError: No module named 'backend.app'` 或 `fixture 'client' not found`。
 
-- [ ] **Step 4: 实现应用工厂与连接串工具**
+- [x] **Step 4: 实现应用工厂与连接串工具**
 
 `backend/utils/db.py`：
 
@@ -429,7 +429,7 @@ pythonpath = .
 addopts = -ra
 ```
 
-- [ ] **Step 5: 写测试夹具**
+- [x] **Step 5: 写测试夹具**
 
 `tests/__init__.py` 为空文件。
 
@@ -576,7 +576,7 @@ def login(client, make_user):
     return _login
 ```
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_app_factory.py -v
@@ -584,7 +584,7 @@ def login(client, make_user):
 
 预期：3 passed。
 
-- [ ] **Step 7: 检查点**
+- [x] **Step 7: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -614,7 +614,7 @@ def login(client, make_user):
 - Produces: 常量 `NODE_CATEGORY='category'`、`NODE_TABLE='table'`、`NODE_DOCUMENT='document'`
 - Produces: `User.status ∈ {pending, active, disabled}`，`User.must_change_password: bool`
 
-- [ ] **Step 1: 写失败的模型测试**
+- [x] **Step 1: 写失败的模型测试**
 
 `tests/test_models.py`：
 
@@ -692,7 +692,7 @@ def test_audit_log_keeps_json_detail(db_session):
     assert log.detail['count'] == 2
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_models.py -v
@@ -700,7 +700,7 @@ def test_audit_log_keeps_json_detail(db_session):
 
 预期：`ModuleNotFoundError: No module named 'backend.models.acl'`。
 
-- [ ] **Step 3: 修改配置为双库**
+- [x] **Step 3: 修改配置为双库**
 
 `backend/config.py` 关键改动：
 
@@ -733,7 +733,7 @@ DATASHARE_DB_BIND = os.getenv('DATASHARE_DB_BIND', 'data')
 ADMIN_INIT_PASSWORD=Admin123456
 ```
 
-- [ ] **Step 4: 改造用户模型**
+- [x] **Step 4: 改造用户模型**
 
 `backend/models/user.py`：
 
@@ -787,7 +787,7 @@ class User(db.Model):
         return f"<User {self.username} ({self.role})>"
 ```
 
-- [ ] **Step 5: 新增节点、ACL、审计、用户组模型**
+- [x] **Step 5: 新增节点、ACL、审计、用户组模型**
 
 `backend/models/node.py`：
 
@@ -1048,7 +1048,7 @@ __all__ = [
 ]
 ```
 
-- [ ] **Step 6: 修正旧认证路由的状态写入**
+- [x] **Step 6: 修正旧认证路由的状态写入**
 
 `backend/routes/auth.py` 中删除 `user.status = 'online'` 与 `user.status = 'offline'`，登录时增加：
 
@@ -1088,7 +1088,7 @@ def get_current_user():
     return g.current_user
 ```
 
-- [ ] **Step 7: 写节点/ACL 测试辅助**
+- [x] **Step 7: 写节点/ACL 测试辅助**
 
 `tests/helpers.py`：
 
@@ -1133,7 +1133,7 @@ def grant(db_session, node, principal_id, permission, principal_type='user',
     return acl
 ```
 
-- [ ] **Step 8: 运行测试确认通过**
+- [x] **Step 8: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_models.py -v
@@ -1141,7 +1141,7 @@ def grant(db_session, node, principal_id, permission, principal_type='user',
 
 预期：4 passed。
 
-- [ ] **Step 9: 检查点**
+- [x] **Step 9: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -1165,7 +1165,7 @@ def grant(db_session, node, principal_id, permission, principal_type='user',
 - Produces: `GET /api/admin/audit-logs?page=1&page_size=20&action=&target_type=&user_id=&start=&end=`
 - Produces: `query_audit_logs(page, page_size, action=None, target_type=None, user_id=None, start=None, end=None) -> tuple[list[AuditLog], int]`
 
-- [ ] **Step 1: 写失败的审计测试**
+- [x] **Step 1: 写失败的审计测试**
 
 `tests/test_audit.py`：
 
@@ -1230,7 +1230,7 @@ def test_audit_logs_filters_by_action(client, login, make_user, db_session):
     assert payload['items'][0]['action'] == 'node.create'
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_audit.py -v
@@ -1238,7 +1238,7 @@ def test_audit_logs_filters_by_action(client, login, make_user, db_session):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.audit'`。
 
-- [ ] **Step 3: 实现审计服务**
+- [x] **Step 3: 实现审计服务**
 
 `backend/services/__init__.py` 为空文件。
 
@@ -1354,7 +1354,7 @@ def parse_datetime(value):
     return None
 ```
 
-- [ ] **Step 4: 实现审计查询路由**
+- [x] **Step 4: 实现审计查询路由**
 
 `backend/routes/audit.py`：
 
@@ -1414,7 +1414,7 @@ from .routes.audit import bp as audit_bp
 app.register_blueprint(audit_bp)
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_audit.py -v
@@ -1422,7 +1422,7 @@ app.register_blueprint(audit_bp)
 
 预期：3 passed。
 
-- [ ] **Step 6: 检查点**
+- [x] **Step 6: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -1447,7 +1447,7 @@ app.register_blueprint(audit_bp)
 - Produces: `POST /api/auth/change-password`
 - Produces: `GET/POST /api/admin/users`、`PUT /api/admin/users/<id>`
 
-- [ ] **Step 1: 写失败的认证测试**
+- [x] **Step 1: 写失败的认证测试**
 
 `tests/test_auth.py`：
 
@@ -1561,7 +1561,7 @@ def test_admin_reset_password_returns_temporary_password(
     assert target.jwt_token_identifier is None
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_auth.py -v
@@ -1569,7 +1569,7 @@ def test_admin_reset_password_returns_temporary_password(
 
 预期：注册弱密码返回 201 或改密接口 404，说明策略尚未实现。
 
-- [ ] **Step 3: 在认证工具中增加密码策略**
+- [x] **Step 3: 在认证工具中增加密码策略**
 
 `backend/utils/auth.py` 追加（保留原有函数）：
 
@@ -1595,7 +1595,7 @@ def validate_password_strength(password):
 
 注意：`get_current_user` 已在 Task 2 加入，本步骤不重复定义。
 
-- [ ] **Step 4: 重写认证路由**
+- [x] **Step 4: 重写认证路由**
 
 `backend/routes/auth.py`：
 
@@ -1775,7 +1775,7 @@ def change_password():
     return jsonify({'message': '密码修改成功'}), 200
 ```
 
-- [ ] **Step 5: 实现管理员用户接口**
+- [x] **Step 5: 实现管理员用户接口**
 
 `backend/routes/admin_users.py`：
 
@@ -1914,7 +1914,7 @@ from .routes.admin_users import bp as admin_users_bp
 app.register_blueprint(admin_users_bp)
 ```
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_auth.py -v
@@ -1922,7 +1922,7 @@ app.register_blueprint(admin_users_bp)
 
 预期：6 passed。
 
-- [ ] **Step 7: 检查点**
+- [x] **Step 7: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -1946,7 +1946,7 @@ app.register_blueprint(admin_users_bp)
 - Produces: `effective_permission_map(user, nodes, include_deleted=False) -> dict[int, str | None]`
 - Produces: `direct_permission_map(user_id, group_ids, node_ids) -> dict[int, str]`
 
-- [ ] **Step 1: 写失败的 ACL 测试**
+- [x] **Step 1: 写失败的 ACL 测试**
 
 `tests/test_acl.py`：
 
@@ -2065,7 +2065,7 @@ def test_batch_permission_map_matches_single_calculation(db_session, make_user):
     assert result == {root.id: 'view', child.id: 'view'}
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_acl.py -v
@@ -2073,7 +2073,7 @@ def test_batch_permission_map_matches_single_calculation(db_session, make_user):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.acl'`。
 
-- [ ] **Step 3: 实现 ACL 服务**
+- [x] **Step 3: 实现 ACL 服务**
 
 `backend/services/acl.py`：
 
@@ -2267,7 +2267,7 @@ def effective_permission_map(user, nodes, include_deleted=False):
     return result
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_acl.py -v
@@ -2275,7 +2275,7 @@ def effective_permission_map(user, nodes, include_deleted=False):
 
 预期：9 passed。
 
-- [ ] **Step 5: 检查点**
+- [x] **Step 5: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -2299,7 +2299,7 @@ def effective_permission_map(user, nodes, include_deleted=False):
 - Produces: `soft_delete_subtree(user, node) -> tuple[str, int]`
 - Produces: `build_tree(user, root_id=None) -> list[dict]`
 
-- [ ] **Step 1: 写失败的节点服务测试**
+- [x] **Step 1: 写失败的节点服务测试**
 
 `tests/test_nodes.py`：
 
@@ -2501,7 +2501,7 @@ def test_build_tree_includes_children_when_granted(db_session, make_user):
     assert child_item['restricted'] is False
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_nodes.py -v
@@ -2509,7 +2509,7 @@ def test_build_tree_includes_children_when_granted(db_session, make_user):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.nodes'`。
 
-- [ ] **Step 3: 实现节点服务**
+- [x] **Step 3: 实现节点服务**
 
 `backend/services/nodes.py`：
 
@@ -2833,7 +2833,7 @@ def build_tree(user, root_id=None):
     return [item for item in result if item is not None]
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_nodes.py -v
@@ -2841,7 +2841,7 @@ def build_tree(user, root_id=None):
 
 预期：12 passed。
 
-- [ ] **Step 5: 检查点**
+- [x] **Step 5: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -2865,7 +2865,7 @@ def build_tree(user, root_id=None):
 - Produces: `GET /api/nodes/tree`、`GET/POST /api/nodes`、`GET/PUT/DELETE /api/nodes/<id>`、`GET /api/nodes/<id>/children`
 - Produces: `GET/POST/DELETE /api/nodes/<id>/acl`
 
-- [ ] **Step 1: 写失败的 API 测试**
+- [x] **Step 1: 写失败的 API 测试**
 
 `tests/test_nodes_api.py`：
 
@@ -3058,7 +3058,7 @@ def test_delete_endpoint_returns_batch_id(client, login, make_user, db_session):
     assert db_session.get(Node, child['id']).delete_batch_id == payload['batch_id']
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_nodes_api.py -v
@@ -3066,7 +3066,7 @@ def test_delete_endpoint_returns_batch_id(client, login, make_user, db_session):
 
 预期：`ModuleNotFoundError: No module named 'backend.routes.nodes'`。
 
-- [ ] **Step 3: 导出节点序列化函数**
+- [x] **Step 3: 导出节点序列化函数**
 
 在 `backend/services/nodes.py` 末尾增加：
 
@@ -3086,7 +3086,7 @@ def serialize_node(node, permission, restricted=False):
     return _payload(node, permission, restricted)
 ```
 
-- [ ] **Step 4: 实现权限装饰器**
+- [x] **Step 4: 实现权限装饰器**
 
 `backend/utils/permissions.py`：
 
@@ -3141,7 +3141,7 @@ def require_node_permission(required, node_arg='node_id'):
     return decorator
 ```
 
-- [ ] **Step 5: 实现节点路由**
+- [x] **Step 5: 实现节点路由**
 
 `backend/routes/nodes.py`：
 
@@ -3443,7 +3443,7 @@ from .routes.nodes import bp as nodes_bp
 app.register_blueprint(nodes_bp)
 ```
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_nodes_api.py -v
@@ -3451,7 +3451,7 @@ app.register_blueprint(nodes_bp)
 
 预期：8 passed。
 
-- [ ] **Step 7: 检查点**
+- [x] **Step 7: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -3477,7 +3477,7 @@ app.register_blueprint(nodes_bp)
 - Produces: `register_purge_handler(node_type, handler)`
 - Produces: `GET /api/recycle-bin`、`POST /api/recycle-bin/<batch_id>/restore`、`DELETE /api/recycle-bin/<batch_id>`
 
-- [ ] **Step 1: 写失败的回收站测试**
+- [x] **Step 1: 写失败的回收站测试**
 
 `tests/test_recycle_bin.py`：
 
@@ -3614,7 +3614,7 @@ def test_recycle_bin_api_flow(client, login, make_user):
     assert purge.get_json()['purged_count'] == 1
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_recycle_bin.py -v
@@ -3622,7 +3622,7 @@ def test_recycle_bin_api_flow(client, login, make_user):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.recycle_bin'`。
 
-- [ ] **Step 3: 实现回收站服务**
+- [x] **Step 3: 实现回收站服务**
 
 `backend/services/recycle_bin.py`：
 
@@ -3859,7 +3859,7 @@ def purge_expired(days=30):
     return removed
 ```
 
-- [ ] **Step 4: 实现回收站接口**
+- [x] **Step 4: 实现回收站接口**
 
 `backend/routes/recycle_bin.py`：
 
@@ -3933,7 +3933,7 @@ from .routes.recycle_bin import bp as recycle_bin_bp
 app.register_blueprint(recycle_bin_bp)
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_recycle_bin.py -v
@@ -3941,7 +3941,7 @@ app.register_blueprint(recycle_bin_bp)
 
 预期：6 passed。
 
-- [ ] **Step 6: 检查点**
+- [x] **Step 6: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -3964,7 +3964,7 @@ app.register_blueprint(recycle_bin_bp)
 - Produces: `.venv\Scripts\python.exe -m backend.scripts.init_db [--reset] [--yes]`
 - Produces: 默认管理员账号由 `ADMIN_INIT_PASSWORD` 决定，首次登录强制改密
 
-- [ ] **Step 1: 写初始化脚本**
+- [x] **Step 1: 写初始化脚本**
 
 `backend/scripts/__init__.py` 为空文件。
 
@@ -4061,7 +4061,7 @@ if __name__ == '__main__':
     sys.exit(main())
 ```
 
-- [ ] **Step 2: 更新环境示例与说明**
+- [x] **Step 2: 更新环境示例与说明**
 
 `.env.example` 至少包含：
 
@@ -4098,7 +4098,7 @@ ADMIN_INIT_PASSWORD=Admin123456
 ```
 ````
 
-- [ ] **Step 3: 本地验证初始化脚本（不动真实业务库）**
+- [x] **Step 3: 本地验证初始化脚本（不动真实业务库）**
 
 先只确认脚本可导入、参数可解析：
 
@@ -4108,7 +4108,7 @@ ADMIN_INIT_PASSWORD=Admin123456
 
 预期：打印 `--reset` 与 `--yes` 帮助信息，不连接数据库。
 
-- [ ] **Step 4: 全量回归**
+- [x] **Step 4: 全量回归**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -4116,7 +4116,7 @@ ADMIN_INIT_PASSWORD=Admin123456
 
 预期：全部通过。记录通过数量。
 
-- [ ] **Step 5: 静态检查**
+- [x] **Step 5: 静态检查**
 
 ```powershell
 .venv\Scripts\python.exe -m compileall backend tests
@@ -4124,7 +4124,7 @@ ADMIN_INIT_PASSWORD=Admin123456
 
 预期：无语法错误。
 
-- [ ] **Step 6: 检查点**
+- [x] **Step 6: 检查点**
 
 用 `git status --short` 确认只新增/修改计划内文件；不提交，等待用户确认。
 

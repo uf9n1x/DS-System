@@ -77,7 +77,7 @@ tests/
 - Produces: `FieldType.ddl() -> str`、`FieldType.python_type`、`FieldType.is_searchable`
 - Produces: 异常 `FieldValueError(message: str)`
 
-- [ ] **Step 1: 写失败的字段类型测试**
+- [x] **Step 1: 写失败的字段类型测试**
 
 `tests/test_field_types.py`：
 
@@ -196,7 +196,7 @@ def test_attachment_has_no_value_cast():
     assert cast_value(_field('attachment'), 'x') is None
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_field_types.py -v
@@ -204,7 +204,7 @@ def test_attachment_has_no_value_cast():
 
 预期：`ModuleNotFoundError: No module named 'backend.services.field_types'`。
 
-- [ ] **Step 3: 实现字段类型注册表**
+- [x] **Step 3: 实现字段类型注册表**
 
 `backend/services/field_types.py`：
 
@@ -413,7 +413,7 @@ def serialize_value(value):
 
 注意：`bool` 列在 MySQL 里是 `TINYINT(1)`，序列化时需要按字段类型区分，不能一律把 0/1 转布尔。`serialize_value` 仅作通用兜底，行序列化由 Task 4 按字段类型处理。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_field_types.py -v
@@ -421,7 +421,7 @@ def serialize_value(value):
 
 预期：18 passed。
 
-- [ ] **Step 5: 检查点**
+- [x] **Step 5: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -447,7 +447,7 @@ def serialize_value(value):
 - Produces: `create_physical_table(engine, physical_name, fields)`、`add_physical_column(engine, physical_name, field)`、`drop_physical_table(engine, physical_name)`
 - Produces: `physical_type_for(field_type) -> str`
 
-- [ ] **Step 1: 写失败的 DDL 测试**
+- [x] **Step 1: 写失败的 DDL 测试**
 
 `tests/test_table_schema.py`：
 
@@ -606,7 +606,7 @@ def test_update_column_comment_follows_display_name(app, db_session):
     drop_physical_table(engine, name)
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_table_schema.py -v
@@ -614,7 +614,7 @@ def test_update_column_comment_follows_display_name(app, db_session):
 
 预期：`ModuleNotFoundError: No module named 'backend.models.table_meta'`。
 
-- [ ] **Step 3: 实现模型**
+- [x] **Step 3: 实现模型**
 
 `backend/models/table_meta.py`：
 
@@ -822,7 +822,7 @@ from .attachment import Attachment
 __all__ += ['TableMeta', 'TableField', 'Attachment']
 ```
 
-- [ ] **Step 4: 实现标识符校验**
+- [x] **Step 4: 实现标识符校验**
 
 `backend/utils/identifiers.py`：
 
@@ -878,7 +878,7 @@ def validate_column_name(name):
     return name
 ```
 
-- [ ] **Step 5: 实现物理表 DDL 服务**
+- [x] **Step 5: 实现物理表 DDL 服务**
 
 `backend/services/table_schema.py`：
 
@@ -1020,7 +1020,7 @@ def physical_table_exists(engine, physical_name):
     return physical_name in inspect(engine).get_table_names()
 ```
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_table_schema.py -v
@@ -1028,7 +1028,7 @@ def physical_table_exists(engine, physical_name):
 
 预期：8 passed。
 
-- [ ] **Step 7: 检查点**
+- [x] **Step 7: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
@@ -1052,7 +1052,7 @@ def physical_table_exists(engine, physical_name):
 - Produces: `next_field_name(table_meta) -> str`
 - Produces: `active_fields(table_meta) -> list[dict]`
 
-- [ ] **Step 1: 写失败的建表测试**
+- [x] **Step 1: 写失败的建表测试**
 
 `tests/test_tables.py`：
 
@@ -1286,7 +1286,7 @@ def test_get_table_meta_enforces_permission(db_session, make_user):
     assert exc.value.status_code == 404
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_tables.py -v
@@ -1294,7 +1294,7 @@ def test_get_table_meta_enforces_permission(db_session, make_user):
 
 预期：`ModuleNotFoundError: No module named 'backend.services.tables'`。
 
-- [ ] **Step 3: 实现建表服务**
+- [x] **Step 3: 实现建表服务**
 
 `backend/services/tables.py`：
 
@@ -1605,7 +1605,7 @@ def update_table_structure(user, table_id, payload):
     return meta
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_tables.py -v
@@ -1613,7 +1613,7 @@ def update_table_structure(user, table_id, payload):
 
 预期：11 passed。
 
-- [ ] **Step 5: 检查点**
+- [x] **Step 5: 检查点**
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -v
