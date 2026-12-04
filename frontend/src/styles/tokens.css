@@ -18,8 +18,8 @@
   --line: rgba(11, 27, 51, 0.08);
   --line-strong: rgba(11, 27, 51, 0.14);
 
-  --font-display: 'Manrope', 'Noto Sans SC', sans-serif;
-  --font-body: 'Noto Sans SC', 'Manrope', sans-serif;
+  --font-display: 'Manrope', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-body: 'Microsoft YaHei', 'PingFang SC', 'Manrope', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
   --text-xs: 12px;
