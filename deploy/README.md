@@ -65,3 +65,68 @@ Restart-Service DSSystem
 3. `frontend` 重新 `npm run build`
 4. 如涉及表结构，执行对应阶段 `backend\scripts\migrate_phase*.py`
 5. `Start-Service DSSystem`
+
+---
+
+## 定时任务（进程内 APScheduler，Asia/Shanghai）
+
+| 时间 | 任务 | 说明 |
+| --- | --- | --- |
+| 02:00 | `daily_backup` | 生成 `backups/ds_backup_*.zip` |
+| 03:00 | `purge_recycle_bin` | 清理超过 30 天的回收站批次 |
+| 04:00 | `prune_backups` | 删除超过 30 天的备份 |
+| 05:00 | `purge_audit_logs` | 归档并删除超过保留期的审计日志 |
+
+`DISABLE_SCHEDULER=true` 可整体关闭（调试或多实例部署时必须关，否则备份会重复执行）。
+
+## 审计日志保留与归档
+
+审计表只增不减会持续膨胀。默认保留 **180 天**，超期记录先归档成
+`backups/audit/audit_<时间戳>.csv.gz`，归档成功后才删除；**归档失败则一条都不删**。
+
+```powershell
+# 预览（默认，不删除）
+.venv\Scripts\python.exe -m backend.scripts.audit_cli
+
+# 真正执行
+.venv\Scripts\python.exe -m backend.scripts.audit_cli --apply
+
+# 临时改保留期（0 表示永不清理）
+.venv\Scripts\python.exe -m backend.scripts.audit_cli --days 365 --apply
+```
+
+保留期由 `.env` 的 `AUDIT_RETENTION_DAYS` 控制。
+
+## 健康检查阈值
+
+`GET /api/auth/health` 除原有检查外新增三项：
+
+| 字段 | 含义 | 环境变量 | 默认 |
+| --- | --- | --- | --- |
+| `disk_free` | 备份盘可用空间 | `HEALTH_MIN_DISK_GB` | 2 GB |
+| `backup_age` | 最新备份年龄 | `HEALTH_MAX_BACKUP_AGE_HOURS` | 48 小时 |
+| `audit_rows` | 审计表行数 | `HEALTH_MAX_AUDIT_ROWS` | 1,000,000 |
+
+约定：`warn:` 开头表示"值得注意但不降级"（如首次部署还没有备份），其余非 `ok` 值均把
+`status` 打成 `degraded`。
+
+## 恢复演练（建议每次发版前做一次）
+
+演练把备份恢复到一次性库 `ds_system_drill` / `ds_data_drill` 并核对行数，
+**全程不碰业务库**，默认也不覆盖 `backend/uploads`：
+
+```powershell
+# 只看计划
+pwsh -ExecutionPolicy Bypass -File deploy\drill_restore.ps1 -BackupZip "D:\...\backups\ds_backup_20261204_163557.zip" -DryRun
+
+# 真正演练（结束自动删除演练库）
+pwsh -ExecutionPolicy Bypass -File deploy\drill_restore.ps1 -BackupZip "D:\...\backups\ds_backup_20261204_163557.zip"
+
+# 保留演练库以便排查
+pwsh -ExecutionPolicy Bypass -File deploy\drill_restore.ps1 -BackupZip "..." -KeepDrillDatabases
+```
+
+脚本内置护栏：目标库名不是 `*_drill` 或等于 `ds_system` / `ds_data` 时直接报错退出。
+
+> 生产恢复 `deploy\restore.ps1` 会 `DROP` 并重建业务库，务必在维护窗口内执行，
+> 且先确认当天备份存在。

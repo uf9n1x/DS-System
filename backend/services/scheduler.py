@@ -1,10 +1,11 @@
-"""APScheduler 定时任务：回收站清理、每日备份。"""
+"""APScheduler 定时任务：回收站清理、每日备份、审计归档。"""
 
 import logging
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
+from .audit_retention import purge_audit_logs
 from .backup import create_backup, prune_old_backups
 from .recycle_bin import purge_expired
 
@@ -18,7 +19,7 @@ def run_daily_maintenance():
     Returns:
         dict: 各步骤结果或错误。
     """
-    result = {'purged': 0, 'backup': None, 'pruned': 0}
+    result = {'purged': 0, 'backup': None, 'pruned': 0, 'audited': None}
     try:
         result['purged'] = purge_expired(days=30)
     except Exception as exc:
@@ -34,6 +35,12 @@ def run_daily_maintenance():
     except Exception as exc:
         LOGGER.exception('旧备份清理失败')
         result['prune_error'] = str(exc)
+    # 审计归档放在最后：它最可能与磁盘/权限相关，失败不应影响前面三步
+    try:
+        result['audited'] = purge_audit_logs(dry_run=False)
+    except Exception as exc:
+        LOGGER.exception('审计日志归档失败')
+        result['audit_error'] = str(exc)
     return result
 
 
@@ -62,6 +69,13 @@ def build_scheduler():
         prune_old_backups,
         CronTrigger(hour=4, minute=0),
         id='prune_backups',
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        purge_audit_logs,
+        CronTrigger(hour=5, minute=0),
+        id='purge_audit_logs',
+        kwargs={'dry_run': False},
         replace_existing=True,
     )
     return scheduler
