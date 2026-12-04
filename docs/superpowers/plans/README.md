@@ -1,8 +1,8 @@
 # DS-System 知识库实施计划总索引
 
 - 规格：`docs/superpowers/specs/2026-12-02-ds-system-knowledge-base-design.md`
-- 计划总数：11 份
-- 编写日期：2026-12-02 至 2026-12-05
+- 计划总数：12 份
+- 编写日期：2026-12-02 至 2026-12-06
 
 ## 阶段一览
 
@@ -19,6 +19,7 @@
 | 九 | `2026-12-04-ds-system-phase9-review-fixes.md` | 12 | 深度 review 修复：鉴权下载、会话失效、可见性、附件闭环、审批页、心跳、通知分页、待办 |
 | 十 | `2026-12-04-ds-system-phase10-deep-review.md` | 8 | 全量深度 Review：权限矩阵、契约一致性、交互分支、二进制链路、数据一致性、错误处理、视觉密度、测试有效性 |
 | 十一 | `2026-12-05-ds-system-phase11-review-fixes.md` | 8 | 按 Review 结论修复 23 条缺陷、E2E 独立库、断言强度、旧表清理 |
+| 十二 | `2026-12-06-ds-system-phase12-plan.md` | 8 + 二期候选池 7 | 阶段十一独立复核缺陷收口（P11-001~P11-017），二期候选准入定义 |
 
 ## 执行顺序与依赖
 
@@ -34,15 +35,24 @@
                                                   └── 阶段九（Review 修复）
                                                         └── 阶段十（全量深度 Review）
                                                               └── 阶段十一（按 Review 结论开发）
-                                                                    └── 二期功能（待定）
+                                                                    └── 阶段十一独立复核（只读 Review）
+                                                                          └── 阶段十二（P11 收口 + 二期启动）
+                                                                                └── 二期功能（需 spec 增补后开工）
 ```
 
 ## 阶段十一状态
 
-- 状态：已执行（2026-12-05）
+- 状态：已执行（2026-12-05），已由独立复核验收（2026-12-06）
 - 范围：只修阶段十缺陷与测试基座，不新增业务功能
-- 结果：后端 310+ passed、前端 Vitest 37 passed、E2E 16 passed 且 0 skipped
+- 结果：后端 314 passed、前端 Vitest 37 passed、E2E 16 passed 且 0 skipped
 - 里程碑：`v0.9-phase11`
+- 复核结论：`docs/superpowers/reviews/2026-12-06-phase11-review.md`（20 条修复成立、2 条部分成立、1 条引入回归，新增 P11-001~P11-017）
+
+## 阶段十二状态
+
+- 状态：计划已出（2026-12-06），待开工
+- 范围：Wave A 收口 P11 复核缺陷（8 个 Task，含 2 个 P1 阻塞项）；Wave B 只出二期候选池与准入，不实现
+- 准入门槛：Wave A 全部完成 + tag `v0.10-phase12` 后，二期候选逐条补 spec 才能排期
 
 每个阶段独立可验收，但**不要跳阶段**：后一阶段直接消费前一阶段的服务函数与数据表。
 
@@ -51,7 +61,7 @@
 - Python 一律使用 `.venv\Scripts\python.exe`；装包先 `.\.venv\Scripts\Activate.ps1`，再用 `uv pip install`。
 - 前端命令在 `frontend` 目录执行，使用 `npm`。
 - 测试库固定 `ds_system_test` / `ds_data_test`，用例结束回滚。
-- 权限只走 `backend/services/acl.py`；受保护判断统一用 `is_hidden_by_confidential`。
+- 权限只走 `backend/services/acl.py`；节点可见性统一走 `assert_node_visible`（保密祖先判定口径由阶段十二 Task1 定稿，见 `2026-12-06-ds-system-phase12-plan.md`）。
 - 每个任务都有独立的 TDD 步骤与预期测试数量，完成后跑一次全量 `pytest`。
 - 每完成一个 Task 必须立即 `git commit` 并回写复选框，详见仓库根 `AGENTS.md`。
 

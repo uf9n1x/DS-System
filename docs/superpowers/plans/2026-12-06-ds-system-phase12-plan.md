@@ -1,0 +1,428 @@
+# DS-System 第十二阶段实施计划：P11 缺陷收口与二期启动
+
+> 本计划分两波：**Wave A = 阶段十一独立复核发现的缺陷收口（必须先做）**，
+> **Wave B = 二期功能候选池（每条进入开发前必须先补规格，不在本计划直接排期）**。
+> 依据：`docs/superpowers/reviews/2026-12-06-phase11-review.md` 与同目录 `-evidence.md`。
+
+**Goal:** 先把阶段十一复核暴露的 2 个 P1 阻塞项与 6 个 P2 问题收口到"证据可信、口径一致"，
+使二期功能开发坐在可信基座上；二期功能本身只做候选筛选与准入定义，不提前开工。
+
+**Spec:** `docs/superpowers/specs/2026-12-02-ds-system-knowledge-base-design.md`
+
+**前置基线（2026-12-06 实测，非文档引用）:**
+
+- 工作区干净，HEAD = `bdd27da`，里程碑 `v0.9-phase11`
+- 后端 `314 passed`（269.95s），前端 `13 files / 37 passed`，E2E `16 passed / 0 skipped`（连续两轮），`npm run build` 通过
+- 业务库 `ds_system`：users=5 / nodes=10 / table_meta=3，E2E 残留 0
+- 未决阻塞：**P11-001**（保密门控口径）、**P11-002**（E2E 工具无业务库护栏）
+
+**阶段出口:**
+
+1. Wave A 8 个 Task 全部完成，且 P11-001 / P11-002 的最小复现反转为期望结果；
+2. 全量回归：pytest 全绿、Vitest 全绿、E2E 全绿 0 skipped、build 通过；
+3. 复核报告里 P11-001 ~ P11-017 每条都有「已修复 / 明确延后（写入遗留表）」结论；
+4. 打 tag `v0.10-phase12`；
+5. 二期候选池的取舍由项目所有者一次性签字（写入本文件第七节），未签字项不得开工。
+
+---
+
+## 一、需求锁定卡（本计划的假设，签字前请一次性确认或逐条推翻）
+
+| 槽位 | 锁定内容 | 来源 |
+| --- | --- | --- |
+| S1 目标 | ① 收口 P11 复核缺陷；② 给出二期候选池与准入条件，不提前实现二期 | 用户本轮指令 + 复核报告 |
+| S2 边界 | **In**：`backend/`、`frontend/`、`tests/`、`docs/`、`deploy/`、`backend/scripts/`；**Out**：二期业务功能实现、移动端适配、WebDAV 实现、数据库结构大改 | 复核报告第七节 + 阶段十一遗留表 |
+| S3 验收 | 见各 Task「验收标准」；本阶段总门槛见「阶段出口」6 条 | 本文件 |
+| S4 约束 | pwsh 7；`.venv\Scripts\python.exe`；pytest 串行禁 `-n`；业务库只读；探针用一次性库；一 Task 一提交 | AGENTS.md |
+| S5 数据与状态 | 不改业务库结构；仅 Wave A Task 4/7 会轻微改 API 契约（`page_size` 超限 400、principals 过滤），前端同步 | 复核报告 P11-011 / P11-012 |
+| S6 风险与回滚 | 每 Task 独立提交 + tag `v0.10-phase12`；高危操作（E2E 删库、附件清理）先加护栏再执行 | AGENTS.md 第五节 |
+
+**需要你签字的两处决策点（不签字则按推荐项执行，并在提交信息里注明"按计划推荐项"）:**
+
+1. **D-1 保密口径**（决定 P11-001 怎么修）
+   - 推荐 **A：按"有效权限"判定**——外层继承 `view` 的用户可见保密子树。理由：与规格 4.2 规则 1「只增不减继承」一致，且与现有树裁剪 `build_tree` 一致，改动最小。
+   - 备选 **B：保密必须直接授权**——改 `build_tree` 让树也隐藏，并把"保密=必须直接授权"写进规格 4.3。
+   - 影响：选 A 只改 `confidential_visible_ancestors` 一处；选 B 要改树、搜索、申请入口三处，且与规格 4.2 冲突需改规格。
+2. **D-2 二期先做哪一块**（决定 Wave B 排期，不影响 Wave A 开工）
+   - 推荐顺序：**B5 运维就绪（nssm + 恢复演练 + 审计保留）→ B1 搜索分词与性能 → B2 通知已读时间 → B3 文档预览升级**；B4 WebDAV、B7 移动端建议继续挂起。
+
+---
+
+## 二、任务分类
+
+| 波次 | Task | 类别 | 关联问题 |
+| --- | --- | --- | --- |
+| A（阻塞） | Task 1 | 修 bug（P1） | P11-001 保密口径 |
+| A（阻塞） | Task 2 | 安全/运维（P1） | P11-002 E2E 工具护栏 |
+| A | Task 3 | 架构/隔离（P2） | P11-003 上传目录隔离、P11-004 探针备份副作用 |
+| A | Task 4 | 契约语义（P2） | P11-005、P11-011、P11-013、P11-017 |
+| A | Task 5 | 测试有效性（P2） | P11-007 + P10-016/017/023 的假绿断言 |
+| A | Task 6 | 覆盖补齐（P2/P3） | P11-009、P11-010 + 回归风险 R-2 |
+| A | Task 7 | 接口收敛（P3） | P11-012 |
+| A | Task 8 | 可观测/文档（P3） | P11-014、P11-015、P11-016 |
+| B | 候选池 | 二期功能 | B1–B7，需 spec 增补 |
+
+---
+
+## 三、Wave A 任务详情
+
+### Task 1：P11-001 保密可见性口径统一（P1，阻塞）
+
+**类别:** 修 bug（口径统一）
+
+**关联:** P11-001；规格 4.2 规则 1、4.3；`backend/services/nodes.py:build_tree` 既有口径
+
+**现象:** 用户仅从"外层非保密祖先"继承 `view` 时，树里能看到保密子树，但 `/api/nodes/{id}`、`/children`、`/api/tables/{id}`、`/api/documents/{id}` 全部 404。
+
+**根因文件:**
+- `backend/services/acl.py:192-224`（`confidential_visible_ancestors` 用 `direct_permission_map`）
+- `backend/services/nodes.py:381-385`（树用 `effective_permission_map`）
+- 受同一口径影响：`backend/services/acl_view.py:restricted_nodes`、`backend/services/access_requests.py:submit_request`（用 `is_hidden_by_confidential`，按"存在保密祖先即隐藏"，与继承授权无关）
+
+**改动范围:** 先按 **D-1 决策**定口径；选 A 时：
+1. `confidential_visible_ancestors` 改为对每个保密祖先取其**有效权限**（其自身祖先链上直接授权最大值），不是只看该节点直接授权；
+2. 抽出 `effective_permission_map` 复用，避免逐节点查询（N+1）；
+3. `submit_request` 的保密判断同步改为"无有效权限且存在保密祖先 → 404"；
+4. `restricted_nodes` 保持"无有效权限 + 存在保密祖先 → 不列入受限列表"（当前已如此，回归确认即可）。
+
+**验收标准:**
+1. 继承 `view` 的用户：`tree` 中出现的保密子树节点，`node_detail` / `children` / `table_detail` / `rows` / `document_detail` 全部 200（与树一致）。
+2. 完全无权限的用户：上述入口仍全部 404，且文案为"不存在"。
+3. 直接授予保密祖先 `view` 的用户行为不变（现有用例继续通过）。
+4. 新增"树-详情一致性"断言：遍历 `/api/nodes/tree` 返回的每个节点，逐个 `GET /api/nodes/{id}` 必须 200。
+
+**需补测试（后端，`tests/test_confidential_visibility.py` 新增 4 例）:**
+- `test_confidential_ancestor_with_inherited_view_allows_subtree`
+- `test_tree_nodes_are_all_directly_openable`（树 → 详情一致性）
+- `test_confidential_ancestor_without_any_permission_still_404`（回归）
+- `test_inherited_view_allows_table_rows_and_document_download`
+
+**风险:** 口径放宽后，若有人依赖"保密节点必须直接授权"来做隔离，会看到原本看不到的子树 —— 所以必须先做 D-1 决策再动手，禁止边改边试。
+
+**bite-sized 步骤:**
+- [ ] 输出 D-1 决策结论（写进本文件与 spec 4.3）
+- [ ] 先写 4 个失败测试，确认现状红
+- [ ] 改 `confidential_visible_ancestors` 为有效权限口径 + 批量查询
+- [ ] 同步 `submit_request`
+- [ ] 跑 `tests/test_confidential_visibility.py` + `tests/test_acl*.py` + `tests/test_search_documents.py`
+- [ ] 跑全量 pytest，回写本 Task 复选框，提交 `fix(acl): Task1 保密可见性口径按有效权限统一`
+
+---
+
+### Task 2：P11-002 E2E 工具业务库护栏（P1，阻塞）
+
+**类别:** 安全/运维（不可逆操作前置护栏）
+
+**关联:** P11-002；`deploy/README.md` 部署手册
+
+**现象:** `run_e2e_server.py:41-44` → `init_db.ensure_database(reset=True)` → `DROP DATABASE IF EXISTS`；`e2e_cleanup.py:116` 按 `Node.name.like('E2E%')` 物理删节点并 drop 物理表。两者都无"拒绝业务库"校验。
+
+**根因文件:** `backend/scripts/run_e2e_server.py`、`backend/scripts/e2e_cleanup.py`、`backend/scripts/init_db.py`
+
+**改动范围:**
+1. 新增 `backend/scripts/_guard.py:assert_throwaway_db(name)`：库名必须满足 `name.endswith('_e2e') or name.endswith('_probe') or name.endswith('_test')`，且不在 `{'ds_system','ds_data'}`；不满足 `sys.exit(2)` 并打印中文原因；
+2. `run_e2e_server.reset_databases()` 与 `e2e_cleanup._create_app()` 调该守卫（**在连接之前**）；
+3. `e2e_cleanup.cleanup()`：节点删除条件收紧为 `Node.name.like('E2E%') AND Node.created_by IN (e2e 用户)`，并新增 `--dry-run` 为默认（不加 `--apply` 不删）；
+4. `init_db.ensure_database(reset=True)` 增加 `allow_reset` 显式开关，未传则拒绝 reset。
+
+**验收标准:**
+1. `E2E_SYSTEM_DB=ds_system python -m backend.scripts.run_e2e_server` → 退出码 2，**不连接、不删库**；
+2. `E2E_SYSTEM_DB=ds_system python -m backend.scripts.e2e_cleanup` → 退出码 2；
+3. 名称以 `E2E` 开头但 `created_by` 为管理员的业务节点，`cleanup()` 不删除；
+4. 正常 E2E（默认库名）两轮仍 16 passed / 0 skipped。
+
+**需补测试（`tests/test_e2e_cleanup.py` + 新增 `tests/test_script_guards.py`）:**
+- `test_e2e_server_refuses_business_db`（monkeypatch argv/env，断言 SystemExit + 未调用 pymysql.connect）
+- `test_e2e_cleanup_refuses_business_db`
+- `test_cleanup_keeps_business_node_named_like_e2e`（造 `created_by=admin` 的 "E2E真实分类"）
+- `test_cleanup_dry_run_deletes_nothing`
+
+**风险:** 收紧节点删除条件后，若历史 E2E 节点的 `created_by` 已被清理，可能残留 —— 允许用 `--apply --force-prefix` 显式兜底，但必须在文档写清。
+
+**bite-sized 步骤:**
+- [ ] 写 `_guard.py` + 4 个失败测试
+- [ ] 接入两个脚本（连接前守卫）
+- [ ] `cleanup()` 收紧条件 + dry-run 默认
+- [ ] 手工验证 `E2E_SYSTEM_DB=ds_system` 退出码 2（不执行任何 SQL）
+- [ ] 跑两轮 E2E 确认 16/0
+- [ ] 提交 `fix(ops): Task2 E2E 工具业务库护栏与清理白名单`
+
+---
+
+### Task 3：上传目录/备份目录隔离（P2）
+
+**类别:** 架构一致性（配置取值来源）
+
+**关联:** P11-003、P11-004；P10-012 同源存储泄漏
+
+**现象:** `attachments.py:8`、`document_files.py:7`、`backup.py:9` 在 import 时取 `backend.config.UPLOAD_FOLDER`，`app.config['UPLOAD_FOLDER']` / `BACKUP_FOLDER` 覆盖无效；探针 `permission_matrix_probe.py:216` 的隔离意图失效，且 `admin.backup.post` 会把业务库 dump 进 `backups/`。
+
+**改动范围:**
+1. 新增 `backend/utils/paths.py:get_upload_folder()` / `get_backup_folder()`：优先 `current_app.config`，无上下文时回落 `backend.config`；三处服务改为调用它；
+2. `create_app` 支持 `BACKUP_FOLDER` 覆盖（当前 `backup.py` 未走 config）；
+3. 探针：去掉 `admin.backup.post` 的副作用（改为跳过该行或注入临时备份目录），并在 `--output` 同目录写一份 `probe-manifest.txt` 记录产物路径；
+4. 清理历史垃圾：`backend/uploads` 下 `*probe*` 孤儿文件、`backend/uploads/p11probe`、`backend/uploads/p11rev` 目录（一次性手工清理，写进交付说明）。
+
+**验收标准:**
+1. 以 `UPLOAD_FOLDER=<临时目录>` 建 app，`create_document` + `save_attachment` 产物只落在临时目录，`backend/uploads` 无新增；
+2. 以 `BACKUP_FOLDER=<临时目录>` 触发 `create_backup()`，zip 只落临时目录；
+3. 探针复跑后 `backups/`、`backend/uploads/` 的文件数不变（脚本断言）；
+4. 现有 pytest 全绿（尤其 `test_attachments.py`、`test_document_files.py`、`test_backup.py`）。
+
+**需补测试:**
+- `test_upload_folder_respects_app_config`
+- `test_backup_folder_respects_app_config`
+- `test_attachment_paths_use_runtime_config`
+- `test_probe_does_not_post_backup`（静态断言 `ENDPOINTS` 不含 `admin.backup.post`）
+
+**风险:** 图像/文档原有文件路径不变（只改"新写入落点"），回滚只需回退提交；不要把已有文件搬动。
+
+**bite-sized 步骤:**
+- [ ] 写 `paths.py` + 3 个失败测试
+- [ ] 三处服务改调用 + `BACKUP_FOLDER`
+- [ ] 探针去副作用
+- [ ] 清理历史垃圾并记录数量
+- [ ] 全量 pytest + 探针复跑（前后文件计数对比）
+- [ ] 提交 `refactor(ops): Task3 上传与备份目录按运行时配置取值`
+
+---
+
+### Task 4：契约语义收口（P2）
+
+**类别:** 修 bug（403/404 语义、参数上限、路径校验）
+
+**关联:** P11-005、P11-011、P11-013、P11-017
+
+**改动范围:**
+1. `recycle_bin._require_batch_manage`：不再 `except ApiError: continue` 后统一 403；改为收集门控结果 —— 保密命中 → 404（规格 15「按不存在处理」）、纯权限不足 → 403、批次不存在 → 404。`list_recycle_batches` 同步。
+2. `access_requests.review_request`：非管理员**先**判 `manage`（403）**再**判申请是否存在（404），消除申请 ID 枚举；管理员保持 404 在前。
+3. `utils/params.parse_positive_int` 增加 `strict_max=False`；`page_size` 全部调用点改 `strict_max=True`，超限返回 400 `page_size 不能超过 {maximum}`；前端 `api/*` 分页参数同步按新语义提示。
+4. `attachments.attachment_file` 增加 `row_id` 参数校验，路径与附件行不一致 → 404。
+
+**验收标准:**
+1. 保密批次 restore/purge → 404「回收站条目不存在」；无权非保密批次 → 403；随机批次 → 404；
+2. ed 用户对存在的申请 review → 403；对不存在申请 → 403（不再泄露存在性）；
+3. `page_size=201` → 400 中文；`page_size=200` → 200；
+4. `rows/999999/attachments/{att}/download` → 404；
+5. 前端不受影响：Vitest 全绿 + E2E 16 passed。
+
+**需补测试:**
+- `test_recycle_confidential_batch_returns_404`
+- `test_recycle_forbidden_batch_returns_403`
+- `test_review_request_by_non_manager_returns_403_not_404`
+- `test_page_size_over_limit_returns_400`
+- `test_attachment_download_rejects_wrong_row_id`
+
+**风险:** `page_size` 由静默截断改 400 属**契约变更**，若前端有固定大 page_size 调用会立刻报错 —— 先 grep 全部调用点（`frontend/src/api/*`）再改，并在提交信息注明契约变更。
+
+**bite-sized 步骤:**
+- [ ] grep 前端 `page_size` 全部调用点并记录
+- [ ] 写 5 个失败测试
+- [ ] 改 recycle 语义 / review 顺序 / params sign / attachment row 校验
+- [ ] 前端分页同步
+- [ ] 全量 pytest + Vitest + E2E
+- [ ] 提交 `fix(acl): Task4 403/404 语义与分页上限契约收口`
+
+---
+
+### Task 5：前端验证补强（P2）
+
+**类别:** 测试有效性（消除假绿）
+
+**关联:** P11-007；P10-016 / P10-017 / P10-023 的验收口径
+
+**现象:** 5 条声称的用例不存在或恒真；390px 类断言在 jsdom 里无法计算布局，与 CSS 结论相反。
+
+**改动范围:**
+1. 新增 `frontend/e2e/ui-regression.spec.js`（复用现有 webServer 与独立库），用真实浏览器 + `viewport: {width:390, height:844}`：
+   - CategoryView 更多菜单：`keyboard.press('Escape')` 后菜单隐藏、`document.activeElement` 是"更多"按钮；
+   - AppLayout 侧栏：非管理员无"新建分类"入口，管理员有；
+   - RecycleBinView：两个操作按钮 `scrollHeight <= clientHeight + 1`（单行）且 `rect.top` 相同；
+   - AdminUsersView：`.user-row__name` 与 `.user-row__status` 的 `rect` 不重叠，且 `getComputedStyle(.user-row__role).display` 与最终口径一致（见下条）；
+   - TableDesigner：有损目标 `<option disabled>` 存在，无损目标可选中；
+2. **口径二选一并回写验收表**：390px 下要么恢复显示"角色"（把 `display:none` 改成换行/次行），要么把验收口径改为"角色在窄屏隐藏、状态替代"。推荐后者（信息密度已够），但必须改文档，不允许文档与实现相反。
+3. 删除/重写 `phase11.spec.js` 中 3 条无效用例（`recycle bin keeps action buttons on one line class`、`admin user row exposes status and role`、以及缺失的 ESC/侧栏用例以 E2E 替代），保留 `designer.spec.js` 与 `document/phase11` 里的有效断言。
+
+**验收标准:**
+1. `npx playwright test` 从 16 条增至 ≥21 条，0 skipped；
+2. 每条新用例都能在"回退对应 CSS/模板改动"时失败（交付时逐条做一次反向验证并记录）；
+3. `grep -rn "recycle__list" frontend/` 为空（空断言清除）；
+4. 验收文档中 P10-016/017/023 的"复核方式"改为指向新用例名。
+
+**需补测试:** 上述 5 条 E2E + 反向验证记录。
+
+**风险:** 新增 E2E 依赖 390px 视口与动画完成，需 `expect.poll`/`waitForTimeout` 慎重使用，避免 flaky；断言一律用几何量与 `activeElement`，不用截图比对（成本高）。
+
+**bite-sized 步骤:**
+- [ ] 定 390px 角色口径（推荐"窄屏隐藏角色、显示状态"）并改验收表
+- [ ] 写 5 条 E2E（先红）
+- [ ] 逐条做反向验证（改坏 CSS → 用例必须红 → 恢复）
+- [ ] 删除 3 条无效用例
+- [ ] 两轮 E2E 全绿
+- [ ] 提交 `test(frontend): Task5 前端可见性回归用例替换假绿断言`
+
+---
+
+### Task 6：覆盖补齐与 500 守卫（P2/P3）
+
+**类别:** 测试有效性 + 防回归
+
+**关联:** P11-009、P11-010；回归风险 R-2
+
+**改动范围:**
+1. 5 个无路由级测试的接口补 HTTP 用例：`POST /api/auth/logout`（登出后旧 token 401）、`GET /api/access-requests/mine`、`GET /api/admin/access-requests`、`POST /api/admin/access-requests/{id}/review`（缺参 400 / 无权 403 / 已处理 409 三态）、`POST /api/notifications/read-all`；
+2. 修正 2 处区间断言：`tests/test_tables_api.py:301` 改为精确 400 + 文案；`tests/test_confidential_visibility.py:215` 按 Task 4 新语义改为精确 404；
+3. `tests/conftest.py` 增加全局响应守卫：包装 `client`，任何响应 `status_code == 500` 且未标记 `pytest.mark.allow_500` → `pytest.fail`；`test_error_handling.py` 的 2 个 500 用例加该标记；
+4. 交付时跑路由覆盖脚本，`no_test_reference` 必须为 0。
+
+**验收标准:**
+1. 路由覆盖扫描 `no_test_reference = 0`；`status_only = 0`（用复核报告里的 AST 口径，脚本可放 `tests/tools/`）；
+2. 人为在任意视图抛异常 → 对应用例因守卫失败（自证守卫有效）；
+3. 全量 pytest 全绿，新增用例数 ≥ 12。
+
+**需补测试:** 上述 5 路由（≥12 例）。
+
+**风险:** 500 守卫可能让既有用例批量变红（说明此前有被掩盖的 500）——这正是目的；若出现，逐个定位修因，**禁止**给用例打 `allow_500` 了事（除 `test_error_handling.py` 两例）。
+
+**bite-sized 步骤:**
+- [ ] 加 `allow_500` 标记机制 + client 守卫，先跑全量看暴露多少 500
+- [ ] 修因（不用标记绕过）
+- [ ] 补 5 路由用例
+- [ ] 改 2 处区间断言
+- [ ] 路由覆盖脚本落 `tests/tools/route_coverage.py` 并接入（可选 CI 前置）
+- [ ] 提交 `test(ops): Task6 路由覆盖补齐与 500 响应守卫`
+
+---
+
+### Task 7：`/acl/principals` 收敛（P3）
+
+**类别:** 接口收敛
+
+**关联:** P11-012
+
+**改动范围:**
+1. `grant_principals` 只返回 `status='active'` 且 `id != 当前用户`，支持 `q`（用户名/组名模糊）与 `page/page_size`（默认 20，上限 100）；
+2. `grant_acl` 拒绝给 `pending`/`disabled` 用户授权（400，中文说明），或按 D-3 决策"允许但提示"；
+3. 前端 `AclPanel` 改为带搜索框的远程列表（无 q 时展示前 20 + "继续输入以搜索"）。
+
+**验收标准:**
+1. manage 用户调用 → 只含 active 且不含自己；`q` 命中正确；分页字段齐全；
+2. 给 pending 用户授权 → 400（或按 D-3）；
+3. 前端授权流程 E2E 仍可完成一次授权（新增 1 条 E2E）。
+
+**需补测试:** `test_principals_excludes_self_and_inactive`、`test_principals_query_and_paging`、`test_grant_to_pending_user_rejected`、E2E `授权面板可搜索并授权`。
+
+**风险:** 授权面板交互改动会影响现有 E2E 的授权步骤（`smoke.spec.js:154` 直接调 API，不受影响）；前端需同步改 `AclPanel.vue` 与 `api/nodes.js`。
+
+**bite-sized 步骤:**
+- [ ] 定 D-3（是否允许给 pending 授权）
+- [ ] 后端 3 个失败测试 → 改 `grant_principals` / `grant_acl`
+- [ ] 前端 AclPanel 搜索 + 分页
+- [ ] 新增 1 条 E2E
+- [ ] 提交 `feat(acl): Task7 授权主体列表收敛为 active 且可检索分页`
+
+---
+
+### Task 8：可观测与文档收口（P3）
+
+**类别:** 可观测性 + 文档一致性
+
+**关联:** P11-014（O-001/O-005）、P11-015、P11-016
+
+**改动范围:**
+1. `X-Request-Id` 全链路：`after_request` 统一回写 `g.request_id`；`CORS expose_headers` 增加 `X-Request-Id`；前端 `api/client.js` 在错误 toast 里展示 request_id（便于报障）。
+2. O-005：前端 3 处 `console.error`（`store/auth.js:74`、`LoginView.vue:97`、`RegisterView.vue:97`）改为不含响应体的统一日志函数（或生产环境静默）。
+3. 文档修正：矩阵"67 接口"→"64 路由 / 67 探测行"；验收表"待提交"行改为实际提交号；O-001 标注"已随统一门控修复（阶段十二复核确认）"；O-005 标注本 Task 处理。
+4. 复核报告 P11-001~P11-017 增加"处置状态"列（修复 Task 号 / 明确延后）。
+
+**验收标准:**
+1. 任意成功响应带 `X-Request-Id` 且与日志 `request_id` 一致；二进制下载同样带头；前端能读到（`expose_headers` 生效）；
+2. `grep -rn "console.error" frontend/src` 仅剩统一日志函数；
+3. 文档中不再出现"67 接口"表述；复核报告每条 P11-xxx 有处置结论。
+
+**需补测试:** `test_success_response_has_request_id`、`test_binary_response_has_request_id`、`test_cors_exposes_request_id`（读 `Access-Control-Expose-Headers`）。
+
+**风险:** 给所有响应加头对性能影响可忽略；但 `send_file` 的 `direct_passthrough` 响应需确认 `after_request` 能改头（本轮实测 ETag/Range 未受影响，可复用该验证方式）。
+
+**bite-sized 步骤:**
+- [ ] 加 `after_request` 回写 + expose_headers
+- [ ] 3 个后端测试
+- [ ] 前端统一日志 + 错误 toast 带 request_id
+- [ ] 文档 4 处修正
+- [ ] 提交 `feat(ops): Task8 请求 ID 全链路与文档口径收口`
+
+---
+
+## 四、Wave B：二期候选池（需 spec 增补后开工，本阶段不实现）
+
+> 准入规则：每条候选开工前必须先在 `docs/superpowers/specs/` 增补一节（目标 / 行为契约 / 验收判据 / 数据变更 / 回滚），
+> 然后才能按 Wave A 的 Task 写法拆解。**未签字的候选不得排期。**
+
+| 候选 | 内容 | 为什么值得做 | 准入条件（必须先完成） | 影响面 |
+| --- | --- | --- | --- | --- |
+| B1 搜索分词与性能 | `LIKE '%kw%'` 升级为 MySQL ngram FULLTEXT 或应用层分词 + 权重排序；同时修当前 N+1（每表一条连接、每文档一次查询） | 数据量上千行后搜索慢、排序差；规格 7.2 明确"一期 LIKE"，二期正是升级点 | spec 增补"搜索质量指标"（召回/排序/耗时上限）+ 10 万行基准数据方案 | `services/search.py`、`ds_data` 表索引、前端搜索页 |
+| B2 通知已读时间 | `notifications.read_at`（与 `is_read` 并存或替换）+ 未读筛选、批量已读时间统计 | 阶段十一遗留明确"延后至二期" | 数据迁移方案（新增列 + 存量回填策略）+ 通知保留期 | 模型、迁移脚本、通知页 |
+| B3 文档预览升级 | docx→HTML 用已引入的 `mammoth`，PDF 用已引入的 `pdfjs-dist`，替代 iframe | 一期 iframe 受浏览器下载策略影响；依赖已在 `package.json` | 先测 3 类真实文件（含 20MB PDF）渲染与内存 | `DocumentReader.vue`、预览接口 |
+| B4 WebDAV 挂载 | 规格 27 的二期候选 | 外部工具直连资料库 | 需先设计并发写、锁、鉴权、路径映射（Q3 级设计） | 新服务、反向代理、鉴权 |
+| B5 运维就绪 | nssm 服务实测注册 + `restore.ps1` 恢复演练 + 审计日志保留/归档（当前无裁剪，`audit_logs` 无限增长）+ 告警阈值 | 阶段十一遗留 nssm；审计表增长是真实运维风险 | 需一台目标机做实测；审计保留期由业务拍板 | `deploy/*`、`services/audit.py`、`scheduler.py` |
+| B6 容量与上限 | `EXPORT_PAGE_SIZE=200` 的导出上限语义、树全量拉取、附件 100MB 上限的可配置化 | 大表导出会静默截断（200 行），用户无法感知 | 明确"导出上限"产品口径（拒绝 or 分批 or 提示） | `table_export.py`、前端导出提示 |
+| B7 移动端适配 | 44px 触控区 + 全站响应式 | O-002 遗留 | **规格当前明确"不做移动端"**，要做必须先改规格并重排优先级 | 全站 CSS |
+
+**建议顺序（D-2 决策）:** B5 → B1 → B2 → B3，B4/B6/B7 继续挂起。
+
+---
+
+## 五、执行顺序
+
+```text
+Task1（P11-001 保密口径，阻塞）
+  → Task2（P11-002 E2E 护栏，阻塞）
+    → Task3（目录隔离）
+      → Task4（契约语义）
+        → Task5（前端真断言）
+          → Task6（覆盖补齐 + 500 守卫）
+            → Task7（principals 收敛）
+              → Task8（可观测与文档收口）
+                → tag v0.10-phase12
+                  → （Wave B 需 spec 增补后再排期）
+```
+
+Task1 与 Task2 互不依赖，可并行开短分支，但**必须先于其余全部 Task 合入 main**：它们是"证据可信"的前提。
+
+---
+
+## 六、最终验收
+
+- [ ] 后端全量 pytest 全绿，且新增用例 ≥ 30（预计 314 → 344+）
+- [ ] 前端 Vitest 全绿
+- [ ] E2E ≥ 21 条、0 skipped，连续两轮业务库零残留
+- [ ] P11-001 / P11-002 的最小复现步骤反转为期望结果（复核报告对应条目追加"已修复"与证据号）
+- [ ] 路由覆盖 `no_test_reference=0`、`status_only=0`（脚本落 `tests/tools/`）
+- [ ] 复核报告 P11-001 ~ P11-017 每条有处置结论（修复 Task / 明确延后 + 原因）
+- [ ] 计划复选框全部回写，打 tag `v0.10-phase12`，更新 `docs/superpowers/plans/README.md`
+
+---
+
+## 七、遗留与延后（本阶段明确不做）
+
+| 项 | 结论 | 原因 |
+| --- | --- | --- |
+| 二期业务功能实现 | 本阶段不实现，只出候选池与准入 | 规格未定义二期需求，提前实现会返工 |
+| WebDAV 挂载 | 挂起 | 需 Q3 级设计（并发写/锁/鉴权） |
+| 移动端适配 | 挂起（规格明确不做） | 需先改规格 |
+| 通知已读时间 | 挂起至 B2 获准 | 数据迁移需单独设计 |
+| 搜索分词 | 挂起至 B1 获准 | 需搜索质量指标与基准数据 |
+| `_require_batch_manage` 多根批次放行（O-R1） | 不修 | 当前 API 不可达（单根批次），仅记录 |
+| 非 API 路径错误格式双轨（O-R4）/ 500 内 rollback 二次失败（O-R5） | 不修 | 影响面极小，记录即可 |
+
+---
+
+## 八、风险与回滚
+
+| 风险 | 缓解 |
+| --- | --- |
+| Task 4 改 `page_size` 契约为 400，前端硬编码大值会立刻报错 | 先 grep 全部调用点并一次性同步；提交信息标注"契约变更" |
+| Task 1 口径放宽造成"原本不可见变可见" | D-1 先决策并写进规格；新增树-详情一致性断言双保险 |
+| Task 6 的 500 守卫会让历史被掩盖的 500 批量暴露 | 视为收益：逐个修因；禁止滥用 `allow_500` 标记 |
+| Task 5 新增 E2E 引入 flaky | 只用几何量与 `activeElement` 断言；两轮连跑作为验收 |
+| 整阶段回滚 | 每 Task 独立提交；`git checkout v0.10-phase12 -- backend/` 可精准捞回；前一里程碑 `v0.9-phase11` 可整体回退 |
