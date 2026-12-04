@@ -2,7 +2,9 @@
 
 import argparse
 import os
+import shutil
 import sys
+import tempfile
 from datetime import datetime
 from io import BytesIO
 
@@ -15,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
 import pymysql
 
 from backend.app import create_app
-from backend.config import DATASHARE_DB_BIND, DB_CONFIG, UPLOAD_FOLDER
+from backend.config import DATASHARE_DB_BIND, DB_CONFIG
 from backend.extensions import db
 from backend.models.user import User
 from backend.utils.auth import hash_password
@@ -205,15 +207,29 @@ def _recreate_databases():
         connection.close()
 
 
-def _create_app():
-    """创建绑定探针双库的应用实例。"""
+def _create_app(workdir):
+    """
+    创建绑定探针双库的应用实例。
+
+    上传目录与备份目录都指向本次运行的一次性临时目录：探针会调用
+    `admin.backup.post` 与附件/文档上传接口，若沿用默认目录就会把探针
+    文件写进真实 `backend/uploads` 与 `backups/`（阶段十一 P11-003/P11-004）。
+
+    Args:
+        workdir: 本次运行的一次性工作目录。
+
+    Returns:
+        Flask: 绑定探针双库的应用实例。
+    """
     return create_app({
         'TESTING': True,
+        'DISABLE_SCHEDULER': True,
         'SQLALCHEMY_DATABASE_URI': build_mysql_uri(_database_config(SYSTEM_DB)),
         'SQLALCHEMY_BINDS': {
             DATASHARE_DB_BIND: build_mysql_uri(_database_config(DATA_DB)),
         },
-        'UPLOAD_FOLDER': os.path.join(UPLOAD_FOLDER, 'p11probe'),
+        'UPLOAD_FOLDER': os.path.join(workdir, 'uploads'),
+        'BACKUP_FOLDER': os.path.join(workdir, 'backups'),
     })
 
 
@@ -447,7 +463,60 @@ def _render_path(template, context, role):
 def run_matrix(output_path):
     """执行矩阵探测并写出 Markdown。"""
     _recreate_databases()
-    app = _create_app()
+    workdir = tempfile.mkdtemp(prefix='ds_probe_')
+    try:
+        app = _create_app(workdir)
+        rows = _run_with_app(app, output_path)
+        _write_manifest(output_path, workdir, rows)
+        return rows
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _write_manifest(output_path, workdir, rows):
+    """
+    在输出目录写一份产物清单，便于核对“探针没碰真实目录”。
+
+    Args:
+        output_path: Markdown 输出路径。
+        workdir: 一次性工作目录（本函数返回前会被删除）。
+        rows: 探测结果行。
+    """
+    manifest = os.path.join(
+        os.path.dirname(output_path) or '.', 'probe-manifest.txt'
+    )
+    os.makedirs(os.path.dirname(manifest) or '.', exist_ok=True)
+    uploads = os.path.join(workdir, 'uploads')
+    backups = os.path.join(workdir, 'backups')
+    file_count = 0
+    for root, _, files in os.walk(workdir):
+        file_count += len(files)
+    lines = [
+        f'生成时间: {datetime.now().isoformat(timespec="seconds")}',
+        f'探针双库: {SYSTEM_DB} / {DATA_DB}',
+        f'一次性工作目录: {workdir}（运行结束即删除）',
+        f'上传目录: {uploads}',
+        f'备份目录: {backups}',
+        f'工作目录内文件数: {file_count}',
+        f'探测行数: {len(rows)}',
+        '说明: 探针不再写入 backend/uploads 与 backups/。',
+    ]
+    with open(manifest, 'w', encoding='utf-8') as handle:
+        handle.write(chr(10).join(lines) + chr(10))
+    print(f'已写入 {manifest}')
+
+
+def _run_with_app(app, output_path):
+    """
+    在给定应用上执行探测。
+
+    Args:
+        app: 绑定探针双库的应用实例。
+        output_path: Markdown 输出路径。
+
+    Returns:
+        list: 每行 (接口名, 各角色状态码)。
+    """
     with app.app_context():
         import backend.models  # noqa: F401
 

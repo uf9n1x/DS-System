@@ -307,7 +307,7 @@ def test_purge_table_removes_attachment_files(
     """彻底删除资料表后，附件记录与磁盘文件都不存在。"""
     import os
 
-    from backend.config import UPLOAD_FOLDER
+    from backend.utils.paths import get_upload_folder
     from backend.models.attachment import Attachment
 
     admin = make_user('admin', role='admin')
@@ -340,7 +340,7 @@ def test_purge_table_removes_attachment_files(
     attachment = uploaded.get_json()['attachment']
     db_session.expire_all()
     stored = db_session.get(Attachment, attachment['id'])
-    path = os.path.join(UPLOAD_FOLDER, stored.stored_name)
+    path = os.path.join(get_upload_folder(), stored.stored_name)
     assert os.path.exists(path)
 
     deleted = client.delete(f"/api/tables/{table['id']}", headers=headers)

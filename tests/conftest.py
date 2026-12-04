@@ -1,6 +1,8 @@
 """pytest 公共夹具：独立测试库、事务回滚、用户与登录。"""
 
 import os
+import shutil
+import tempfile
 
 import pymysql
 import pytest
@@ -84,9 +86,45 @@ def prepare_databases():
         connection.close()
 
 
+def _redirect_default_folders(uploads, backups):
+    """
+    把模块级默认目录指向临时目录，返回还原三元组列表。
+
+    Args:
+        uploads: 临时上传目录。
+        backups: 临时备份目录。
+
+    Returns:
+        list[tuple]: (模块, 属性名, 原值)。
+    """
+    from backend.utils import paths as paths_module
+
+    restores = []
+    targets = [
+        (paths_module, 'DEFAULT_UPLOAD_FOLDER', uploads),
+        (paths_module, 'DEFAULT_BACKUP_FOLDER', backups),
+    ]
+    for module, name, value in targets:
+        restores.append((module, name, getattr(module, name)))
+        setattr(module, name, value)
+    return restores
+
+
 @pytest.fixture(scope='session')
 def app(prepare_databases):
-    """创建测试应用，并重建全部系统表。"""
+    """创建测试应用，并重建全部系统表。
+
+    上传目录与备份目录指向会话级临时目录：否则每个用例的上传/备份产物都会
+    落进真实 `backend/uploads` 与 `backups/`，长期累积成上千个孤儿文件
+    （阶段十一复核 P11-003/P11-004）。
+    """
+    workspace = tempfile.mkdtemp(prefix='ds_pytest_')
+    workspace_uploads = os.path.join(workspace, 'uploads')
+    workspace_backups = os.path.join(workspace, 'backups')
+    # 服务层在无 app_context 时回落到模块级默认值（例如直接调用
+    # save_version_file 的单元测试），这里把默认值也指向临时目录，
+    # 保证任何调用路径都不会写进真实 backend/uploads 与 backups/。
+    restores = _redirect_default_folders(workspace_uploads, workspace_backups)
     application = create_app({
         'TESTING': True,
         'SQLALCHEMY_DATABASE_URI': _mysql_uri(TEST_SYSTEM_DB),
@@ -94,6 +132,8 @@ def app(prepare_databases):
         'JWT_SECRET_KEY': 'pytest-only-jwt-secret-key-with-at-least-32-bytes',
         'JWT_ACCESS_TOKEN_EXPIRES': 3600,
         'ENABLE_TEST_ERROR_ROUTE': True,
+        'UPLOAD_FOLDER': workspace_uploads,
+        'BACKUP_FOLDER': workspace_backups,
     })
     with application.app_context():
         import backend.models  # noqa: F401  确保模型已注册
@@ -104,6 +144,9 @@ def app(prepare_databases):
     with application.app_context():
         db.session.remove()
         db.drop_all()
+    for module, name, value in restores:
+        setattr(module, name, value)
+    shutil.rmtree(workspace, ignore_errors=True)
 
 
 @pytest.fixture()

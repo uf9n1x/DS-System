@@ -5,11 +5,11 @@ import uuid
 
 from werkzeug.utils import secure_filename
 
-from ..config import UPLOAD_FOLDER
 from ..errors import ApiError
 from ..extensions import db
 from ..models.attachment import Attachment
 from ..models.node import Node
+from ..utils.paths import get_upload_folder
 from .acl import assert_node_visible, permission_at_least
 
 MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
@@ -28,7 +28,8 @@ def attachment_dir(meta, row_id, field_id):
         str: 绝对目录路径。
     """
     path = os.path.join(
-        UPLOAD_FOLDER, 'attachments', str(meta.id), str(row_id), str(field_id)
+        get_upload_folder(), 'attachments',
+        str(meta.id), str(row_id), str(field_id)
     )
     os.makedirs(path, exist_ok=True)
     return path
@@ -108,7 +109,7 @@ def save_attachment(meta, field, row_id, user, stream, filename, mime=None):
 
 def _remove_file(attachment):
     """删除附件对应的物理文件。"""
-    path = os.path.join(UPLOAD_FOLDER, attachment.stored_name)
+    path = os.path.join(get_upload_folder(), attachment.stored_name)
     if os.path.exists(path):
         os.remove(path)
 
@@ -150,7 +151,7 @@ def attachment_file(meta, attachment_id, user):
     attachment = db.session.get(Attachment, attachment_id)
     if attachment is None or attachment.table_meta_id != meta.id:
         raise ApiError('附件不存在', 404)
-    path = os.path.join(UPLOAD_FOLDER, attachment.stored_name)
+    path = os.path.join(get_upload_folder(), attachment.stored_name)
     if not os.path.exists(path):
         raise ApiError('附件文件已丢失', 404)
     return path

@@ -5,9 +5,9 @@ import uuid
 
 from sqlalchemy import inspect, text
 
-from ..config import UPLOAD_FOLDER
 from ..extensions import db
-from .backup import BACKUP_DIR, MYSQLDUMP
+from ..utils.paths import get_backup_folder, get_upload_folder
+from .backup import MYSQLDUMP
 from .schema import LEGACY_TABLES, REQUIRED_TABLES
 
 
@@ -61,8 +61,8 @@ def collect_health():
         checks['tables'] = 'ok' if not missing else f'missing: {", ".join(missing)}'
 
     checks['legacy_tables'] = sorted(LEGACY_TABLES & tables)
-    checks['uploads'] = _check_writable(UPLOAD_FOLDER)
-    checks['backups'] = _check_writable(BACKUP_DIR)
+    checks['uploads'] = _check_writable(get_upload_folder())
+    checks['backups'] = _check_writable(get_backup_folder())
     checks['mysqldump'] = (
         'ok' if os.path.exists(MYSQLDUMP) else f'missing: {MYSQLDUMP}'
     )

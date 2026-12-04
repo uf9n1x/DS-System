@@ -6,13 +6,9 @@ import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from ..config import DATASHARE_DB_CONFIG, DB_CONFIG, UPLOAD_FOLDER
+from ..config import DATASHARE_DB_CONFIG, DB_CONFIG
 from ..errors import ApiError
-
-BACKUP_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    'backups',
-)
+from ..utils.paths import get_backup_folder, get_upload_folder
 MYSQLDUMP = os.getenv(
     'MYSQLDUMP_PATH',
     r'D:\Mytools\Web_tools\App_Databases\mysql8\bin\mysqldump.exe',
@@ -89,18 +85,19 @@ def create_backup():
     Returns:
         str: 备份文件绝对路径。
     """
-    os.makedirs(BACKUP_DIR, exist_ok=True)
+    folder = get_backup_folder()
+    os.makedirs(folder, exist_ok=True)
     moment = datetime.now()
-    target = os.path.join(BACKUP_DIR, backup_filename(moment))
-    system_sql = Path(BACKUP_DIR) / f'.{moment:%Y%m%d%H%M%S}_system.sql'
-    data_sql = Path(BACKUP_DIR) / f'.{moment:%Y%m%d%H%M%S}_data.sql'
+    target = os.path.join(folder, backup_filename(moment))
+    system_sql = Path(folder) / f'.{moment:%Y%m%d%H%M%S}_system.sql'
+    data_sql = Path(folder) / f'.{moment:%Y%m%d%H%M%S}_data.sql'
     try:
         dump_database(DB_CONFIG, system_sql)
         dump_database(DATASHARE_DB_CONFIG, data_sql)
         with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
             archive.write(system_sql, 'ds_system.sql')
             archive.write(data_sql, 'ds_data.sql')
-            _add_uploads(archive, UPLOAD_FOLDER)
+            _add_uploads(archive, get_upload_folder())
     except Exception as exc:
         for path in (target, system_sql, data_sql):
             if os.path.exists(path):
@@ -125,14 +122,15 @@ def prune_old_backups(keep_days=KEEP_DAYS):
     Returns:
         int: 删除的文件数。
     """
-    if not os.path.isdir(BACKUP_DIR):
+    folder = get_backup_folder()
+    if not os.path.isdir(folder):
         return 0
     cutoff = (datetime.now() - timedelta(days=keep_days)).timestamp()
     removed = 0
-    for name in os.listdir(BACKUP_DIR):
+    for name in os.listdir(folder):
         if not name.endswith('.zip'):
             continue
-        path = os.path.join(BACKUP_DIR, name)
+        path = os.path.join(folder, name)
         if os.path.getmtime(path) < cutoff:
             os.remove(path)
             removed += 1
@@ -146,13 +144,14 @@ def list_backups():
     Returns:
         list[dict]: 文件名、大小与时间。
     """
-    if not os.path.isdir(BACKUP_DIR):
+    folder = get_backup_folder()
+    if not os.path.isdir(folder):
         return []
     items = []
-    for name in os.listdir(BACKUP_DIR):
+    for name in os.listdir(folder):
         if not name.endswith('.zip'):
             continue
-        path = os.path.join(BACKUP_DIR, name)
+        path = os.path.join(folder, name)
         items.append({
             'name': name,
             'size': os.path.getsize(path),

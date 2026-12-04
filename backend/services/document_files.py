@@ -4,8 +4,8 @@ import os
 import re
 import uuid
 
-from ..config import UPLOAD_FOLDER
 from ..errors import ApiError
+from ..utils.paths import get_upload_folder
 
 MAX_DOCUMENT_SIZE = 100 * 1024 * 1024
 
@@ -76,7 +76,7 @@ def document_dir(document_id):
     Returns:
         str: 绝对目录路径。
     """
-    path = os.path.join(UPLOAD_FOLDER, 'documents', str(document_id))
+    path = os.path.join(get_upload_folder(), 'documents', str(document_id))
     os.makedirs(path, exist_ok=True)
     return path
 
@@ -92,7 +92,7 @@ def version_path(version):
         str: 绝对路径。
     """
     parts = version.stored_name.replace('\\', '/').split('/')
-    return os.path.join(UPLOAD_FOLDER, *parts)
+    return os.path.join(get_upload_folder(), *parts)
 
 
 def _safe_filename(filename):

@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from backend.config import UPLOAD_FOLDER
+from backend.utils.paths import get_upload_folder
 from backend.errors import ApiError
 from backend.models.attachment import Attachment
 from backend.services.attachments import (
@@ -22,7 +22,7 @@ from tests.helpers import create_node
 
 def _stored_path(attachment):
     """按 stored_name 计算附件真实落盘路径。"""
-    return os.path.join(UPLOAD_FOLDER, attachment.stored_name)
+    return os.path.join(get_upload_folder(), attachment.stored_name)
 
 
 @pytest.fixture()

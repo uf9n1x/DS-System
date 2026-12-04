@@ -9,8 +9,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
-from ..config import UPLOAD_FOLDER
 from ..errors import ApiError
+from ..utils.paths import get_upload_folder
 from ..models.attachment import Attachment
 from .table_rows import list_rows
 from .tables import active_fields
@@ -142,7 +142,7 @@ def attachment_path(attachment):
     Returns:
         str: 文件绝对路径。
     """
-    return os.path.join(UPLOAD_FOLDER, attachment.stored_name)
+    return os.path.join(get_upload_folder(), attachment.stored_name)
 
 
 def _with_attachments(meta, rows, excel_bytes, excel_name):

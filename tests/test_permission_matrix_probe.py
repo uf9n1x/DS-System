@@ -1,5 +1,7 @@
 """权限矩阵探针脚本的静态校验。"""
 
+import os
+
 from backend.scripts import permission_matrix_probe as probe
 
 
@@ -105,3 +107,47 @@ def test_probe_uses_eight_roles_and_isolated_databases():
     ]
     assert probe.SYSTEM_DB != 'ds_system'
     assert probe.DATA_DB != 'ds_data'
+
+
+def test_probe_isolates_upload_and_backup_folders(tmp_path):
+    """探针的上传/备份目录必须落在一次性工作目录，不能碰真实目录。"""
+    app = probe._create_app(str(tmp_path))
+    assert app.config['UPLOAD_FOLDER'] == os.path.join(str(tmp_path), 'uploads')
+    assert app.config['BACKUP_FOLDER'] == os.path.join(str(tmp_path), 'backups')
+    assert app.config['DISABLE_SCHEDULER'] is True
+
+
+def test_probe_run_matrix_cleans_workdir(monkeypatch, tmp_path):
+    """run_matrix 结束后删除一次性工作目录，并透传返回值。"""
+    created = {}
+
+    def _fake_mkdtemp(prefix=''):
+        path = tmp_path / 'workdir'
+        path.mkdir()
+        created['path'] = str(path)
+        return str(path)
+
+    monkeypatch.setattr(probe.tempfile, 'mkdtemp', _fake_mkdtemp)
+    monkeypatch.setattr(probe, '_recreate_databases', lambda: None)
+    monkeypatch.setattr(probe, '_create_app', lambda workdir: ('app', workdir))
+    monkeypatch.setattr(
+        probe, '_run_with_app',
+        lambda app, output: [('auth.health', {'admin': 200})],
+    )
+
+    rows = probe.run_matrix(str(tmp_path / 'out.md'))
+
+    assert rows == [('auth.health', {'admin': 200})]
+    assert not os.path.exists(created['path'])
+
+
+def test_probe_writes_manifest(tmp_path):
+    """探针在输出目录写 manifest，说明产物落在一次性目录。"""
+    output = tmp_path / 'matrix.md'
+    probe._write_manifest(str(output), str(tmp_path / 'work'), [('a', {})])
+    manifest = tmp_path / 'probe-manifest.txt'
+    assert manifest.exists()
+    text = manifest.read_text(encoding='utf-8')
+    assert '一次性工作目录' in text
+    assert '探测行数: 1' in text
+    assert '不再写入 backend/uploads' in text

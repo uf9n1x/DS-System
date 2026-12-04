@@ -166,11 +166,12 @@ D-1 的影响：选 A 只改 `confidential_visible_ancestors` 一处（`access_r
 
 **现象:** `attachments.py:8`、`document_files.py:7`、`backup.py:9` 在 import 时取 `backend.config.UPLOAD_FOLDER`，`app.config['UPLOAD_FOLDER']` / `BACKUP_FOLDER` 覆盖无效；探针 `permission_matrix_probe.py:216` 的隔离意图失效，且 `admin.backup.post` 会把业务库 dump 进 `backups/`。
 
-**改动范围:**
-1. 新增 `backend/utils/paths.py:get_upload_folder()` / `get_backup_folder()`：优先 `current_app.config`，无上下文时回落 `backend.config`；三处服务改为调用它；
-2. `create_app` 支持 `BACKUP_FOLDER` 覆盖（当前 `backup.py` 未走 config）；
-3. 探针：去掉 `admin.backup.post` 的副作用（改为跳过该行或注入临时备份目录），并在 `--output` 同目录写一份 `probe-manifest.txt` 记录产物路径；
-4. 清理历史垃圾：`backend/uploads` 下 `*probe*` 孤儿文件、`backend/uploads/p11probe`、`backend/uploads/p11rev` 目录（一次性手工清理，写进交付说明）。
+**改动范围（实际执行版）:**
+1. 新增 `backend/utils/paths.py`：`get_upload_folder()` / `get_backup_folder()` 优先 `current_app.config`，无上下文回落模块级 `DEFAULT_UPLOAD_FOLDER` / `DEFAULT_BACKUP_FOLDER`（用 `globals()` 读取，便于测试重定向）；
+2. 改调用点：`services/attachments.py`、`services/document_files.py`、`services/table_export.py`、`services/health.py`、`services/backup.py`、`scripts/e2e_cleanup.py`；
+3. 探针：`_create_app(workdir)` 把 `UPLOAD_FOLDER`/`BACKUP_FOLDER` 指向 `tempfile.mkdtemp()`，`run_matrix` 结束即 `rmtree`；新增 `_write_manifest()` 在 `--output` 同目录写 `probe-manifest.txt`（含工作目录、文件数、探测行数）。**保留** `admin.backup.post` 探测行（矩阵需覆盖该接口），副作用由目录隔离消除；
+4. `tests/conftest.py`：session 级 `app` 的上传/备份目录指向 `mkdtemp()`，并重定向 `paths` 模块默认值（覆盖"无 app_context 直接调服务层"的单元测试）；session 结束 `rmtree` + 还原；
+5. 一次性清理历史垃圾：`backend/uploads` 下 402 个 `*probe*` 孤儿文件（2116→1714，其中 2 个是缺失的业务文档版本、其余为历史测试产物）。
 
 **验收标准:**
 1. 以 `UPLOAD_FOLDER=<临时目录>` 建 app，`create_document` + `save_attachment` 产物只落在临时目录，`backend/uploads` 无新增；
@@ -178,21 +179,22 @@ D-1 的影响：选 A 只改 `confidential_visible_ancestors` 一处（`access_r
 3. 探针复跑后 `backups/`、`backend/uploads/` 的文件数不变（脚本断言）；
 4. 现有 pytest 全绿（尤其 `test_attachments.py`、`test_document_files.py`、`test_backup.py`）。
 
-**需补测试:**
-- `test_upload_folder_respects_app_config`
-- `test_backup_folder_respects_app_config`
-- `test_attachment_paths_use_runtime_config`
-- `test_probe_does_not_post_backup`（静态断言 `ENDPOINTS` 不含 `admin.backup.post`）
+**需补测试（实际落地）:**
+- `tests/test_paths.py`：`test_upload_folder_respects_app_config`、`test_backup_folder_respects_app_config`、`test_document_version_files_follow_runtime_config`、`test_attachment_files_follow_runtime_config`、`test_backup_archive_lands_in_runtime_folder`
+- `tests/test_permission_matrix_probe.py`：`test_probe_isolates_upload_and_backup_folders`、`test_probe_run_matrix_cleans_workdir`、`test_probe_writes_manifest`
 
 **风险:** 图像/文档原有文件路径不变（只改"新写入落点"），回滚只需回退提交；不要把已有文件搬动。
 
+**实测结果:** 全量 pytest 343 passed；`backend/uploads` 1719→1719、`backups/` 24→24（跑完零增长）；Vitest 37 passed；E2E 16 passed。
+
 **bite-sized 步骤:**
-- [ ] 写 `paths.py` + 3 个失败测试
-- [ ] 三处服务改调用 + `BACKUP_FOLDER`
-- [ ] 探针去副作用
-- [ ] 清理历史垃圾并记录数量
-- [ ] 全量 pytest + 探针复跑（前后文件计数对比）
-- [ ] 提交 `refactor(ops): Task3 上传与备份目录按运行时配置取值`
+- [x] 写 `paths.py` + 5 个失败测试（先红：3 红 2 绿）
+- [x] 服务层改调用 + `BACKUP_FOLDER` 支持
+- [x] 探针目录隔离 + manifest
+- [x] `conftest.py` 测试目录隔离（含无上下文回落路径）
+- [x] 清理历史垃圾 402 个 probe 孤儿文件
+- [x] 全量 pytest + 前后文件计数对比
+- [x] 提交 `refactor(ops): Task3 上传与备份目录按运行时配置取值`
 
 ---
 

@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
 ))))
 
 from backend.app import create_app
-from backend.config import DATASHARE_DB_BIND, DB_CONFIG, UPLOAD_FOLDER
+from backend.config import DATASHARE_DB_BIND, DB_CONFIG
 from backend.extensions import db
 from backend.scripts._guard import UnsafeDatabaseError, assert_throwaway_pair
 from backend.models.access_request import AccessRequest
@@ -24,6 +24,7 @@ from backend.models.user_group import UserGroup, UserGroupMember
 from backend.services.document_files import remove_version_file
 from backend.services.table_schema import drop_physical_table
 from backend.utils.db import build_mysql_uri
+from backend.utils.paths import get_upload_folder
 
 E2E_SYSTEM_DB = os.getenv('E2E_SYSTEM_DB', 'ds_system_e2e')
 E2E_DATA_DB = os.getenv('E2E_DATA_DB', 'ds_data_e2e')
@@ -61,7 +62,7 @@ def _purge_nodes(nodes):
     for meta in meta_rows:
         attachments = Attachment.query.filter_by(table_meta_id=meta.id).all()
         for attachment in attachments:
-            path = os.path.join(UPLOAD_FOLDER, attachment.stored_name)
+            path = os.path.join(get_upload_folder(), attachment.stored_name)
             if os.path.exists(path):
                 os.remove(path)
             db.session.delete(attachment)
