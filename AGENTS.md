@@ -91,3 +91,24 @@ git checkout v0.1-phase1 -- backend/ # 精准捞回某个阶段的实现
 - 实施计划位于 `docs/superpowers/plans/`，索引见其 `README.md`。
 - **本文件优先**：若计划文档与本文冲突，以本文为准。
 - 每完成一个 Task 必须回写计划中的复选框，保持文档与代码一致。
+
+## 十、破坏性脚本与测试铁律（2026-12-06 事故后新增）
+
+> 背景：阶段十二 Task2 在“护栏尚未实现”的红灯阶段直接跑真实 `reset_databases()`，
+> 于 16:20:01 对业务库 `ds_system` / `ds_data` 执行了 `DROP DATABASE`（已从备份恢复）。
+> 复盘：`docs/superpowers/reviews/2026-12-06-task2-business-db-incident.md`。
+
+1. **先装间谍，再跑红灯**：任何会进入 `DROP` / `DELETE` / `drop_physical_table` /
+   `reset_databases` / `cleanup(apply=True)` 的测试，第一次运行前必须先把危险原语
+   （`ensure_database`、`create_app`、`serve`、`pymysql.connect`）换成间谍，
+   并断言“从未被调用”（`assert calls == []`）。禁止对真实破坏函数做红灯确认。
+2. **库名白名单**：一次性脚本只允许以 `_e2e` / `_probe` / `_test` 结尾的库；
+   `ds_system` / `ds_data` 在脚本层直接拒绝，守卫必须放在**建立连接之前**
+   （统一入口 `backend/scripts/_guard.py`）。
+3. **环境层兜底**：pytest 启动时若发现 `DB_CONFIG['database']` 是业务库，直接 fail
+   （见 `tests/conftest.py` 的 `_assert_safe_test_databases`）。
+4. **每次 Task 收尾做一次只读统计**：对业务库执行
+   `SELECT COUNT(*) FROM users / nodes / table_meta`，与上一轮基线比对；
+   异常立刻停手定位，不继续下一步。
+5. **恢复路径必须先验证再执行**：恢复前把备份导入临时库（如 `ds_system_rcheck`）
+   核对行数，确认无误再动业务库；只恢复数据库，不覆盖 `backend/uploads`。

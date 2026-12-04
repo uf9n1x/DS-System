@@ -16,6 +16,40 @@ from backend.utils.db import build_mysql_uri
 TEST_SYSTEM_DB = os.getenv('TEST_DB_NAME', 'ds_system_test')
 TEST_DATA_DB = os.getenv('TEST_DATA_DB_NAME', 'ds_data_test')
 TEST_PASSWORD = 'TestPass123'
+BUSINESS_DATABASES = frozenset({'ds_system', 'ds_data'})
+
+
+def _assert_safe_test_databases():
+    """
+    环境层兜底：测试进程绝不能指向业务库。
+
+    阶段十二 Task2 曾因护栏测试在红灯阶段直接执行 `DROP DATABASE`，
+    把业务库清空（已恢复）。此断言在收集阶段就把“测试进程连业务库”
+    变成硬失败，与脚本层库名守卫构成双层防护。
+
+    Raises:
+        RuntimeError: 测试库名指向业务库时。
+    """
+    # 只校验测试库名：pytest 仍会从 .env 读到业务库的连接凭据（host/user），
+    # 但所有 fixture 都会把 database 覆写成 TEST_*，因此校验目标就是这两个值。
+    configured = {
+        'TEST_DB_NAME': TEST_SYSTEM_DB,
+        'TEST_DATA_DB_NAME': TEST_DATA_DB,
+    }
+    for key, name in configured.items():
+        if (name or '').strip().lower() in BUSINESS_DATABASES:
+            raise RuntimeError(
+                f'pytest 拒绝启动：{key}={name} 是业务库。'
+                '测试库必须使用 ds_system_test / ds_data_test。'
+            )
+        if not (name or '').strip().lower().endswith(('_test', '_e2e', '_probe')):
+            raise RuntimeError(
+                f'pytest 拒绝启动：{key}={name} 不是一次性测试库'
+                '（只允许以 _test / _e2e / _probe 结尾）。'
+            )
+
+
+_assert_safe_test_databases()
 
 
 def _server_connection():

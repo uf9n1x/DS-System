@@ -181,3 +181,25 @@ def test_e2e_scripts_disable_scheduler():
 
     assert e2e_cleanup._create_app().config['DISABLE_SCHEDULER'] is True
     assert run_e2e_server._create_app().config['DISABLE_SCHEDULER'] is True
+
+
+def test_conftest_rejects_business_db_as_test_db(monkeypatch):
+    """环境层兜底：TEST_DB_NAME 指向业务库时收集阶段就失败。"""
+    import importlib
+    import sys
+
+    import tests.conftest as conftest
+
+    monkeypatch.setattr(conftest, 'TEST_SYSTEM_DB', 'ds_system')
+    with pytest.raises(RuntimeError) as exc:
+        conftest._assert_safe_test_databases()
+    assert '业务库' in str(exc.value)
+
+    monkeypatch.setattr(conftest, 'TEST_SYSTEM_DB', 'ds_system_test')
+    monkeypatch.setattr(conftest, 'TEST_DATA_DB', 'ds_data')
+    with pytest.raises(RuntimeError):
+        conftest._assert_safe_test_databases()
+
+    monkeypatch.setattr(conftest, 'TEST_DATA_DB', 'ds_data_test')
+    conftest._assert_safe_test_databases()   # 正常配置不抛
+    assert 'tests.conftest' in sys.modules
