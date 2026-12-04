@@ -21,7 +21,12 @@
               :class="{ 'is-number': isNumber(field) }"
               scope="col"
             >
-              <button type="button" class="data-table__sort" @click="$emit('sort', field.name)">
+            <button
+              type="button"
+              class="data-table__sort"
+              :aria-label="`按${field.display_name}排序`"
+              @click="$emit('sort', field.name)"
+            >
                 {{ field.display_name }}
                 <span v-if="sortBy === field.name">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
               </button>
@@ -30,7 +35,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in rows" :key="row.id">
+          <tr v-for="row in rows" :key="row.id" class="row-hover">
             <td
               v-for="field in fields"
               :key="field.name"
@@ -41,6 +46,7 @@
                 v-if="field.field_type === 'attachment'"
                 type="button"
                 class="data-table__attachment"
+                :aria-label="`${field.display_name}附件`"
                 @click="$emit('attachments', { row, field })"
               >
                 {{ (row[field.name] || []).length }} 个

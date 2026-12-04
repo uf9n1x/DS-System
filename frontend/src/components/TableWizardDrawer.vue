@@ -7,12 +7,12 @@
       @keydown.esc="close"
     >
       <aside
+        ref="drawer"
         class="wizard"
         role="dialog"
         aria-modal="true"
         aria-label="新建资料表"
         tabindex="-1"
-        @keydown.esc="close"
       >
         <header class="wizard__head">
           <div>
@@ -48,6 +48,7 @@
               id="wizard-name"
               ref="nameInput"
               v-model="draft.name"
+              data-autofocus
               class="wizard__input"
               placeholder="例如：合同台账"
               @keyup.enter="next"
@@ -214,6 +215,7 @@
 
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { useFocusTrap } from '../composables/useFocusTrap'
 
 // 建表抽屉：基本信息、字段设计、预览三步
 const props = defineProps({
@@ -246,6 +248,7 @@ const fieldTypes = [
 
 const stepIndex = ref(0)
 const nameInput = ref(null)
+const drawer = ref(null)
 const draft = reactive({
   name: '',
   mode: 'design',
@@ -259,6 +262,9 @@ const validFields = computed(() => draft.fields.filter((field) => field.display_
 const summaryFieldCount = computed(() => (
   draft.mode === 'design' ? validFields.value.length : draft.preview.length
 ))
+
+// 焦点陷阱：ESC 关闭抽屉并归还焦点
+useFocusTrap(drawer, computed(() => props.visible), close)
 
 // 打开时重置为空白草稿并聚焦表名
 watch(() => props.visible, async (visible) => {

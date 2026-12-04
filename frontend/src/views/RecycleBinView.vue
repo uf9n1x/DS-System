@@ -4,7 +4,7 @@
 
     <EmptyState v-if="!batches.length" text="回收站为空" />
     <div v-else class="recycle__list">
-      <article v-for="batch in batches" :key="batch.batch_id" class="batch-card">
+      <article v-for="batch in batches" :key="batch.batch_id" class="batch-card hover-lift">
         <div class="batch-card__main">
           <h2 class="batch-card__name">{{ batch.root_name }}</h2>
           <p class="batch-card__meta">

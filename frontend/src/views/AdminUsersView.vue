@@ -2,7 +2,7 @@
   <div class="admin">
     <PageHeader title="用户管理" :meta="`${users.length} 人`">
       <template #actions>
-        <button type="button" class="button button--primary" @click="createUser">新建用户</button>
+        <button type="button" class="button pressable button--primary" @click="createUser">新建用户</button>
       </template>
     </PageHeader>
 
@@ -19,7 +19,7 @@
     </div>
     <EmptyState v-else-if="!filteredUsers.length" text="没有匹配的用户" />
     <div v-else class="admin__list">
-      <div v-for="user in filteredUsers" :key="user.id" class="user-row">
+      <div v-for="user in filteredUsers" :key="user.id" class="user-row row-hover">
         <span class="user-row__avatar">{{ user.username.slice(0, 1).toUpperCase() }}</span>
         <div class="user-row__main">
           <span class="user-row__name">{{ user.username }}</span>

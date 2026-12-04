@@ -2,12 +2,12 @@
   <Teleport to="body">
     <div v-if="visible" class="transfer-overlay" @click.self="close" @keydown.esc="close">
       <section
+        ref="dialog"
         class="transfer"
         role="dialog"
         aria-modal="true"
         aria-label="管理成员"
         tabindex="-1"
-        @keydown.esc="close"
       >
         <header class="transfer__head">
           <h2>管理成员</h2>
@@ -63,6 +63,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useFocusTrap } from '../composables/useFocusTrap'
 
 // 双栏成员穿梭框：点击即移动，保存时回传完整 ID 列表
 const props = defineProps({
@@ -73,6 +74,10 @@ const props = defineProps({
 const emit = defineEmits(['close', 'save', 'update:modelValue'])
 
 const current = ref([])
+const dialog = ref(null)
+
+// 焦点陷阱：ESC 关闭并归还焦点
+useFocusTrap(dialog, computed(() => props.visible), close)
 
 // 打开时同步当前成员
 watch(

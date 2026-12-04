@@ -6,8 +6,8 @@
         <h1 class="designer__title">{{ store.meta?.display_name || '字段设计' }}</h1>
       </div>
       <div class="designer__actions">
-        <button type="button" class="button button--ghost" @click="addField">添加字段</button>
-        <button type="button" class="button button--primary" :disabled="saving" @click="save">
+        <button type="button" class="button pressable button--ghost" @click="addField">添加字段</button>
+        <button type="button" class="button pressable button--primary" :disabled="saving" @click="save">
           {{ saving ? '保存中' : '保存' }}
         </button>
       </div>

@@ -2,12 +2,12 @@
   <Teleport to="body">
     <div v-if="visible" class="row-drawer__overlay" @click.self="close" @keydown.esc="close">
       <aside
+        ref="drawer"
         class="row-drawer"
         role="dialog"
         aria-modal="true"
         :aria-label="row ? '编辑行' : '新增行'"
         tabindex="-1"
-        @keydown.esc="close"
       >
         <header class="row-drawer__head">
           <h2>{{ row ? '编辑行' : '新增行' }}</h2>
@@ -30,6 +30,7 @@
               :id="`row-${field.name}`"
               v-model="values[field.name]"
               :data-field="field.name"
+              :data-autofocus="field === fields[0] ? '' : undefined"
               class="row-field__control"
               rows="3"
             />
@@ -38,6 +39,7 @@
               :id="`row-${field.name}`"
               v-model="values[field.name]"
               :data-field="field.name"
+              :data-autofocus="field === fields[0] ? '' : undefined"
               class="row-field__control"
             >
               <option value="">—</option>
@@ -50,6 +52,7 @@
               :id="`row-${field.name}`"
               v-model="values[field.name]"
               :data-field="field.name"
+              :data-autofocus="field === fields[0] ? '' : undefined"
               class="row-field__control"
             >
               <option value="">—</option>
@@ -61,6 +64,7 @@
               :id="`row-${field.name}`"
               v-model="values[field.name]"
               :data-field="field.name"
+              :data-autofocus="field === fields[0] ? '' : undefined"
               :type="inputType(field.field_type)"
               class="row-field__control"
             />
@@ -89,7 +93,8 @@
 </template>
 
 <script setup>
-import { reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useFocusTrap } from '../composables/useFocusTrap'
 
 // 行编辑抽屉：必填即时校验，提交前不改动数据类型
 const props = defineProps({
@@ -102,6 +107,10 @@ const emit = defineEmits(['close', 'submit'])
 
 const values = reactive({})
 const errors = reactive({})
+const drawer = ref(null)
+
+// 焦点陷阱：打开聚焦首个字段，ESC 关闭并归还焦点
+useFocusTrap(drawer, computed(() => props.visible), close)
 
 // 打开或切换行时重置草稿
 watch(

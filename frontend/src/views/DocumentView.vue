@@ -6,11 +6,11 @@
         <span v-if="store.document?.permission" class="document__badge">{{ permissionLabel }}</span>
       </div>
       <div class="document__actions">
-        <a class="button button--primary" :href="downloadUrl" target="_blank" rel="noopener">下载</a>
-        <button type="button" class="button button--ghost" @click="uploadVersion">新版本</button>
+        <a class="button pressable button--primary" :href="downloadUrl" target="_blank" rel="noopener">下载</a>
+        <button type="button" class="button pressable button--ghost" @click="uploadVersion">新版本</button>
         <button
           type="button"
-          class="button button--ghost"
+          class="button pressable button--ghost"
           :aria-expanded="moreOpen"
           aria-haspopup="menu"
           @click="moreOpen = !moreOpen"

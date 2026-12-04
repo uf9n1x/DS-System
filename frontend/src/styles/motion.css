@@ -40,3 +40,73 @@
     transition: none;
   }
 }
+
+/* 按钮：悬停上浮 1px，按下回落 1px */
+.pressable {
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.pressable:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.pressable:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* 卡片：悬停时边缘光扫过，不做大面积阴影 */
+.hover-lift {
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-2);
+}
+
+/* 表格行：只改变底色，不改变布局 */
+.row-hover {
+  transition: background-color var(--dur-fast) ease;
+}
+
+.row-hover:hover {
+  background: rgba(47, 124, 246, 0.03);
+}
+
+/* 输入框：聚焦外圈 */
+.focus-ring:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(47, 124, 246, 0.14);
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressable,
+  .hover-lift,
+  .row-hover {
+    transition: none;
+  }
+
+  .pressable:hover:not(:disabled),
+  .pressable:active:not(:disabled),
+  .hover-lift:hover {
+    transform: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

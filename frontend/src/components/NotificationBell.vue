@@ -1,5 +1,9 @@
 <template>
-  <router-link to="/notifications" class="relative text-slate-500 hover:text-primary-700">
+  <router-link
+    to="/notifications"
+    class="relative grid h-10 w-10 place-items-center rounded-full text-slate-500 transition-colors hover:bg-white/70 hover:text-primary-700"
+    aria-label="通知"
+  >
     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
         d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0" />

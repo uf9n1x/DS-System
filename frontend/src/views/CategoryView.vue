@@ -10,17 +10,17 @@
 
       <div class="category__actions">
         <template v-if="isRoot">
-          <button type="button" class="button button--primary" @click="createRootCategory">
+          <button type="button" class="button pressable button--primary" @click="createRootCategory">
             新建分类
           </button>
         </template>
         <template v-else-if="canManage">
-          <button type="button" class="button button--primary" @click="wizardVisible = true">
+          <button type="button" class="button pressable button--primary" @click="wizardVisible = true">
             新建资料表
           </button>
           <button
             type="button"
-            class="button button--ghost"
+            class="button pressable button--ghost"
             :aria-expanded="moreOpen"
             aria-haspopup="menu"
             @click="moreOpen = !moreOpen"

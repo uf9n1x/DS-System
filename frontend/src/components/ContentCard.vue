@@ -1,6 +1,6 @@
 <template>
   <article
-    class="content-card edge-light"
+    class="content-card edge-light hover-lift"
     :class="`content-card--${item.node_type}`"
   >
     <button

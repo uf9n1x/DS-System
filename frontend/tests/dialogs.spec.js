@@ -40,7 +40,9 @@ describe('feedback components', () => {
 
     const byEscape = ui.confirm({ message: '确定？' })
     await nextTick()
-    document.querySelector('[role="dialog"]').dispatchEvent(
+    for (let index = 0; index < 4; index += 1) await nextTick()
+    const escapeTarget = document.querySelector('[role="dialog"] button')
+    escapeTarget.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
     )
     await expect(byEscape).resolves.toBe(false)

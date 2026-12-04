@@ -2,13 +2,13 @@
   <div class="groups">
     <PageHeader title="用户组" :meta="`${groups.length} 组`">
       <template #actions>
-        <button type="button" class="button button--primary" @click="createGroup">新建用户组</button>
+        <button type="button" class="button pressable button--primary" @click="createGroup">新建用户组</button>
       </template>
     </PageHeader>
 
     <EmptyState v-if="!groups.length" text="还没有用户组" />
     <div v-else class="groups__grid">
-      <article v-for="group in groups" :key="group.id" class="group-card">
+      <article v-for="group in groups" :key="group.id" class="group-card hover-lift">
         <header class="group-card__head">
           <h2 class="group-card__name">{{ group.name }}</h2>
           <span class="group-card__count">{{ group.member_count }} 人</span>

@@ -10,13 +10,13 @@
       </div>
 
       <div class="table-view__actions">
-        <button v-if="canEdit" type="button" class="button button--primary" @click="openEditor()">
+        <button v-if="canEdit" type="button" class="button pressable button--primary" @click="openEditor()">
           新增行
         </button>
-        <button type="button" class="button button--ghost" @click="exportData(false)">导出</button>
+        <button type="button" class="button pressable button--ghost" @click="exportData(false)">导出</button>
         <button
           type="button"
-          class="button button--ghost"
+          class="button pressable button--ghost"
           :aria-expanded="moreOpen"
           aria-haspopup="menu"
           @click="moreOpen = !moreOpen"

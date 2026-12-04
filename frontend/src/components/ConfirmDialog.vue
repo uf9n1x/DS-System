@@ -6,11 +6,11 @@
       @click.self="cancel"
     >
       <div
+        ref="dialog"
         class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-2xl"
         role="dialog"
         aria-modal="true"
         :aria-label="state.title"
-        @keydown.esc="cancel"
       >
         <h3 class="text-lg font-semibold text-slate-900">{{ state.title }}</h3>
         <p v-if="state.message" class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">
@@ -18,7 +18,7 @@
         </p>
         <div class="mt-6 flex justify-end gap-3">
           <button
-            ref="cancelButton"
+            data-autofocus
             class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
             @click="cancel"
           >
@@ -38,21 +38,17 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useUiStore } from '../store/ui'
+import { useFocusTrap } from '../composables/useFocusTrap'
 
 // 全局确认弹层
 const ui = useUiStore()
 const state = computed(() => ui.confirmState)
-const cancelButton = ref(null)
+const dialog = ref(null)
 
-// 打开时把焦点放到取消按钮，避免误操作
-watch(state, async (value) => {
-  if (value) {
-    await nextTick()
-    cancelButton.value?.focus()
-  }
-})
+// 焦点陷阱：打开聚焦取消按钮，ESC 取消，关闭归还焦点
+useFocusTrap(dialog, computed(() => Boolean(state.value)), cancel)
 
 // 取消
 function cancel() {

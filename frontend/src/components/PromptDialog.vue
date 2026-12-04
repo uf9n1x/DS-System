@@ -6,12 +6,12 @@
       @click.self="cancel"
     >
       <form
+        ref="dialog"
         class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-2xl"
         role="dialog"
         aria-modal="true"
         :aria-label="state.title"
         @submit.prevent="submit"
-        @keydown.esc="cancel"
       >
         <h3 class="text-lg font-semibold text-slate-900">{{ state.title }}</h3>
         <label v-if="state.label" class="mt-4 block text-sm text-slate-600">
@@ -20,6 +20,7 @@
         <input
           ref="input"
           v-model="value"
+          data-autofocus
           class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
           :placeholder="state.placeholder"
         />
@@ -46,10 +47,12 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useUiStore } from '../store/ui'
+import { useFocusTrap } from '../composables/useFocusTrap'
 
 // 全局输入弹层
 const ui = useUiStore()
 const state = computed(() => ui.promptState)
+const dialog = ref(null)
 const input = ref(null)
 const value = ref('')
 
@@ -61,6 +64,9 @@ watch(state, async (current) => {
   input.value?.focus()
   input.value?.select()
 })
+
+// 焦点陷阱：ESC 取消，关闭后归还焦点
+useFocusTrap(dialog, computed(() => Boolean(state.value)), cancel)
 
 // 提交输入
 function submit() {
