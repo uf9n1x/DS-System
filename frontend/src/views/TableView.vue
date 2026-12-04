@@ -55,10 +55,25 @@
           class="table-view__filter-btn"
           @click="clearFilters"
         >
-          清空
+          清空全部
         </button>
       </div>
       <span v-if="store.total > 50000" class="table-view__warning">建议增加筛选</span>
+    </div>
+
+    <div v-if="activeFilters.length" class="table-view__chips">
+      <span v-for="item in activeFilters" :key="item.name" class="filter-chip">
+        <span class="filter-chip__label">{{ item.label }}</span>
+        <span class="filter-chip__value">{{ item.value }}</span>
+        <button
+          type="button"
+          class="filter-chip__remove"
+          :aria-label="`移除${item.label}筛选`"
+          @click="removeFilter(item.name)"
+        >
+          ×
+        </button>
+      </span>
     </div>
 
     <EmptyState v-if="!store.loading && !store.rows.length && !loadError" text="暂无数据" />
@@ -228,6 +243,16 @@ const permissionLabel = computed(() => ({
   manage: '可管理',
 }[store.meta?.permission] || ''))
 
+// 已生效的筛选条件，用于展示可移除的条件胶囊
+const activeFilters = computed(() => (
+  Object.entries(store.filters).map(([name, value]) => ({
+    name,
+    value,
+    label: (store.meta?.fields || []).find((field) => field.name === name)?.display_name
+      || name,
+  }))
+))
+
 // 加载元数据与第一页
 async function load() {
   loadError.value = ''
@@ -263,6 +288,14 @@ function applyFilters() {
 function clearFilters() {
   Object.keys(filterInputs).forEach((key) => delete filterInputs[key])
   store.applyFilters(props.tableId, {})
+}
+
+// 移除单个筛选条件
+function removeFilter(name) {
+  delete filterInputs[name]
+  const next = { ...store.filters }
+  delete next[name]
+  store.applyFilters(props.tableId, next)
 }
 
 // 打开行编辑器
@@ -629,6 +662,46 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 .table-view__warning {
   font-size: var(--text-xs);
   color: #b45309;
+}
+
+.table-view__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.75);
+  font-size: 11px;
+}
+
+.filter-chip__label {
+  color: var(--ink-faint);
+}
+
+.filter-chip__value {
+  color: var(--ink);
+}
+
+.filter-chip__remove {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-faint);
+}
+
+.filter-chip__remove:hover {
+  background: rgba(229, 72, 77, 0.08);
+  color: var(--danger);
 }
 
 @media (max-width: 767px) {
