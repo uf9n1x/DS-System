@@ -508,7 +508,7 @@ API 路由总数: 64
 | --- | --- | --- | --- |
 | B5 运维就绪 | ✅ 完成 | `2026-12-06-phase2-ops-readiness-spec.md` | `101cd22` |
 | B1 搜索分词与性能 | ✅ Phase 1 完成（Phase 2 经基准判定暂不启动） | `2026-12-06-phase2-search-performance-spec.md` | `d8f5e60` |
-| B2 通知已读时间 | ✅ 完成 | `2026-12-06-phase2-notification-read-at-spec.md` | （见下条提交） |
+| B2 通知已读时间 | ✅ 完成 | `2026-12-06-phase2-notification-read-at-spec.md` | `b35e73b` |
 | B3 文档预览升级 | ⬜ 待做 | 待写 | — |
 | B4 WebDAV / B6 容量 / B7 移动端 | ⏸ 挂起（需先改规格或定产品口径） | — | — |
 
