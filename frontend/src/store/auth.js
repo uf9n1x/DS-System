@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { logError } from '../utils/log'
 import client from '../api/client'
 
 export const useAuthStore = defineStore('auth', {
@@ -71,7 +72,7 @@ export const useAuthStore = defineStore('auth', {
         }
       } catch (error) {
         // 忽略错误，因为即使请求失败，我们也需要清除登录状态
-        console.error('登出失败:', error)
+        logError('登出失败', error)
       } finally {
         // 清除localStorage和state
         localStorage.removeItem('token')

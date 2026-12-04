@@ -71,6 +71,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthShell from '../components/AuthShell.vue'
 import { useAuthStore } from '../store/auth'
+import { logError } from '../utils/log'
 
 // 登录页：只保留两个字段与一个主动作
 const router = useRouter()
@@ -94,7 +95,7 @@ async function handleLogin() {
       router.push(next.startsWith('/') ? next : '/')
     }
   } catch (requestError) {
-    console.error('登录失败:', requestError)
+    logError('登录失败', requestError)
   }
 }
 </script>

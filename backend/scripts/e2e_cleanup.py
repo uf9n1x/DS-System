@@ -28,7 +28,9 @@ from backend.utils.paths import get_upload_folder
 
 E2E_SYSTEM_DB = os.getenv('E2E_SYSTEM_DB', 'ds_system_e2e')
 E2E_DATA_DB = os.getenv('E2E_DATA_DB', 'ds_data_e2e')
-DEFAULT_USER_PREFIX = 'e2euser'
+# E2E 用例会造多种前缀的用户：e2euser*（smoke）、e2edisabled*（状态筛选）、
+# e2eview*（只读视角）。只匹配 e2euser 会漏删（阶段十一 P11-008）。
+DEFAULT_USER_PREFIXES = ('e2euser', 'e2edisabled', 'e2eview')
 DEFAULT_GROUP_PREFIX = 'E2E组-'
 
 
@@ -90,7 +92,7 @@ def _purge_nodes(nodes):
     return len(node_ids)
 
 
-def cleanup(prefix=DEFAULT_USER_PREFIX, group_prefix=DEFAULT_GROUP_PREFIX,
+def cleanup(prefixes=DEFAULT_USER_PREFIXES, group_prefix=DEFAULT_GROUP_PREFIX,
             apply=False):
     """按前缀清理 E2E 用户、用户组与全部 E2E 节点。
 
@@ -98,14 +100,18 @@ def cleanup(prefix=DEFAULT_USER_PREFIX, group_prefix=DEFAULT_GROUP_PREFIX,
     （命令行 `--apply`）才会真正删除。
 
     Args:
-        prefix: 用户名前缀。
+        prefixes: 用户名前缀集合（str 或可迭代）。
         group_prefix: 用户组名前缀。
         apply: 是否真正删除。
 
     Returns:
         dict: 用户/组/节点计数与是否已执行。
     """
-    users = User.query.filter(User.username.like(f'{prefix}%')).all()
+    if isinstance(prefixes, str):
+        prefixes = (prefixes,)
+    users = User.query.filter(
+        db.or_(*[User.username.like(f'{item}%') for item in prefixes])
+    ).all()
     user_ids = [user.id for user in users]
     groups = UserGroup.query.filter(UserGroup.name.like(f'{group_prefix}%')).all()
     group_ids = [group.id for group in groups]
@@ -161,7 +167,10 @@ def main():
         int: 退出码；库名不是一次性库时返回 2。
     """
     parser = argparse.ArgumentParser(description='清理 DS-System E2E 测试数据')
-    parser.add_argument('--prefix', default=DEFAULT_USER_PREFIX)
+    parser.add_argument(
+        '--prefix', default=None,
+        help='覆盖默认前缀集合（多个用逗号分隔）',
+    )
     parser.add_argument('--group-prefix', default=DEFAULT_GROUP_PREFIX)
     parser.add_argument(
         '--apply', action='store_true',
@@ -175,7 +184,11 @@ def main():
         print(f'E2E 清理失败：{error}', file=sys.stderr)
         return 2
     with application.app_context():
-        result = cleanup(args.prefix, args.group_prefix, apply=args.apply)
+        prefixes = (
+            tuple(item.strip() for item in args.prefix.split(',') if item.strip())
+            if args.prefix else DEFAULT_USER_PREFIXES
+        )
+        result = cleanup(prefixes, args.group_prefix, apply=args.apply)
         mode = '已删除' if result['applied'] else '预览（未删除，加 --apply 执行）'
         print(
             f"{mode}：用户 {result['users']}、用户组 {result['groups']}、"

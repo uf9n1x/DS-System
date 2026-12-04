@@ -2,7 +2,9 @@
 
 - 生成时间：2026-12-04 14:53:48
 - 探针库：`ds_system_p11probe` / `ds_data_p11probe`（一次性，未写业务库）
-- 接口数：67，角色数：8
+- 接口数：**64 个路由 / 67 行探测**，角色数：8
+  - 差异原因：`nodes.get.hidden`、`nodes.children.hidden`、`search.hidden` 三行是对同一路由的“越权视角”重复探测，
+    不是独立路由；`ENDPOINTS` 共 67 项，`app.url_map` 中 `/api/` 路由共 64 个（阶段十二 Task8 校正）。
 
 | 接口 | admin | mgr | ed | ro | none | hidden | pending | disabled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

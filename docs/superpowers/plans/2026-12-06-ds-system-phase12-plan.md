@@ -452,12 +452,36 @@ API 路由总数: 64
 
 **风险:** 给所有响应加头对性能影响可忽略；但 `send_file` 的 `direct_passthrough` 响应需确认 `after_request` 能改头（本轮实测 ETag/Range 未受影响，可复用该验证方式）。
 
+**实测结果:** 全量 pytest **380 passed**（372 → 380，+8）；Vitest 37 passed；E2E **21 passed ×2**；`npm run build` 1.26s。
+
+**实现要点（实际落地）:**
+1. `backend/app.py` 新增 `after_request: expose_request_id`，把 `g.request_id` 回写到响应头 —— 成功、4xx、5xx、二进制下载一视同仁；`_init_extensions` 的 `expose_headers` 增加 `X-Request-Id`。
+2. 新增 `frontend/src/utils/log.js:logError(scope, error)`：只输出 `status + request_id + message`，**不输出响应体**（`console.warn` 而非 `error`，避免被误当崩溃上报）；三处调用点（`store/auth.js`、`LoginView.vue`、`RegisterView.vue`）已替换。
+3. 文档修正：
+   - `2026-12-05-phase11-permission-matrix.md`：`67 接口` → `64 个路由 / 67 行探测`，并写明差异来自 3 个 `.hidden` 重复探测；
+   - `2026-12-06-phase11-review.md`：新增「处置状态总表」（P11-001~017 全部 ✅ + 对应提交号），O-005 增加处置说明。
+
+**新增用例（6 例，`tests/test_request_id.py`）:**
+`test_success_response_has_request_id`、`test_request_id_echoes_incoming_header`、
+`test_error_response_has_same_request_id`、`test_cors_exposes_request_id`、
+`test_frontend_has_no_raw_console_error`、`test_frontend_log_error_omits_response_body`。
+
+**关于"错误 toast 展示 request_id":** 未改 toast 文案。理由：`request_id` 对普通用户无意义，
+真正的使用场景是报障时从**浏览器控制台/网络面板**取；统一日志函数已把它结构化输出，
+再加进 toast 会挤占移动端空间。此取舍已在此记录，避免下次被当成"没做完"。
+
+**顺带修复（P11-008 收尾）:** `e2e_cleanup.DEFAULT_USER_PREFIXES` 扩为
+`('e2euser', 'e2edisabled', 'e2eview')`，`cleanup(prefixes=...)` 支持多前缀，`--prefix` 支持逗号分隔。
+清理后 `ds_system_e2e` 从「2 个残留用户 + 4 个残留节点」变为「仅 admin + 0 节点」。
+新增 2 例：`test_cleanup_covers_all_e2e_user_prefixes`、`test_cleanup_default_prefixes_constant`。
+
 **bite-sized 步骤:**
-- [ ] 加 `after_request` 回写 + expose_headers
-- [ ] 3 个后端测试
-- [ ] 前端统一日志 + 错误 toast 带 request_id
-- [ ] 文档 4 处修正
-- [ ] 提交 `feat(ops): Task8 请求 ID 全链路与文档口径收口`
+- [x] 加 `after_request` 回写 + expose_headers
+- [x] 6 个后端/静态测试（先红 6 例）
+- [x] 前端统一日志（不含响应体）
+- [x] 文档 3 处修正（矩阵接口数、处置状态总表、O-005）
+- [x] 顺带修复 E2E 清理前缀（P11-008 残留清零）
+- [x] 提交 `feat(ops): Task8 请求 ID 全链路与文档口径收口`
 
 ---
 

@@ -77,6 +77,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AuthShell from '../components/AuthShell.vue'
 import { useAuthStore } from '../store/auth'
+import { logError } from '../utils/log'
 
 // 注册页：三个字段，无额外说明
 const router = useRouter()
@@ -94,7 +95,7 @@ async function handleRegister() {
     await authStore.register(username.value, password.value, email.value)
     router.push('/login')
   } catch (requestError) {
-    console.error('注册失败:', requestError)
+    logError('注册失败', requestError)
   }
 }
 </script>

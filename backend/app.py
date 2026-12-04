@@ -73,9 +73,17 @@ def _register_request_context(app):
 
     @app.before_request
     def attach_request_context():
-        """写入 g.request_id 与 g.request_started，供错误处理使用。"""
+        """写入 g.request_id 与 g.request_started，供错误处理与响应头使用。"""
         g.request_id = request.headers.get('X-Request-Id') or uuid.uuid4().hex
         g.request_started = time.perf_counter()
+
+    @app.after_request
+    def expose_request_id(response):
+        """把 request_id 回写到响应头，成功/失败/二进制下载一致。"""
+        request_id = getattr(g, 'request_id', None)
+        if request_id:
+            response.headers['X-Request-Id'] = request_id
+        return response
 
 
 def _register_row_hooks():
@@ -145,7 +153,7 @@ def _init_extensions(app):
         app,
         origins="*",
         supports_credentials=True,
-        expose_headers=["Authorization"],
+        expose_headers=["Authorization", "X-Request-Id"],
     )
     jwt.init_app(app)
     db.init_app(app)
