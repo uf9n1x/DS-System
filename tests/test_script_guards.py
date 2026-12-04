@@ -203,3 +203,25 @@ def test_conftest_rejects_business_db_as_test_db(monkeypatch):
     monkeypatch.setattr(conftest, 'TEST_DATA_DB', 'ds_data_test')
     conftest._assert_safe_test_databases()   # 正常配置不抛
     assert 'tests.conftest' in sys.modules
+
+
+def test_assert_throwaway_db_accepts_bench_suffix():
+    """基准脚本用 _bench 后缀，同样属于一次性库。"""
+    from backend.scripts._guard import assert_throwaway_db
+
+    assert assert_throwaway_db('ds_system_bench') == 'ds_system_bench'
+    assert assert_throwaway_db('ds_data_bench') == 'ds_data_bench'
+
+
+def test_bench_script_uses_guard_and_cleans_up():
+    """基准脚本必须接护栏并在结束时删除探针库。"""
+    import os
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, 'backend', 'scripts', 'search_bench.py')
+    with open(path, encoding='utf-8') as handle:
+        text = handle.read()
+
+    assert 'assert_throwaway_pair' in text
+    assert '_bench' in text
+    assert '_drop()' in text

@@ -5,7 +5,7 @@
 `ds_system` / `ds_data`，就是不可逆的数据事故（阶段十一复核 P11-002）。
 """
 
-SAFE_SUFFIXES = ('_e2e', '_probe', '_test')
+SAFE_SUFFIXES = ('_e2e', '_probe', '_test', '_bench')
 BUSINESS_DATABASES = frozenset({'ds_system', 'ds_data'})
 
 
