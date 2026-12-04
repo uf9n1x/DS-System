@@ -1,38 +1,73 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex items-center justify-between">
-      <h1 class="text-xl font-semibold">通知</h1>
-      <button class="text-sm text-primary-600" @click="store.markAllRead()">全部已读</button>
-    </div>
-    <EmptyState v-if="!store.items.length" text="暂无通知" />
-    <div v-else class="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+  <div class="notifications">
+    <PageHeader title="通知" :meta="`${unreadCount} 未读`">
+      <template #actions>
+        <button
+          v-if="unreadCount"
+          type="button"
+          class="notifications__read-all"
+          @click="store.markAllRead()"
+        >
+          全部已读
+        </button>
+      </template>
+    </PageHeader>
+
+    <SegmentedControl
+      v-model="filter"
+      label="通知筛选"
+      :options="filterOptions"
+    />
+
+    <EmptyState v-if="!visibleItems.length" :text="filter === 'unread' ? '没有未读通知' : '暂无通知'" />
+    <div v-else class="notifications__list">
       <button
-        v-for="item in store.items"
+        v-for="item in visibleItems"
         :key="item.id"
-        class="block w-full px-4 py-3 text-left hover:bg-slate-50"
-        :class="{ 'bg-primary-50/40': !item.is_read }"
+        type="button"
+        class="notification"
+        :class="{ 'is-unread': !item.is_read }"
         @click="open(item)"
       >
-        <div class="flex items-center gap-2">
-          <span class="text-sm text-slate-800">{{ item.title }}</span>
-          <span v-if="!item.is_read" class="h-2 w-2 rounded-full bg-danger-500"></span>
-        </div>
-        <p class="mt-1 text-xs text-slate-500">{{ item.content }}</p>
-        <p class="mt-1 text-[11px] text-slate-400">{{ item.created_at?.slice(0, 16) }}</p>
+        <span class="notification__dot" aria-hidden="true" />
+        <span class="notification__body">
+          <span class="notification__title">{{ item.title }}</span>
+          <span class="notification__content">{{ item.content }}</span>
+        </span>
+        <span class="notification__time">{{ formatTime(item.created_at) }}</span>
       </button>
     </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useNotificationStore } from '../store/notification'
+import PageHeader from '../components/PageHeader.vue'
+import SegmentedControl from '../components/SegmentedControl.vue'
 import EmptyState from '../components/EmptyState.vue'
 
-// 通知页：展示通知并支持跳转
+// 通知中心：按未读/全部筛选，点击跳转并标记已读
 const store = useNotificationStore()
 const router = useRouter()
+const filter = ref('all')
+
+const unreadCount = computed(() => store.items.filter((item) => !item.is_read).length)
+const filterOptions = computed(() => [
+  { value: 'all', label: '全部', count: store.items.length },
+  { value: 'unread', label: '未读', count: unreadCount.value },
+])
+const visibleItems = computed(() => (
+  filter.value === 'unread'
+    ? store.items.filter((item) => !item.is_read)
+    : store.items
+))
+
+// 时间显示
+function formatTime(value) {
+  return value ? value.replace('T', ' ').slice(0, 16) : ''
+}
 
 // 打开通知链接并标记已读
 async function open(item) {
@@ -42,3 +77,87 @@ async function open(item) {
 
 onMounted(() => store.load())
 </script>
+
+<style scoped>
+.notifications {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.notifications__read-all {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.notifications__list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+}
+
+.notification {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.notification:last-child {
+  border-bottom: 0;
+}
+
+.notification:hover {
+  background: rgba(47, 124, 246, 0.03);
+}
+
+.notification__dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.notification.is-unread .notification__dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(47, 124, 246, 0.14);
+}
+
+.notification__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.notification__title {
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.notification.is-unread .notification__title {
+  font-weight: 600;
+}
+
+.notification__content {
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.notification__time {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-faint);
+}
+</style>

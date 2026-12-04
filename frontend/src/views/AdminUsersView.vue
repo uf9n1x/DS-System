@@ -1,65 +1,87 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex items-center justify-between">
-      <h1 class="text-xl font-semibold">用户管理</h1>
-      <button class="btn-primary" @click="createUser">新建用户</button>
+  <div class="admin">
+    <PageHeader title="用户管理" :meta="`${users.length} 人`">
+      <template #actions>
+        <button type="button" class="button button--primary" @click="createUser">新建用户</button>
+      </template>
+    </PageHeader>
+
+    <div class="admin__filters">
+      <SegmentedControl
+        v-model="filter"
+        label="用户状态"
+        :options="filterOptions"
+      />
     </div>
 
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table class="min-w-full text-sm">
-        <thead class="bg-slate-50 text-slate-500">
-          <tr>
-            <th class="px-3 py-2 text-left">用户名</th>
-            <th class="px-3 py-2 text-left">邮箱</th>
-            <th class="px-3 py-2 text-left">角色</th>
-            <th class="px-3 py-2 text-left">状态</th>
-            <th class="px-3 py-2 text-right">操作</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-for="user in users" :key="user.id">
-            <td class="px-3 py-2">{{ user.username }}</td>
-            <td class="px-3 py-2 text-slate-500">{{ user.email || '-' }}</td>
-            <td class="px-3 py-2">{{ user.role === 'admin' ? '管理员' : '普通用户' }}</td>
-            <td class="px-3 py-2">{{ statusLabel(user.status) }}</td>
-            <td class="px-3 py-2 text-right">
-              <button v-if="user.status === 'pending'" class="text-xs text-success-600"
-                      @click="setStatus(user, 'active')">通过</button>
-              <button v-if="user.status === 'active'" class="ml-2 text-xs text-warning-600"
-                      @click="setStatus(user, 'disabled')">停用</button>
-              <button v-if="user.status === 'disabled'" class="ml-2 text-xs text-success-600"
-                      @click="setStatus(user, 'active')">启用</button>
-              <button class="ml-2 text-xs text-primary-600" @click="resetPassword(user)">重置密码</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-if="loading" class="admin__skeleton" aria-hidden="true">
+      <div v-for="index in 5" :key="index" class="admin__skeleton-row" />
+    </div>
+    <EmptyState v-else-if="!filteredUsers.length" text="没有匹配的用户" />
+    <div v-else class="admin__list">
+      <div v-for="user in filteredUsers" :key="user.id" class="user-row">
+        <span class="user-row__avatar">{{ user.username.slice(0, 1).toUpperCase() }}</span>
+        <div class="user-row__main">
+          <span class="user-row__name">{{ user.username }}</span>
+          <span class="user-row__email">{{ user.email || '—' }}</span>
+        </div>
+        <span class="user-row__role">{{ user.role === 'admin' ? '管理员' : '普通用户' }}</span>
+        <StatusPill :status="user.status" />
+        <div class="user-row__actions">
+          <button v-if="user.status === 'pending'" type="button" @click="setStatus(user, 'active')">
+            通过
+          </button>
+          <button v-if="user.status === 'active'" type="button" @click="setStatus(user, 'disabled')">
+            停用
+          </button>
+          <button v-if="user.status === 'disabled'" type="button" @click="setStatus(user, 'active')">
+            启用
+          </button>
+          <button type="button" @click="resetPassword(user)">重置密码</button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { adminApi } from '../api/admin'
 import { errorMessage } from '../api/client'
 import { useUiStore } from '../store/ui'
+import PageHeader from '../components/PageHeader.vue'
+import SegmentedControl from '../components/SegmentedControl.vue'
+import StatusPill from '../components/StatusPill.vue'
+import EmptyState from '../components/EmptyState.vue'
 
 // 用户管理：审核、停用/启用、重置密码
 const users = ref([])
+const loading = ref(false)
+const filter = ref('all')
 const ui = useUiStore()
 
-// 状态中文
-function statusLabel(status) {
-  return { pending: '待审核', active: '正常', disabled: '已停用' }[status] || status
-}
+const filterOptions = computed(() => [
+  { value: 'all', label: '全部', count: users.value.length },
+  { value: 'pending', label: '待审核', count: users.value.filter((item) => item.status === 'pending').length },
+  { value: 'active', label: '正常', count: users.value.filter((item) => item.status === 'active').length },
+  { value: 'disabled', label: '停用', count: users.value.filter((item) => item.status === 'disabled').length },
+])
+const filteredUsers = computed(() => (
+  filter.value === 'all'
+    ? users.value
+    : users.value.filter((user) => user.status === filter.value)
+))
 
 // 加载用户
 async function load() {
+  loading.value = true
   try {
     const response = await adminApi.users()
     users.value = response.data.users
   } catch (error) {
     ui.toast(errorMessage(error, '加载用户失败'), 'error')
+  } finally {
+    loading.value = false
   }
 }
 
@@ -84,12 +106,7 @@ async function resetPassword(user) {
   if (!confirmed) return
   try {
     const response = await adminApi.updateUser(user.id, { reset_password: true })
-    await ui.confirm({
-      title: '密码已重置',
-      message: `临时密码：${response.data.temporary_password}\n请转告用户首次登录后修改。`,
-      confirmText: '知道了',
-      cancelText: '关闭',
-    })
+    ui.toast(`临时密码：${response.data.temporary_password}`, 'success', 0)
     await load()
   } catch (error) {
     ui.toast(errorMessage(error), 'error')
@@ -104,8 +121,8 @@ async function createUser() {
   })
   if (!username) return
   const password = await ui.prompt({
-    title: '设置初始密码',
-    label: '初始密码（至少 8 位，含字母与数字）',
+    title: '设置密码',
+    label: '初始密码',
   })
   if (!password) return
   try {
@@ -120,11 +137,146 @@ onMounted(load)
 </script>
 
 <style scoped>
-.btn-primary {
-  padding: 6px 14px;
-  border-radius: 6px;
-  background: #2563eb;
+.admin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.button {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.button--primary {
+  background: var(--accent);
   color: #fff;
-  font-size: 13px;
+  box-shadow: 0 8px 18px rgba(47, 124, 246, 0.24);
+}
+
+.button--primary:hover {
+  background: var(--accent-strong);
+}
+
+.admin__list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.user-row:last-child {
+  border-bottom: 0;
+}
+
+.user-row:hover {
+  background: rgba(47, 124, 246, 0.03);
+}
+
+.user-row__avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.user-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.user-row__name {
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.user-row__email {
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--ink-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-row__role {
+  width: 80px;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.user-row__actions {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 150px;
+  justify-content: flex-end;
+  opacity: 0;
+  transition: opacity var(--dur-fast) ease;
+}
+
+.user-row:hover .user-row__actions,
+.user-row__actions:focus-within {
+  opacity: 1;
+}
+
+.user-row__actions button {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--accent);
+}
+
+.user-row__actions button:hover {
+  background: var(--accent-soft);
+}
+
+.admin__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.admin__skeleton-row {
+  height: 60px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.35),
+    rgba(255, 255, 255, 0.8),
+    rgba(255, 255, 255, 0.35)
+  );
+  background-size: 200% 100%;
+  animation: admin-shimmer 1.4s linear infinite;
+}
+
+@keyframes admin-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin__skeleton-row {
+    animation: none;
+  }
 }
 </style>

@@ -1,19 +1,21 @@
 <template>
-  <div class="space-y-4">
-    <h1 class="text-xl font-semibold">回收站</h1>
+  <div class="recycle">
+    <PageHeader title="回收站" :meta="`${batches.length} 批`" />
+
     <EmptyState v-if="!batches.length" text="回收站为空" />
-    <div v-else class="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
-      <div v-for="batch in batches" :key="batch.batch_id"
-           class="flex items-center gap-3 px-4 py-3">
-        <div class="flex-1">
-          <p class="text-sm text-slate-800">{{ batch.root_name }}</p>
-          <p class="text-xs text-slate-400">
-            {{ batch.node_count }} 个节点 · 删除于 {{ batch.deleted_at?.replace('T', ' ').slice(0, 16) }}
+    <div v-else class="recycle__list">
+      <article v-for="batch in batches" :key="batch.batch_id" class="batch-card">
+        <div class="batch-card__main">
+          <h2 class="batch-card__name">{{ batch.root_name }}</h2>
+          <p class="batch-card__meta">
+            {{ batch.node_count }} 个节点 · {{ formatTime(batch.deleted_at) }}
           </p>
         </div>
-        <button class="text-xs text-primary-600" @click="restore(batch)">恢复</button>
-        <button class="text-xs text-danger-600" @click="purge(batch)">彻底删除</button>
-      </div>
+        <div class="batch-card__actions">
+          <button type="button" class="batch-card__restore" @click="restore(batch)">恢复</button>
+          <button type="button" class="batch-card__purge" @click="purge(batch)">彻底删除</button>
+        </div>
+      </article>
     </div>
   </div>
 </template>
@@ -24,12 +26,18 @@ import { adminApi } from '../api/admin'
 import { errorMessage } from '../api/client'
 import { useTreeStore } from '../store/tree'
 import { useUiStore } from '../store/ui'
+import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 
-// 回收站：整批恢复与彻底删除
+// 回收站：批次卡片、整批恢复与输入名称彻底删除
 const batches = ref([])
 const treeStore = useTreeStore()
 const ui = useUiStore()
+
+// 时间显示
+function formatTime(value) {
+  return value ? value.replace('T', ' ').slice(0, 16) : '—'
+}
 
 // 加载批次
 async function load() {
@@ -45,7 +53,7 @@ async function load() {
 async function restore(batch) {
   const confirmed = await ui.confirm({
     title: '恢复资料',
-    message: `恢复“${batch.root_name}”及其全部子节点？`,
+    message: `恢复“${batch.root_name}”及全部子节点？`,
     confirmText: '恢复',
   })
   if (!confirmed) return
@@ -61,8 +69,7 @@ async function restore(batch) {
 async function purge(batch) {
   const name = await ui.prompt({
     title: '彻底删除',
-    label: `此操作不可恢复，请输入“${batch.root_name}”确认`,
-    placeholder: batch.root_name,
+    label: `输入“${batch.root_name}”确认`,
     confirmText: '彻底删除',
   })
   if (name === null) return
@@ -76,3 +83,76 @@ async function purge(batch) {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.recycle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.recycle__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.batch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.72);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.batch-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-2);
+}
+
+.batch-card__name {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.batch-card__meta {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.batch-card__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.batch-card__restore {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-size: var(--text-xs);
+  color: var(--accent-strong);
+}
+
+.batch-card__purge {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(229, 72, 77, 0.24);
+  font-size: var(--text-xs);
+  color: var(--danger);
+}
+
+.batch-card__purge:hover {
+  background: rgba(229, 72, 77, 0.06);
+}
+</style>

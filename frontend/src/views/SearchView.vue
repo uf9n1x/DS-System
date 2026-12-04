@@ -1,31 +1,40 @@
 <template>
-  <div class="space-y-5">
-    <div class="flex items-center gap-2">
-      <input v-model="keyword" class="input flex-1" placeholder="输入关键词" @keyup.enter="search" />
-      <button class="btn-primary" @click="search">搜索</button>
-    </div>
+  <div class="search">
+    <form class="search__bar" @submit.prevent="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
+      </svg>
+      <input
+        v-model="keyword"
+        class="search__input"
+        placeholder="搜索分类、资料表、文档"
+        aria-label="搜索"
+      />
+      <button type="submit" class="search__submit">搜索</button>
+    </form>
 
-    <div v-if="loading" class="py-10 text-center text-sm text-slate-400">搜索中…</div>
+    <div v-if="loading" class="search__loading" aria-hidden="true">
+      <div v-for="index in 3" :key="index" class="search__skeleton" />
+    </div>
     <template v-else>
-      <section v-for="group in groups" :key="group.key" class="space-y-2">
-        <h2 class="text-sm font-semibold text-slate-600">
-          {{ group.label }}（{{ group.items.length }}）
-        </h2>
-        <EmptyState v-if="!group.items.length" :text="`没有匹配的${group.label}`" />
-        <div v-else class="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+      <section v-for="group in groups" :key="group.key" class="search__group">
+        <header class="search__group-head">
+          <h2>{{ group.label }}</h2>
+          <span>{{ group.items.length }}</span>
+        </header>
+        <div v-if="group.items.length" class="search__results">
           <button
             v-for="item in group.items"
             :key="`${group.key}-${item.id}`"
-            class="block w-full px-4 py-3 text-left hover:bg-slate-50"
+            type="button"
+            class="search__result"
             @click="open(item)"
           >
-            <div class="flex items-center gap-2">
-              <span class="text-sm text-slate-800">{{ item.title }}</span>
-              <PermissionBadge :permission="item.permission" />
-            </div>
-            <p class="mt-1 text-xs text-slate-500" v-html="highlight(item.snippet)"></p>
+            <span class="search__result-title">{{ item.title }}</span>
+            <span class="search__result-snippet" v-html="highlight(item.snippet)"></span>
           </button>
         </div>
+        <p v-else class="search__empty">无结果</p>
       </section>
     </template>
   </div>
@@ -37,10 +46,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { searchApi } from '../api/search'
 import { errorMessage } from '../api/client'
 import { useUiStore } from '../store/ui'
-import PermissionBadge from '../components/PermissionBadge.vue'
-import EmptyState from '../components/EmptyState.vue'
 
-// 搜索页：分组展示分类、表、文档结果并高亮关键词
+// 搜索页：按分类、资料表、文档分组展示并高亮命中词
 const route = useRoute()
 const router = useRouter()
 const ui = useUiStore()
@@ -78,7 +85,7 @@ function highlight(text) {
   const escaped = keyword.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return safe.replace(
     new RegExp(escaped, 'gi'),
-    (match) => `<mark class="bg-warning-200">${match}</mark>`
+    (match) => `<mark>${match}</mark>`
   )
 }
 
@@ -88,13 +95,13 @@ function open(item) {
     router.push({ name: 'category', params: { nodeId: item.id } })
   } else if (item.node_type === 'table') {
     if (!item.table_id) {
-      ui.toast('该资料表缺少元数据，请联系管理员修复', 'error')
+      ui.toast('资料表元数据缺失', 'error')
       return
     }
     router.push({ name: 'table', params: { tableId: item.table_id } })
   } else {
     if (!item.document_id) {
-      ui.toast('该文档缺少元数据，请联系管理员修复', 'error')
+      ui.toast('文档元数据缺失', 'error')
       return
     }
     router.push({ name: 'document', params: { documentId: item.document_id } })
@@ -109,18 +116,140 @@ onMounted(() => { if (keyword.value) search() })
 </script>
 
 <style scoped>
-.input {
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  padding: 8px 12px;
-  font-size: 14px;
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.search__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px 6px 5px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.search__bar svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-faint);
+}
+
+.search__input {
+  flex: 1;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  font-size: var(--text-base);
+  color: var(--ink);
   outline: none;
 }
-.btn-primary {
-  padding: 8px 18px;
-  border-radius: 6px;
-  background: #2563eb;
+
+.search__submit {
+  height: 38px;
+  padding: 0 20px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
   color: #fff;
-  font-size: 14px;
+  font-size: var(--text-sm);
+}
+
+.search__group-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.search__group-head h2 {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.search__group-head span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.search__results {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+}
+
+.search__result {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px var(--space-4);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.search__result:last-child {
+  border-bottom: 0;
+}
+
+.search__result:hover {
+  background: rgba(47, 124, 246, 0.04);
+}
+
+.search__result-title {
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.search__result-snippet {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.search__result-snippet :deep(mark) {
+  border-radius: 2px;
+  background: rgba(47, 124, 246, 0.16);
+  color: var(--accent-strong);
+}
+
+.search__empty {
+  padding: var(--space-3) 0;
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+.search__skeleton {
+  height: 56px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.35),
+    rgba(255, 255, 255, 0.8),
+    rgba(255, 255, 255, 0.35)
+  );
+  background-size: 200% 100%;
+  animation: search-shimmer 1.4s linear infinite;
+}
+
+.search__loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@keyframes search-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search__skeleton {
+    animation: none;
+  }
 }
 </style>

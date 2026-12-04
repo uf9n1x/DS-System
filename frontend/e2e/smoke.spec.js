@@ -250,3 +250,34 @@ test('回收站页面可打开', async ({ page }) => {
   await page.goto('/recycle-bin')
   await expect(page.getByRole('heading', { name: '回收站' })).toBeVisible()
 })
+
+test('用户页可按状态筛选', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto('/admin/users')
+  await expect(page.getByRole('heading', { name: '用户管理' })).toBeVisible()
+  await page.locator('[aria-label="用户状态"] button', { hasText: '停用' }).click()
+  await expect(page.locator('.user-row').first()).toContainText('已停用')
+})
+
+test('用户组成员可用穿梭框编辑', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto('/admin/groups')
+  const groupName = `E2E组-${Date.now().toString(36)}`
+  await page.getByRole('button', { name: '新建用户组' }).click()
+  const nameDialog = page.getByRole('dialog', { name: '新建用户组' })
+  await nameDialog.locator('input').fill(groupName)
+  await nameDialog.getByRole('button', { name: '确定' }).click()
+
+  const descDialog = page.getByRole('dialog', { name: '组说明' })
+  await expect(descDialog).toBeVisible()
+  await descDialog.locator('input').fill('E2E')
+  await descDialog.getByRole('button', { name: '确定' }).click()
+
+  await expect(page.getByText(groupName)).toBeVisible()
+  await page.locator('.group-card', { hasText: groupName }).getByRole('button', { name: '成员' }).click()
+  const dialog = page.getByRole('dialog', { name: '管理成员' })
+  await expect(dialog).toBeVisible()
+  await dialog.locator('[data-list="available"] [data-user]').first().click()
+  await dialog.getByRole('button', { name: '保存' }).click()
+  await expect(page.getByText('成员已更新')).toBeVisible()
+})
