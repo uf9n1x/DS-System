@@ -6,6 +6,7 @@ from flask_jwt_extended import jwt_required
 from ..errors import ApiError
 from ..extensions import db
 from ..models.node import Node
+from ..models.user import User
 from ..services.access_requests import (
     list_my_requests,
     list_pending,
@@ -64,9 +65,11 @@ def pending_requests():
     payload = []
     for item in items:
         node = db.session.get(Node, item.node_id)
+        applicant = db.session.get(User, item.user_id)
         data = item.to_dict()
         data['node_name'] = node.name if node else None
         data['node_type'] = node.node_type if node else None
+        data['username'] = applicant.username if applicant else None
         payload.append(data)
     return jsonify({'requests': payload, 'total': total}), 200
 

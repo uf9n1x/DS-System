@@ -98,6 +98,15 @@
             审计日志
           </router-link>
           <router-link
+            v-if="auth.isAdmin"
+            to="/admin/requests"
+            class="block rounded-lg px-3 py-2 text-sm text-[var(--ink)] transition-colors hover:bg-white/80"
+            role="menuitem"
+            @click="menuOpen = false"
+          >
+            访问申请
+          </router-link>
+          <router-link
             to="/recycle-bin"
             class="block rounded-lg px-3 py-2 text-sm text-[var(--ink)] transition-colors hover:bg-white/80"
             role="menuitem"

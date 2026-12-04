@@ -12,6 +12,7 @@ import RecycleBinView from '../views/RecycleBinView.vue'
 import AuditLogView from '../views/AuditLogView.vue'
 import AdminUsersView from '../views/AdminUsersView.vue'
 import AdminGroupsView from '../views/AdminGroupsView.vue'
+import AccessRequestsView from '../views/AccessRequestsView.vue'
 
 // 路由表：登录注册独立，其余全部挂到主框架
 const routes = [
@@ -65,6 +66,12 @@ const routes = [
         path: 'admin/audit',
         name: 'auditLogs',
         component: AuditLogView,
+        meta: { requiresAdmin: true },
+      },
+      {
+        path: 'admin/requests',
+        name: 'accessRequests',
+        component: AccessRequestsView,
         meta: { requiresAdmin: true },
       },
       { path: 'recycle-bin', name: 'recycleBin', component: RecycleBinView },

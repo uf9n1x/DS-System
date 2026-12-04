@@ -68,6 +68,27 @@ def test_mark_read_rejects_other_users_notification(db_session, make_user):
     assert exc.value.status_code == 404
 
 
+def test_access_review_notification_links_to_category(
+    db_session, make_user
+):
+    """审批通知的跳转地址必须能被前端路由识别。"""
+    admin = make_user('admin', role='admin')
+    applicant = make_user('bob')
+    node = create_node(db_session, '受保护项目')
+    request = submit_request(applicant, node.id, '需要查阅')
+    db_session.flush()
+
+    review_request(admin, request.id, True)
+    db_session.flush()
+
+    item = (
+        Notification.query.filter_by(user_id=applicant.id)
+        .order_by(Notification.id.desc())
+        .first()
+    )
+    assert item.link == f'/category/{node.id}'
+
+
 def test_mark_all_read(db_session, make_user):
     """一键已读返回更新条数。"""
     user = make_user('bob')

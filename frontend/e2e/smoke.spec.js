@@ -71,6 +71,17 @@ test.beforeAll(async ({ request }) => {
   expect(protectedNode.ok()).toBeTruthy()
   state.protectedId = (await protectedNode.json()).node.id
 
+  const requestNode = await request.post('/api/nodes', {
+    headers,
+    data: {
+      parent_id: state.rootId,
+      node_type: 'category',
+      name: `E2E申请-${suffix}`,
+    },
+  })
+  expect(requestNode.ok()).toBeTruthy()
+  state.requestNodeId = (await requestNode.json()).node.id
+
   const table = await request.post('/api/tables', {
     headers,
     data: {
@@ -292,4 +303,26 @@ test('用户组成员可用穿梭框编辑', async ({ page }) => {
   await dialog.locator('[data-list="available"] [data-user]').first().click()
   await dialog.getByRole('button', { name: '保存' }).click()
   await expect(page.getByText('成员已更新')).toBeVisible()
+})
+
+test('管理员可审批访问申请', async ({ page, request }) => {
+  const admin = await apiLogin(request, 'admin', ADMIN_PASSWORD)
+  const applicant = await apiLogin(request, state.userName, E2E_USER_PASSWORD)
+  const nodeId = state.requestNodeId
+  const created = await request.post(`/api/nodes/${nodeId}/access-requests`, {
+    headers: applicant.headers,
+    data: { reason: 'E2E 审批流程验证' },
+  })
+  if (!created.ok()) {
+    const body = await created.json()
+    test.skip(body.error?.includes('已拥有'), '该用户已有权限，跳过')
+  }
+
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto('/admin/requests')
+  await expect(page.getByRole('heading', { name: '访问申请' })).toBeVisible()
+  const card = page.locator('.request-card', { hasText: state.userName }).first()
+  await expect(card).toBeVisible()
+  await card.getByRole('button', { name: '批准' }).click()
+  await expect(page.getByText('已批准')).toBeVisible()
 })
