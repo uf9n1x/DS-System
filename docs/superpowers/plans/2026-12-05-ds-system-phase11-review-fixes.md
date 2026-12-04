@@ -75,15 +75,15 @@
 
 **bite-sized 步骤:**
 
-- [ ] 新增 `backend/scripts/run_e2e_server.py`：重建 E2E 双库、建表、创建可登录管理员、以 waitress 启动 5002。
-- [ ] 新增 `backend/scripts/e2e_cleanup.py`：按前缀物理删除 E2E 用户、组成员、用户组、节点与 ACL。
-- [ ] `frontend/vite.config.js` 支持 `DS_API_TARGET` 环境变量，E2E 指向 5002。
-- [ ] `frontend/playwright.config.js` 增加 webServer 双进程与 `baseURL=5174`，固定串行。
-- [ ] `smoke.spec.js` 为审批用例单独建根分类与子分类，删除 `test.skip`。
-- [ ] `smoke.spec.js` 审批后断言申请人 `GET /api/nodes/{id}` 返回 200 且 `permission=view`。
-- [ ] `afterAll` 调用清理脚本，并断言业务库无 E2E 残留（通过只读查询脚本）。
-- [ ] 补后端权限拒绝 `error` 文案断言与 7 个无断言用例的业务字段断言。
-- [ ] 运行后端全量 pytest、前端 Vitest、E2E 两轮。
+- [x] 新增 `backend/scripts/run_e2e_server.py`：重建 E2E 双库、建表、创建可登录管理员、以 waitress 启动 5002。
+- [x] 新增 `backend/scripts/e2e_cleanup.py`：按前缀物理删除 E2E 用户、组成员、用户组、节点与 ACL。
+- [x] `frontend/vite.config.js` 支持 `DS_API_TARGET` 环境变量，E2E 指向 5002。
+- [x] `frontend/playwright.config.js` 增加 webServer 双进程与 `baseURL=5174`，固定串行。
+- [x] `smoke.spec.js` 为审批用例单独建根分类与子分类，删除 `test.skip`。
+- [x] `smoke.spec.js` 审批后断言申请人 `GET /api/nodes/{id}` 返回 200 且 `permission=view`。
+- [x] `afterAll` 调用清理脚本，并断言业务库无 E2E 残留（通过只读查询脚本）。
+- [x] 补后端权限拒绝 `error` 文案断言与 7 个无断言用例的业务字段断言。
+- [x] 运行后端全量 pytest、前端 Vitest、E2E 两轮。
 
 ---
 

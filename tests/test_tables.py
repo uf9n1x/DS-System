@@ -56,6 +56,7 @@ def test_create_table_requires_manage_on_parent(db_session, make_user):
         create_table(user, parent.id, '人员表', '', _fields())
 
     assert exc.value.status_code == 403
+    assert '权限' in exc.value.message
 
 
 def test_create_table_rejects_empty_and_attachment_only(db_session, make_user):
@@ -63,12 +64,14 @@ def test_create_table_rejects_empty_and_attachment_only(db_session, make_user):
     admin = make_user('admin', role='admin')
     parent = create_node(db_session, '项目')
 
-    with pytest.raises(ApiError):
+    with pytest.raises(ApiError) as empty_exc:
         create_table(admin, parent.id, '空表', '', [])
-    with pytest.raises(ApiError):
+    assert '至少需要一个字段' in empty_exc.value.message
+    with pytest.raises(ApiError) as attachment_exc:
         create_table(admin, parent.id, '附件表', '', [
             {'display_name': '附件', 'field_type': 'attachment'},
         ])
+    assert '非附件字段' in attachment_exc.value.message
 
 
 def test_create_table_rolls_back_on_physical_failure(
@@ -137,6 +140,7 @@ def test_structure_update_rejects_stale_version(db_session, make_user):
         })
 
     assert exc.value.status_code == 409
+    assert '重新加载' in exc.value.message
 
 
 def test_soft_delete_field_hides_but_keeps_column(app, db_session, make_user):
@@ -218,6 +222,7 @@ def test_get_table_meta_enforces_permission(db_session, make_user):
     with pytest.raises(ApiError) as exc:
         get_table_meta(meta.id, user, 'view')
     assert exc.value.status_code == 403
+    assert '权限' in exc.value.message
 
     node = db_session.get(Node, meta.node_id)
     node.is_confidential = True

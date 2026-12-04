@@ -34,6 +34,7 @@ def test_group_name_is_unique(db_session):
     with pytest.raises(ApiError) as exc:
         create_group('研判组')
     assert exc.value.status_code == 409
+    assert '已存在' in exc.value.message
 
 
 def test_add_and_remove_members(db_session, make_user):
@@ -61,6 +62,7 @@ def test_add_members_rejects_unknown_user(db_session):
     with pytest.raises(ApiError) as exc:
         add_members(group, [999999])
     assert exc.value.status_code == 404
+    assert '用户不存在' in exc.value.message
 
 
 def test_update_and_delete_group(db_session):
@@ -86,7 +88,9 @@ def test_groups_api_requires_admin(client, login, make_user):
     user = make_user('bob')
     headers = login(user)
 
-    assert client.get('/api/admin/groups', headers=headers).status_code == 403
+    response = client.get('/api/admin/groups', headers=headers)
+    assert response.status_code == 403
+    assert '管理员' in response.get_json()['error']
 
 
 def test_groups_api_crud(client, login, make_user):

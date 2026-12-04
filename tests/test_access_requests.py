@@ -37,6 +37,7 @@ def test_submit_requires_reason(db_session, make_user):
     with pytest.raises(ApiError) as exc:
         submit_request(user, node.id, '   ')
     assert exc.value.status_code == 400
+    assert '理由' in exc.value.message
 
 
 def test_submit_rejects_when_already_has_permission(db_session, make_user):
@@ -49,6 +50,7 @@ def test_submit_rejects_when_already_has_permission(db_session, make_user):
     with pytest.raises(ApiError) as exc:
         submit_request(user, node.id, '想看看')
     assert exc.value.status_code == 409
+    assert '已拥有' in exc.value.message
 
 
 def test_submit_hides_confidential_node(db_session, make_user):
@@ -59,6 +61,7 @@ def test_submit_hides_confidential_node(db_session, make_user):
     with pytest.raises(ApiError) as exc:
         submit_request(user, node.id, '想看')
     assert exc.value.status_code == 404
+    assert exc.value.message == '节点不存在'
 
 
 def test_submit_deduplicates_pending(db_session, make_user):
@@ -71,6 +74,7 @@ def test_submit_deduplicates_pending(db_session, make_user):
     with pytest.raises(ApiError) as exc:
         submit_request(user, node.id, '第二次')
     assert exc.value.status_code == 409
+    assert '待审' in exc.value.message
 
 
 def test_pending_list_scoped_to_manager(db_session, make_user):
@@ -143,6 +147,7 @@ def test_review_twice_is_rejected(db_session, make_user):
     with pytest.raises(ApiError) as exc:
         review_request(admin, request.id, False)
     assert exc.value.status_code == 409
+    assert '已处理' in exc.value.message
 
 
 def test_manager_can_review_own_subtree(db_session, make_user):

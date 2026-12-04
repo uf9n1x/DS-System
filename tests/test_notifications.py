@@ -66,6 +66,7 @@ def test_mark_read_rejects_other_users_notification(db_session, make_user):
     with pytest.raises(ApiError) as exc:
         mark_read(other, item.id)
     assert exc.value.status_code == 404
+    assert '通知不存在' in exc.value.message
 
 
 def test_access_review_notification_links_to_category(

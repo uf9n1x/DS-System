@@ -65,6 +65,7 @@ def test_restore_rejects_when_parent_missing(db_session, make_user):
         restore_batch(admin, batch_id)
 
     assert exc.value.status_code == 409
+    assert '父节点' in exc.value.message
 
 
 def test_purge_requires_matching_confirm_name(db_session, make_user):

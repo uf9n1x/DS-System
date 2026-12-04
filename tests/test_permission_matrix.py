@@ -187,6 +187,7 @@ def test_group_edit_can_write_rows_but_not_manage(
         headers=user_headers,
     )
     assert created.status_code == 201
+    assert created.get_json()['row']['f_1'] == '可编辑'
     assert client.delete(
         f"/api/nodes/{root['id']}", headers=user_headers
     ).status_code == 403
@@ -214,6 +215,7 @@ def test_group_manage_can_grant_acl(client, login, make_user, db_session):
         f"/api/nodes/{root['id']}/acl/panel", headers=user_headers
     )
     assert panel.status_code == 200
+    assert panel.get_json()['panel']['permission'] == 'manage'
     granted = client.post(
         f"/api/nodes/{root['id']}/acl",
         json={
@@ -224,6 +226,7 @@ def test_group_manage_can_grant_acl(client, login, make_user, db_session):
         headers=user_headers,
     )
     assert granted.status_code == 201
+    assert granted.get_json()['message'] == '授权成功'
 
 
 def test_recycle_bin_respects_manage_permission(

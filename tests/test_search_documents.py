@@ -100,6 +100,7 @@ def test_search_api_requires_query(client, login, make_user):
     response = client.get('/api/search?q=', headers=headers)
 
     assert response.status_code == 400
+    assert '关键词' in response.get_json()['error']
 
 
 def test_search_api_returns_grouped_result(client, login, make_user):

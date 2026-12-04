@@ -117,6 +117,7 @@ def test_preview_requires_view_permission(client, login, make_user):
     )
 
     assert response.status_code == 403
+    assert '权限' in response.get_json()['error']
 
 
 def test_preview_streams_inline(client, login, make_user):
@@ -275,6 +276,7 @@ def test_delete_document_requires_manage(client, login, make_user):
     response = client.delete(f"/api/documents/{document['id']}", headers=headers)
 
     assert response.status_code == 403
+    assert '权限' in response.get_json()['error']
 
 
 def test_purge_document_removes_versions_and_files(

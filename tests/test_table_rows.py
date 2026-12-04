@@ -172,8 +172,9 @@ def test_list_rows_search_text_and_select(db_session, make_user, table):
 
 def test_list_rows_rejects_unknown_sort_field(db_session, make_user, table):
     """排序字段必须来自白名单。"""
-    with pytest.raises(ApiError):
+    with pytest.raises(ApiError) as exc:
         list_rows(table, sort_by='id; DROP TABLE x')
+    assert '不合法' in exc.value.message
 
 
 def test_delete_row_removes_physical_row(db_session, make_user, table):

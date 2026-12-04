@@ -35,6 +35,7 @@ def test_audit_logs_requires_admin(client, login, make_user):
     response = client.get('/api/admin/audit-logs', headers=headers)
 
     assert response.status_code == 403
+    assert '管理员' in response.get_json()['error']
 
 
 def test_audit_logs_filters_by_action(client, login, make_user, db_session):

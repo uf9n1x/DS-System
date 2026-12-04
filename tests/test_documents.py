@@ -49,6 +49,7 @@ def test_create_document_rejects_unsupported_type(app, db_session, make_user, pa
     with pytest.raises(ApiError) as exc:
         create_document(admin, parent.id, '旧文档', b'x', 'a.doc')
     assert exc.value.status_code == 400
+    assert '白名单' in exc.value.message
 
 
 def test_create_document_requires_manage(app, db_session, make_user, parent):
@@ -58,6 +59,7 @@ def test_create_document_requires_manage(app, db_session, make_user, parent):
     with pytest.raises(ApiError) as exc:
         create_document(user, parent.id, '说明', b'x', 'a.txt')
     assert exc.value.status_code == 403
+    assert '权限' in exc.value.message
 
 
 def test_add_version_increments_and_switches_current(
@@ -87,6 +89,7 @@ def test_add_version_requires_edit(app, db_session, make_user, parent):
     with pytest.raises(ApiError) as exc:
         add_version(user, document, b'v2', 'a.txt')
     assert exc.value.status_code == 403
+    assert '权限' in exc.value.message
 
 
 def test_pdf_rejects_new_version(app, db_session, make_user, parent):
@@ -108,8 +111,10 @@ def test_pdf_rejects_text_content_edit(app, db_session, make_user, parent):
     document = create_document(admin, parent.id, '报告', b'%PDF-1.4', 'a.pdf')
     db_session.commit()
 
-    with pytest.raises(ApiError):
+    with pytest.raises(ApiError) as exc:
         save_text_content(admin, document, '替换正文')
+    assert exc.value.status_code == 400
+    assert 'txt/md' in exc.value.message
 
 
 def test_versions_are_pruned_to_ten(app, db_session, make_user, parent):
@@ -160,6 +165,7 @@ def test_rollback_requires_manage(app, db_session, make_user, parent):
     with pytest.raises(ApiError) as exc:
         rollback_to(user, document, document.versions[0].id)
     assert exc.value.status_code == 403
+    assert '权限' in exc.value.message
 
 
 def test_rollback_rejects_pdf(app, db_session, make_user, parent):
@@ -171,6 +177,7 @@ def test_rollback_rejects_pdf(app, db_session, make_user, parent):
     with pytest.raises(ApiError) as exc:
         rollback_to(admin, document, document.versions[0].id)
     assert exc.value.status_code == 400
+    assert 'PDF' in exc.value.message
 
 
 def test_save_text_content_creates_version(app, db_session, make_user, parent):
@@ -225,3 +232,4 @@ def test_get_document_hides_confidential(app, db_session, make_user, parent):
     with pytest.raises(ApiError) as exc:
         get_document(document.id, user, 'view')
     assert exc.value.status_code == 404
+    assert exc.value.message == '文档不存在'

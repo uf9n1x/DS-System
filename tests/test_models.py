@@ -53,6 +53,7 @@ def test_node_acl_unique_principal(db_session):
                 node_id=node.id, principal_type='user', principal_id=10, permission='edit'
             ))
             db_session.flush()
+    assert NodeAcl.query.filter_by(node_id=node.id).count() == 1
 
 
 def test_audit_log_keeps_json_detail(db_session):

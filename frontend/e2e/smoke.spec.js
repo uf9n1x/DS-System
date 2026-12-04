@@ -1,7 +1,13 @@
 import { expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
 
 const ADMIN_PASSWORD = process.env.DS_ADMIN_PASSWORD
 const E2E_USER_PASSWORD = '{{SECRET_e2euser1}}'
+const REPO_ROOT = process.cwd().endsWith('frontend')
+  ? resolve(process.cwd(), '..')
+  : process.cwd()
+const PYTHON = resolve(REPO_ROOT, '.venv', 'Scripts', 'python.exe')
 
 test.skip(!ADMIN_PASSWORD, '需要设置 DS_ADMIN_PASSWORD 才能运行 E2E')
 
@@ -11,6 +17,8 @@ const state = {
   rootName: '',
   protectedId: null,
   protectedName: '',
+  requestRootId: null,
+  requestRootName: '',
   tableId: null,
   tableName: '',
   documentId: null,
@@ -49,6 +57,7 @@ test.beforeAll(async ({ request }) => {
   const suffix = Date.now().toString(36)
   state.rootName = `E2E资料库-${suffix}`
   state.protectedName = `E2E受保护-${suffix}`
+  state.requestRootName = `E2E申请根-${suffix}`
   state.tableName = `E2E表-${suffix}`
   state.documentName = `E2E文档-${suffix}`
 
@@ -71,10 +80,21 @@ test.beforeAll(async ({ request }) => {
   expect(protectedNode.ok()).toBeTruthy()
   state.protectedId = (await protectedNode.json()).node.id
 
+  const requestRoot = await request.post('/api/nodes', {
+    headers,
+    data: {
+      parent_id: null,
+      node_type: 'category',
+      name: state.requestRootName,
+    },
+  })
+  expect(requestRoot.ok()).toBeTruthy()
+  state.requestRootId = (await requestRoot.json()).node.id
+
   const requestNode = await request.post('/api/nodes', {
     headers,
     data: {
-      parent_id: state.rootId,
+      parent_id: state.requestRootId,
       node_type: 'category',
       name: `E2E申请-${suffix}`,
     },
@@ -140,25 +160,12 @@ test.beforeAll(async ({ request }) => {
 
 test.afterAll(async ({ request }) => {
   if (!ADMIN_PASSWORD) return
-  // UI 登录会刷新单点登录标识，清理时必须重新获取管理员令牌
-  const admin = await apiLogin(request, 'admin', ADMIN_PASSWORD)
-  const headers = admin.headers
-  if (state.rootId) {
-    const deleted = await request.delete(`/api/nodes/${state.rootId}`, { headers })
-    if (deleted.ok()) {
-      const batchId = (await deleted.json()).batch_id
-      await request.delete(`/api/recycle-bin/${batchId}`, {
-        headers,
-        data: { confirm_name: state.rootName },
-      })
-    }
-  }
-  if (state.userId) {
-    await request.put(`/api/admin/users/${state.userId}`, {
-      headers,
-      data: { status: 'disabled' },
-    })
-  }
+  // E2E 使用独立库；结束后物理清理测试用户、组与节点，避免下一轮脏数据
+  execFileSync(PYTHON, ['-m', 'backend.scripts.e2e_cleanup'], {
+    cwd: REPO_ROOT,
+    stdio: 'pipe',
+    env: { ...process.env },
+  })
 })
 
 test('管理员登录后看到分类树', async ({ page }) => {
@@ -302,8 +309,20 @@ test('用户页可按状态筛选', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD)
   await page.goto('/admin/users')
   await expect(page.getByRole('heading', { name: '用户管理' })).toBeVisible()
+  const disabledName = `e2edisabled${Date.now().toString(36)}`
+  await page.getByRole('button', { name: '新建用户' }).click()
+  const createDialog = page.getByRole('dialog', { name: '新建用户' })
+  await createDialog.locator('input').fill(disabledName)
+  await createDialog.getByRole('button', { name: '确定' }).click()
+  const passwordDialog = page.getByRole('dialog', { name: '设置密码' })
+  await passwordDialog.locator('input').fill('{{SECRET_9m4kd2xq}}')
+  await passwordDialog.getByRole('button', { name: '确定' }).click()
+  const row = page.locator('.user-row', { hasText: disabledName })
+  await expect(row).toBeVisible()
+  await row.getByRole('button', { name: '停用' }).click()
+
   await page.locator('[aria-label="用户状态"] button', { hasText: '停用' }).click()
-  await expect(page.locator('.user-row').first()).toContainText('已停用')
+  await expect(page.locator('.user-row', { hasText: disabledName })).toContainText('已停用')
 })
 
 test('用户组成员可用穿梭框编辑', async ({ page }) => {
@@ -337,10 +356,7 @@ test('管理员可审批访问申请', async ({ page, request }) => {
     headers: applicant.headers,
     data: { reason: 'E2E 审批流程验证' },
   })
-  if (!created.ok()) {
-    const body = await created.json()
-    test.skip(body.error?.includes('已拥有'), '该用户已有权限，跳过')
-  }
+  expect(created.status()).toBe(201)
 
   await login(page, 'admin', ADMIN_PASSWORD)
   await page.goto('/admin/requests')
@@ -349,4 +365,10 @@ test('管理员可审批访问申请', async ({ page, request }) => {
   await expect(card).toBeVisible()
   await card.getByRole('button', { name: '批准' }).click()
   await expect(page.getByText('已批准')).toBeVisible()
+
+  const visible = await request.get(`/api/nodes/${nodeId}`, {
+    headers: applicant.headers,
+  })
+  expect(visible.status()).toBe(200)
+  expect((await visible.json()).node.permission).toBe('view')
 })

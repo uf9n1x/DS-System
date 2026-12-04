@@ -136,8 +136,9 @@ def test_export_with_attachments_returns_zip(app, db_session, make_user, table):
 def test_export_rejects_unknown_format(app, db_session, make_user, table):
     """不支持的导出格式直接拒绝。"""
     admin = make_user('admin', role='admin')
-    with pytest.raises(ApiError):
+    with pytest.raises(ApiError) as exc:
         export_table(table, admin, 'pdf')
+    assert 'xlsx' in exc.value.message
 
 
 def test_export_requires_view_permission(app, db_session, make_user, table):

@@ -50,5 +50,9 @@ def test_normal_user_cannot_trigger_backup(client, login, make_user):
     user = make_user('bob')
     headers = login(user)
 
-    assert client.post('/api/admin/backup', headers=headers).status_code == 403
-    assert client.get('/api/admin/backup', headers=headers).status_code == 403
+    denied_create = client.post('/api/admin/backup', headers=headers)
+    denied_list = client.get('/api/admin/backup', headers=headers)
+    assert denied_create.status_code == 403
+    assert '管理员' in denied_create.get_json()['error']
+    assert denied_list.status_code == 403
+    assert '管理员' in denied_list.get_json()['error']

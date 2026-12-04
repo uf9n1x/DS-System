@@ -89,6 +89,7 @@ def test_acl_panel_requires_manage(db_session, make_user):
     with pytest.raises(ApiError) as exc:
         acl_panel(user, node)
     assert exc.value.status_code == 403
+    assert '授权面板' in exc.value.message
 
 
 def test_restricted_nodes_only_returns_no_permission(db_session, make_user):

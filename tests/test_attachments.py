@@ -83,6 +83,7 @@ def test_save_attachment_rejects_oversize(app, db_session, table, monkeypatch):
         save_attachment(meta, field, row['id'], admin, b'123456', 'big.txt')
 
     assert exc.value.status_code == 413
+    assert '100MB' in exc.value.message
 
 
 def test_save_attachment_rejects_non_attachment_field(app, db_session, table):
@@ -90,8 +91,10 @@ def test_save_attachment_rejects_non_attachment_field(app, db_session, table):
     meta, row, admin = table
     text_field = next(item for item in meta.fields if item.field_type == 'text')
 
-    with pytest.raises(ApiError):
+    with pytest.raises(ApiError) as exc:
         save_attachment(meta, text_field, row['id'], admin, b'x', 'a.txt')
+    assert exc.value.status_code == 400
+    assert '附件字段' in exc.value.message
 
 
 def test_list_row_attachments_groups_by_field(app, db_session, table):

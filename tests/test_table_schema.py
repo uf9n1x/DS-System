@@ -104,6 +104,8 @@ def test_drop_physical_table_is_idempotent(app, db_session):
     engine = db.engines['data']
     name = generate_physical_name()
     drop_physical_table(engine, name)
+    drop_physical_table(engine, name)
+    assert name not in __import__('sqlalchemy').inspect(engine).get_table_names()
 
 
 def test_create_physical_table_writes_chinese_comments(app, db_session):

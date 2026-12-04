@@ -21,8 +21,12 @@ def test_allowlisted_auth_endpoints_still_work(client, login, make_user):
     user = make_user('newbie', must_change_password=True)
     headers = login(user)
 
-    assert client.get('/api/auth/me', headers=headers).status_code == 200
-    assert client.get('/api/auth/health').status_code == 200
+    me = client.get('/api/auth/me', headers=headers)
+    assert me.status_code == 200
+    assert me.get_json()['user']['must_change_password'] is True
+    health = client.get('/api/auth/health')
+    assert health.status_code == 200
+    assert health.get_json()['status'] == 'healthy'
 
 
 def test_unauthenticated_request_stays_401(client):
@@ -30,6 +34,7 @@ def test_unauthenticated_request_stays_401(client):
     response = client.get('/api/nodes/tree')
 
     assert response.status_code == 401
+    assert '未登录' in response.get_json()['error']
 
 
 def test_change_password_unblocks_content(client, login, make_user):

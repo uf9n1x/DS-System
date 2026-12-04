@@ -52,6 +52,7 @@ def test_sibling_category_name_unique(db_session, make_user):
     with pytest.raises(ApiError) as exc:
         create_node(admin, root.id, 'category', '项目A')
     assert exc.value.status_code == 409
+    assert '已存在' in exc.value.message
 
     other = create_node(admin, None, 'category', '另一个根')
     create_node(admin, other.id, 'category', '项目A')
@@ -66,6 +67,7 @@ def test_table_display_name_unique_globally(db_session, make_user):
     with pytest.raises(ApiError) as exc:
         create_node(admin, root.id, 'table', '人员表')
     assert exc.value.status_code == 409
+    assert '已存在' in exc.value.message
 
     create_node(admin, root.id, 'document', '报告.docx')
     create_node(admin, root.id, 'document', '报告.docx')
@@ -82,6 +84,7 @@ def test_children_limit(db_session, make_user):
         create_node(admin, root.id, 'document', '溢出.txt')
 
     assert exc.value.status_code == 409
+    assert '最多' in exc.value.message
 
 
 def test_move_updates_whole_subtree(db_session, make_user):
@@ -111,6 +114,7 @@ def test_move_into_own_subtree_is_rejected(db_session, make_user):
         move_node(admin, root, child.id)
 
     assert exc.value.status_code == 400
+    assert '自身或子节点' in exc.value.message
 
 
 def test_move_cannot_exceed_depth_limit(db_session, make_user):
@@ -126,6 +130,7 @@ def test_move_cannot_exceed_depth_limit(db_session, make_user):
         move_node(admin, deep_root, parent.id)
 
     assert exc.value.status_code == 409
+    assert '5 层' in exc.value.message
 
 
 def test_soft_delete_marks_whole_subtree_with_one_batch(db_session, make_user):
@@ -154,6 +159,7 @@ def test_rename_checks_sibling_conflict(db_session, make_user):
         rename_node(admin, first, 'B')
 
     assert exc.value.status_code == 409
+    assert '已存在' in exc.value.message
 
 
 def test_build_tree_hides_confidential_and_stubs_restricted(
