@@ -387,13 +387,13 @@ git commit -m "feat(frontend): 阶段八 Task4 重构分类页与内容卡片"
 - Create: `frontend/src/components/DataTable.vue`
 - Create: `frontend/src/components/RowDrawer.vue`
 
-- [ ] **Step 1: 工具栏**
+- [x] **Step 1: 工具栏**
 
 - 吸顶玻璃工具栏：表名、行数、权限、搜索、筛选、导入、导出、新增行；
 - 小屏折叠为“更多”菜单；
 - 按钮统一 40px 高、12px 圆角。
 
-- [ ] **Step 2: 数据表**
+- [x] **Step 2: 数据表**
 
 - 表头吸顶、行高 48px、斑马纹用 2% 蓝；
 - 数字列右对齐、`tabular-nums`；
@@ -401,19 +401,19 @@ git commit -m "feat(frontend): 阶段八 Task4 重构分类页与内容卡片"
 - 加载中用 `SkeletonBlock`，错误态显示重试按钮；
 - 行操作放右侧，hover 才显形。
 
-- [ ] **Step 3: 行编辑与冲突**
+- [x] **Step 3: 行编辑与冲突**
 
 - 新增/编辑改为右侧 `RowDrawer`，字段分组、必填标记、即时校验；
 - 409 冲突用玻璃 `ConfirmDialog`，提供“覆盖”与“重新加载”；
 - 删除行用危险确认，文案说明不可恢复。
 
-- [ ] **Step 4: 表设计器**
+- [x] **Step 4: 表设计器**
 
 - 左侧字段列表、右侧字段配置、顶部保存；
 - 类型变更时显示“可能丢失精度”的提示；
 - 保存成功后 toast，不弹 alert。
 
-- [ ] **Step 5: 验证**
+- [x] **Step 5: 验证**
 
 ```powershell
 cd frontend
@@ -422,7 +422,7 @@ npm run build
 
 Chrome 实测：4 行数据、筛选、编辑、冲突、导入导出入口。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add frontend/src/views/TableView.vue frontend/src/views/TableDesigner.vue frontend/src/components/DataTable.vue frontend/src/components/RowDrawer.vue
