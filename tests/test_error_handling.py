@@ -2,9 +2,12 @@
 
 import logging
 
+import pytest
+
 from backend.errors import ApiError
 
 
+@pytest.mark.allow_500
 def test_unhandled_exception_returns_request_id(client, login, make_user, app):
     """未捕获异常返回 500、中文提示与 X-Request-Id。"""
     admin = make_user('admin', role='admin')
@@ -19,6 +22,7 @@ def test_unhandled_exception_returns_request_id(client, login, make_user, app):
     assert payload['request_id'] == response.headers['X-Request-Id']
 
 
+@pytest.mark.allow_500
 def test_error_log_contains_user_and_path(
     client, login, make_user, app, caplog
 ):

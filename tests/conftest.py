@@ -179,10 +179,58 @@ def db_session(app):
             db.session = original_session
 
 
+class GuardedClient:
+    """
+    测试客户端包装：任何 500 响应默认判失败。
+
+    为什么需要它：`backend/errors.py` 的兜底会把未捕获异常转成 500 JSON，
+    测试若只断言业务字段就发现不了"接口在炸"。阶段十一复核 P11-009/P11-010
+    就是这类漏网。用例若**故意**验证 500 兜底，必须打 `@pytest.mark.allow_500`。
+
+    实现上用 `__getattr__` 透传，避免把 FlaskClient 的全部方法抄一遍。
+    """
+
+    def __init__(self, client, allow_500):
+        """保存底层客户端与是否允许 500。"""
+        self._client = client
+        self._allow_500 = allow_500
+
+    def _check(self, response):
+        """校验响应状态码，返回原响应以便链式调用。"""
+        if response.status_code == 500 and not self._allow_500:
+            body = response.get_data(as_text=True)[:2000]
+            raise AssertionError(
+                '接口返回 500（未捕获异常）：'
+                f'{response.request.path if response.request else "?"}'
+                + chr(10) + f'响应体：{body}'
+                + chr(10) + '如为故意验证 500 兜底，请给用例加 @pytest.mark.allow_500'
+            )
+        return response
+
+    def open(self, *args, **kwargs):
+        """透传 open 并校验状态码。"""
+        return self._check(self._client.open(*args, **kwargs))
+
+    def __getattr__(self, name):
+        """其余方法透传，并对返回响应的方法补校验。"""
+        attribute = getattr(self._client, name)
+        if not callable(attribute):
+            return attribute
+
+        def _wrapped(*args, **kwargs):
+            result = attribute(*args, **kwargs)
+            if hasattr(result, 'status_code'):
+                return self._check(result)
+            return result
+
+        return _wrapped
+
+
 @pytest.fixture()
-def client(app, db_session):
-    """测试客户端，与 db_session 共享同一事务。"""
-    return app.test_client()
+def client(app, db_session, request):
+    """测试客户端，与 db_session 共享同一事务；默认拦截 500 响应。"""
+    allow_500 = request.node.get_closest_marker('allow_500') is not None
+    return GuardedClient(app.test_client(), allow_500)
 
 
 @pytest.fixture()

@@ -298,7 +298,10 @@ def test_non_admin_cannot_create_root_table(client, login, make_user):
         'fields': [{'display_name': 'A', 'field_type': 'text'}],
     }, headers=headers)
 
-    assert response.status_code in (403, 400)
+    # 根层建表直接被参数校验拒绝（400），不是权限判定；此处断言精确状态码
+    # 与中文文案，避免 `in (403, 400)` 这种区间断言掩盖语义漂移。
+    assert response.status_code == 400
+    assert '分类' in response.get_json()['error']
 
 
 def test_purge_table_removes_attachment_files(

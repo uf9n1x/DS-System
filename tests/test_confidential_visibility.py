@@ -212,7 +212,9 @@ def test_confidential_ancestor_hides_recycle_batch(
 
     assert listing.status_code == 200
     assert listing.get_json()['total'] == 0
-    assert restore.status_code in (403, 404)
+    # Task4 定稿：保密不可见统一按“不存在”处理，必须是 404 而非 403
+    assert restore.status_code == 404
+    assert restore.get_json()['error'] == '回收站条目不存在'
 
 
 def _create_nested_secure_tree(client, admin_headers, name='继承保密'):

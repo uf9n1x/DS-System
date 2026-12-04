@@ -334,13 +334,46 @@ D-1 的影响：选 A 只改 `confidential_visible_ancestors` 一处（`access_r
 
 **风险:** 500 守卫可能让既有用例批量变红（说明此前有被掩盖的 500）——这正是目的；若出现，逐个定位修因，**禁止**给用例打 `allow_500` 了事（除 `test_error_handling.py` 两例）。
 
+**实测结果:** 全量 pytest **363 passed**（352 → 363，+11）；Vitest 37 passed；E2E 21 passed。
+
+**500 守卫落地方式:** `tests/conftest.py` 新增 `GuardedClient` 包装 `app.test_client()`，
+用 `__getattr__` 透传所有方法并对任何 `status_code == 500` 抛 `AssertionError`
+（带路径与响应体，提示可用 `@pytest.mark.allow_500`）；标记注册在 `pytest.ini`。
+`test_error_handling.py` 的 2 个验证 500 兜底的用例已加 `@pytest.mark.allow_500`。
+
+**守卫自证（一次性，已执行）:** 在 `routes/notifications.py:get_notifications` 首行
+插入 `raise RuntimeError('自证守卫：故意抛异常')` → `tests/test_notifications.py`
+立即 2 例失败并打印「接口返回 500（未捕获异常）」→ 恢复源码。**说明守卫真能抓住被掩盖的 500**。
+
+**守卫首轮全量结果:** 352 passed，**零新增 500**。即此前没有靠 500 掩盖的失败路径
+（此结论有边界：只在被测试实际触达的请求上成立）。
+
+**路由覆盖扫描（`tests/tools/route_coverage.py`）:**
+```
+API 路由总数: 64
+零测试引用: 0
+无状态断言: 0
+```
+已作为 `test_every_api_route_has_test_reference` 接入 pytest，零引用即红。
+
+**新增用例清单（11 例，`tests/test_route_coverage.py`）:**
+`test_logout_invalidates_token`、`test_logout_requires_token`、`test_my_requests_returns_only_own`、
+`test_pending_requests_admin_only`、`test_review_requires_approve_field`、
+`test_review_by_outsider_returns_403`、`test_review_twice_returns_409`、
+`test_notifications_read_all_marks_everything`、`test_notifications_read_all_is_idempotent`、
+`test_recycle_restore_endpoint_returns_404_for_hidden_batch`、`test_every_api_route_has_test_reference`。
+
+**2 处区间断言修正:**
+- `tests/test_tables_api.py:301`：`in (403, 400)` → 精确 `400` + 文案含"分类"（实测根层建表被参数校验拦下，非权限判定）；
+- `tests/test_confidential_visibility.py:215`：`in (403, 404)` → 精确 `404` + 文案「回收站条目不存在」。
+
 **bite-sized 步骤:**
-- [ ] 加 `allow_500` 标记机制 + client 守卫，先跑全量看暴露多少 500
-- [ ] 修因（不用标记绕过）
-- [ ] 补 5 路由用例
-- [ ] 改 2 处区间断言
-- [ ] 路由覆盖脚本落 `tests/tools/route_coverage.py` 并接入（可选 CI 前置）
-- [ ] 提交 `test(ops): Task6 路由覆盖补齐与 500 响应守卫`
+- [x] 加 `allow_500` 标记机制 + client 守卫，先跑全量看暴露多少 500（结果 0）
+- [x] 守卫自证（故意抛异常 → 用例红 → 恢复）
+- [x] 补 5 路由用例（实际 10 例 + 1 例扫描）
+- [x] 改 2 处区间断言为精确断言
+- [x] 路由覆盖脚本落 `tests/tools/route_coverage.py` 并接入 pytest
+- [x] 提交 `test(ops): Task6 路由覆盖补齐与 500 响应守卫`
 
 ---
 
