@@ -479,31 +479,31 @@ git commit -m "feat(frontend): 阶段八 Task6 重构文档阅读与版本页"
 - Modify: `frontend/src/views/NotificationsView.vue`
 - Modify: `frontend/src/views/SearchView.vue`
 
-- [ ] **Step 1: 统一管理页骨架**
+- [x] **Step 1: 统一管理页骨架**
 
 - `PageHeader` + 玻璃内容面板；
 - 列表用 `DataTable` 的只读模式；
 - 筛选器统一放左侧，主操作放右侧；
 - 分页统一样式与每页条数选择。
 
-- [ ] **Step 2: 用户与用户组**
+- [x] **Step 2: 用户与用户组**
 
 - 用户状态用彩色胶囊（待审核/正常/停用）；
 - 重置密码用确认弹层，成功后 toast 显示临时密码；
 - 用户组成员管理改为双栏穿梭框，不再用逗号分隔输入。
 
-- [ ] **Step 3: 审计与回收站**
+- [x] **Step 3: 审计与回收站**
 
 - 审计日志支持动作、用户、时间范围筛选；
 - 回收站显示批次卡片，恢复与彻底删除分级；
 - 彻底删除必须输入名称 + 危险色确认。
 
-- [ ] **Step 4: 通知与搜索**
+- [x] **Step 4: 通知与搜索**
 
 - 通知中心按未读/全部分组；
 - 搜索结果分组展示，命中词高亮，空结果给出建议。
 
-- [ ] **Step 5: 验证**
+- [x] **Step 5: 验证**
 
 ```powershell
 cd frontend
@@ -512,7 +512,7 @@ npm run build
 
 Chrome 实测：用户、组、审计、回收站、通知、搜索各一页。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add frontend/src/views/AdminUsersView.vue frontend/src/views/AdminGroupsView.vue frontend/src/views/AuditLogView.vue frontend/src/views/RecycleBinView.vue frontend/src/views/NotificationsView.vue frontend/src/views/SearchView.vue
