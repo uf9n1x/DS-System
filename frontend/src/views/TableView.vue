@@ -110,10 +110,23 @@
     />
 
     <div v-if="attachmentPanel.visible" class="attachment-overlay" @click.self="attachmentPanel.visible = false">
-      <div class="attachment-panel" role="dialog" aria-label="附件">
+      <div
+        ref="attachmentDialog"
+        class="attachment-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="附件"
+        tabindex="-1"
+      >
         <header class="attachment-panel__head">
           <h2>附件</h2>
-          <button type="button" class="attachment-panel__close" aria-label="关闭" @click="attachmentPanel.visible = false">
+          <button
+            type="button"
+            class="attachment-panel__close"
+            aria-label="关闭"
+            data-autofocus
+            @click="attachmentPanel.visible = false"
+          >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
@@ -159,6 +172,7 @@ import DataTable from '../components/DataTable.vue'
 import RowDrawer from '../components/RowDrawer.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ConflictDialog from '../components/ConflictDialog.vue'
+import { useFocusTrap } from '../composables/useFocusTrap'
 
 // 表数据页：分页、排序、筛选、行编辑、附件与导入导出
 const props = defineProps({ tableId: { type: String, required: true } })
@@ -168,6 +182,7 @@ const ui = useUiStore()
 const filterInputs = reactive({})
 const loadError = ref('')
 const moreOpen = ref(false)
+const attachmentDialog = ref(null)
 
 const editor = reactive({
   visible: false,
@@ -181,6 +196,13 @@ const attachmentPanel = reactive({
   field: null,
   items: [],
 })
+
+// 附件面板焦点管理：ESC 关闭并归还焦点
+useFocusTrap(
+  attachmentDialog,
+  computed(() => attachmentPanel.visible),
+  () => { attachmentPanel.visible = false },
+)
 
 const conflict = reactive({
   visible: false,
@@ -340,7 +362,9 @@ async function uploadAttachment(event) {
       attachmentPanel.field.id,
       file
     )
+    event.target.value = ''
     await openAttachments(attachmentPanel)
+    await store.loadRows(props.tableId)
   } catch (error) {
     ui.toast(errorMessage(error, '上传失败'), 'error')
   }
@@ -351,6 +375,7 @@ async function removeAttachment(item) {
   try {
     await tablesApi.deleteAttachment(props.tableId, attachmentPanel.row.id, item.id)
     await openAttachments(attachmentPanel)
+    await store.loadRows(props.tableId)
   } catch (error) {
     ui.toast(errorMessage(error), 'error')
   }

@@ -22,12 +22,6 @@ export const documentsApi = {
     form.append('file', file)
     return client.post(`/documents/${id}/versions`, form)
   },
-  // 下载地址
-  downloadUrl: (id, versionId) =>
-    `/api/documents/${id}/versions/${versionId}/download`,
-  // 预览地址
-  previewUrl: (id, versionId) =>
-    `/api/documents/${id}/versions/${versionId}/preview`,
   // 回滚
   rollback: (id, versionId) =>
     client.post(`/documents/${id}/versions/${versionId}/rollback`),

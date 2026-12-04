@@ -77,7 +77,7 @@ export function saveBlob(blob, filename) {
   document.body.appendChild(link)
   link.click()
   link.remove()
-  URL.revokeObjectURL(href)
+  setTimeout(() => URL.revokeObjectURL(href), 1000)
 }
 
 export default client

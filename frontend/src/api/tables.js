@@ -39,11 +39,6 @@ export const tablesApi = {
     form.append('allow_duplicates', String(allowDuplicates))
     return client.post(`/tables/${id}/rows/import`, form)
   },
-  // 导出地址（下载走浏览器）
-  exportUrl: (id, params) => {
-    const query = new URLSearchParams(params).toString()
-    return `/api/tables/${id}/export?${query}`
-  },
   // 带鉴权导出
   exportBlob: (id, params) => fetchBlob(`/api/tables/${id}/export`, params),
   // 行附件列表
