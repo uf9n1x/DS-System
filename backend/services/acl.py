@@ -189,9 +189,35 @@ def effective_permission_map(user, nodes, include_deleted=False):
     return result
 
 
+def _effective_permission_in_chain(direct, ids, node_id):
+    """
+    在已批量读取的直接授权上，计算链中某节点的有效权限。
+
+    口径：有效权限 = 该节点自身祖先链（含自身）上直接授权的最大值，
+    与 `effective_permission` 的“只增不减继承”一致。
+
+    Args:
+        direct: 节点 ID 到直接权限的映射，覆盖 ids 全部节点。
+        ids: 从根到目标节点的节点 ID 链。
+        node_id: 需要计算的节点 ID，必须出现在 ids 中。
+
+    Returns:
+        str | None: 有效权限；链上无任何授权时返回 None。
+    """
+    if node_id not in ids:
+        return None
+    position = ids.index(node_id)
+    return max_permission(*(direct.get(item) for item in ids[:position + 1]))
+
+
 def confidential_visible_ancestors(user, node):
     """
     返回节点祖先链（含自身）中用户没有 view 权限的保密节点 ID。
+
+    判定口径（阶段十二 D-1 定稿，2026-12-06）：保密节点按**有效权限**判定，
+    即用户对该保密节点或其任一祖先拥有 view 即可见；只有整条祖先链都没有
+    view 时才返回该保密节点 ID。不能退化为“只看该节点的直接授权”，否则会
+    误伤“从外层非保密分类继承 view”的合法用户。
 
     Args:
         user: 当前用户。
@@ -216,7 +242,7 @@ def confidential_visible_ancestors(user, node):
     direct = direct_permission_map(user.id, group_ids_for(user.id), ids)
     hidden = set()
     for node_id in confidential_ids:
-        permission = direct.get(node_id)
+        permission = _effective_permission_in_chain(direct, ids, node_id)
         if not permission_at_least(permission, 'view'):
             hidden.add(node_id)
     return hidden

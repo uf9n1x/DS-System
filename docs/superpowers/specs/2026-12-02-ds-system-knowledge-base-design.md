@@ -144,6 +144,8 @@
 
 - 节点字段 `is_confidential`，默认 `false`，仅 `manage` 权限者可修改；
 - 开启后，无 `view` 权限的用户**完全不可见**：不出现在树、搜索结果、访问申请入口；
+- 判定口径（阶段十二 D-1 定稿，2026-12-06）：保密节点按**有效权限**判定，即沿用 4.2 规则 1「只增不减继承」——用户对该保密节点或其任一祖先拥有 `view` 即可见；只有整条祖先链上都没有 `view` 时，才对用户按不存在处理（404）。禁止退化为“只看该保密节点的直接授权”。
+- 口径撤销条件：若将来改为“保密必须直接授权”，必须**同时**修改 `backend/services/acl.py:confidential_visible_ancestors`、`backend/services/nodes.py:build_tree`、`backend/services/acl_view.py:restricted_nodes`、`backend/services/access_requests.py:submit_request` 四处，并同步本节；不允许只改一处（阶段十一曾因两处口径不一致导致“树里可见、点开 404”）。
 - 保密状态变更写入审计日志。
 
 ### 4.4 访问申请

@@ -37,14 +37,15 @@
 | S5 数据与状态 | 不改业务库结构；仅 Wave A Task 4/7 会轻微改 API 契约（`page_size` 超限 400、principals 过滤），前端同步 | 复核报告 P11-011 / P11-012 |
 | S6 风险与回滚 | 每 Task 独立提交 + tag `v0.10-phase12`；高危操作（E2E 删库、附件清理）先加护栏再执行 | AGENTS.md 第五节 |
 
-**需要你签字的两处决策点（不签字则按推荐项执行，并在提交信息里注明"按计划推荐项"）:**
+**决策点定稿（2026-12-06，项目所有者选择「按推荐项」）:**
 
-1. **D-1 保密口径**（决定 P11-001 怎么修）
-   - 推荐 **A：按"有效权限"判定**——外层继承 `view` 的用户可见保密子树。理由：与规格 4.2 规则 1「只增不减继承」一致，且与现有树裁剪 `build_tree` 一致，改动最小。
-   - 备选 **B：保密必须直接授权**——改 `build_tree` 让树也隐藏，并把"保密=必须直接授权"写进规格 4.3。
-   - 影响：选 A 只改 `confidential_visible_ancestors` 一处；选 B 要改树、搜索、申请入口三处，且与规格 4.2 冲突需改规格。
-2. **D-2 二期先做哪一块**（决定 Wave B 排期，不影响 Wave A 开工）
-   - 推荐顺序：**B5 运维就绪（nssm + 恢复演练 + 审计保留）→ B1 搜索分词与性能 → B2 通知已读时间 → B3 文档预览升级**；B4 WebDAV、B7 移动端建议继续挂起。
+| 编号 | 决策 | 结论 |
+| --- | --- | --- |
+| D-1 | 保密口径 | **选 A：按「有效权限」判定**。外层继承 `view` 的用户可见保密子树；已写入 spec 4.3（含撒销条件）。 |
+| D-2 | 二期顺序 | **B5 运维就绪 → B1 搜索分词与性能 → B2 通知已读时间 → B3 文档预览升级**；B4 WebDAV / B6 容量 / B7 移动端继续挂起。 |
+| D-3 | 授权对象范围 | `/acl/principals` 只返回 `active` 且排除自己；给 `pending`/`disabled` 授权 → 400。 |
+
+D-1 的影响：选 A 只改 `confidential_visible_ancestors` 一处（`access_requests.submit_request`、`build_tree`、`restricted_nodes` 已是等价口径，由回归用例验证，不改代码）。
 
 ---
 
@@ -79,11 +80,10 @@
 - `backend/services/nodes.py:381-385`（树用 `effective_permission_map`）
 - 受同一口径影响：`backend/services/acl_view.py:restricted_nodes`、`backend/services/access_requests.py:submit_request`（用 `is_hidden_by_confidential`，按"存在保密祖先即隐藏"，与继承授权无关）
 
-**改动范围:** 先按 **D-1 决策**定口径；选 A 时：
-1. `confidential_visible_ancestors` 改为对每个保密祖先取其**有效权限**（其自身祖先链上直接授权最大值），不是只看该节点直接授权；
-2. 抽出 `effective_permission_map` 复用，避免逐节点查询（N+1）；
-3. `submit_request` 的保密判断同步改为"无有效权限且存在保密祖先 → 404"；
-4. `restricted_nodes` 保持"无有效权限 + 存在保密祖先 → 不列入受限列表"（当前已如此，回归确认即可）。
+**改动范围:** 按 **D-1=A（按有效权限判定）** 落地：
+1. `confidential_visible_ancestors` 对每个保密祖先取其**有效权限**（其自身祖先链上直接授权最大值），不是只看该节点直接授权；新增 `_effective_permission_in_chain` 复用已批量读取的 `direct` 映射，避免逐节点查询（N+1）；
+2. `access_requests.submit_request`、`nodes.build_tree`、`acl_view.restricted_nodes` 已是等价口径（已用 `effective_permission` / 有效权限映射），**不改代码**，由回归用例守住；
+3. spec 4.3 写入口径与撒销条件（已完成）。
 
 **验收标准:**
 1. 继承 `view` 的用户：`tree` 中出现的保密子树节点，`node_detail` / `children` / `table_detail` / `rows` / `document_detail` 全部 200（与树一致）。
@@ -93,19 +93,19 @@
 
 **需补测试（后端，`tests/test_confidential_visibility.py` 新增 4 例）:**
 - `test_confidential_ancestor_with_inherited_view_allows_subtree`
+- `test_inherited_view_allows_table_rows_and_document_download`
 - `test_tree_nodes_are_all_directly_openable`（树 → 详情一致性）
 - `test_confidential_ancestor_without_any_permission_still_404`（回归）
-- `test_inherited_view_allows_table_rows_and_document_download`
 
 **风险:** 口径放宽后，若有人依赖"保密节点必须直接授权"来做隔离，会看到原本看不到的子树 —— 所以必须先做 D-1 决策再动手，禁止边改边试。
 
 **bite-sized 步骤:**
-- [ ] 输出 D-1 决策结论（写进本文件与 spec 4.3）
-- [ ] 先写 4 个失败测试，确认现状红
-- [ ] 改 `confidential_visible_ancestors` 为有效权限口径 + 批量查询
-- [ ] 同步 `submit_request`
-- [ ] 跑 `tests/test_confidential_visibility.py` + `tests/test_acl*.py` + `tests/test_search_documents.py`
-- [ ] 跑全量 pytest，回写本 Task 复选框，提交 `fix(acl): Task1 保密可见性口径按有效权限统一`
+- [x] 输出 D-1 决策结论（已写入本文件与 spec 4.3）
+- [x] 先写 4 个失败测试，确认现状红（新增 3 例红、回归护栏 1 例绿）
+- [x] 改 `confidential_visible_ancestors` 为有效权限口径 + 复用批量直接授权映射
+- [x] 回归确认 `submit_request` / `build_tree` / `restricted_nodes` 口径等价（用例覆盖，不改代码）
+- [x] 跑 `tests/test_confidential_visibility.py`（9 passed）+ 关联套件（73 passed）
+- [x] 跑全量 pytest，回写本 Task 复选框，提交 `fix(acl): Task1 保密可见性口径按有效权限统一`
 
 ---
 

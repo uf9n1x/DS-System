@@ -213,3 +213,182 @@ def test_confidential_ancestor_hides_recycle_batch(
     assert listing.status_code == 200
     assert listing.get_json()['total'] == 0
     assert restore.status_code in (403, 404)
+
+
+def _create_nested_secure_tree(client, admin_headers, name='继承保密'):
+    """
+    构造“外层非保密分类 → 内层保密分类 → 资料表/文档”的三层结构。
+
+    用于验证“仅凭外层继承的 view 是否可见保密子树”（阶段十二 D-1 口径 A）。
+    """
+    outer = client.post('/api/nodes', json={
+        'parent_id': None,
+        'node_type': 'category',
+        'name': f'{name}-外层',
+    }, headers=admin_headers)
+    assert outer.status_code == 201, outer.get_json()
+    outer_node = outer.get_json()['node']
+
+    inner = client.post('/api/nodes', json={
+        'parent_id': outer_node['id'],
+        'node_type': 'category',
+        'name': f'{name}-保密内层',
+        'is_confidential': True,
+    }, headers=admin_headers)
+    assert inner.status_code == 201, inner.get_json()
+    inner_node = inner.get_json()['node']
+
+    table = client.post('/api/tables', json={
+        'parent_id': inner_node['id'],
+        'display_name': f'{name}-资料表',
+        'fields': [
+            {'display_name': '姓名', 'field_type': 'text'},
+            {'display_name': '数量', 'field_type': 'int'},
+        ],
+    }, headers=admin_headers)
+    assert table.status_code == 201, table.get_json()
+    table_meta = table.get_json()['table']
+
+    row = client.post(f"/api/tables/{table_meta['id']}/rows", json={
+        'values': {'f_1': '继承可见行', 'f_2': 2},
+    }, headers=admin_headers)
+    assert row.status_code == 201, row.get_json()
+
+    document = client.post('/api/documents', data={
+        'parent_id': str(inner_node['id']),
+        'title': f'{name}-文档',
+        'file': (BytesIO('继承可见正文'.encode()), '继承可见.txt'),
+    }, headers=admin_headers, content_type='multipart/form-data')
+    assert document.status_code == 201, document.get_json()
+
+    return {
+        'outer': outer_node,
+        'inner': inner_node,
+        'table': table_meta,
+        'row': row.get_json()['row'],
+        'document': document.get_json()['document'],
+    }
+
+
+def _grant_node_view(client, admin_headers, node_id, user_id):
+    """给指定节点授予用户 view。"""
+    response = client.post(f'/api/nodes/{node_id}/acl', json={
+        'principal_type': 'user',
+        'principal_id': user_id,
+        'permission': 'view',
+    }, headers=admin_headers)
+    assert response.status_code == 201, response.get_json()
+
+
+def test_confidential_ancestor_with_inherited_view_allows_subtree(
+    client, login, make_user
+):
+    """仅从外层非保密分类继承 view 的用户，必须能看到保密子树（D-1 口径 A）。"""
+    admin = make_user('admin', role='admin')
+    user = make_user('bob')
+    admin_headers = login(admin)
+    tree = _create_nested_secure_tree(client, admin_headers)
+    _grant_node_view(client, admin_headers, tree['outer']['id'], user.id)
+
+    headers = login(user)
+    detail = client.get(f"/api/nodes/{tree['inner']['id']}", headers=headers)
+    children = client.get(
+        f"/api/nodes/{tree['outer']['id']}/children", headers=headers
+    )
+
+    assert detail.status_code == 200, detail.get_json()
+    assert detail.get_json()['node']['permission'] == 'view'
+    assert children.status_code == 200
+    names = [item['name'] for item in children.get_json()['children']]
+    assert tree['inner']['name'] in names
+
+
+def test_inherited_view_allows_table_rows_and_document_download(
+    client, login, make_user
+):
+    """继承 view 后，保密子树内的表、行、导出与文档下载都可用。"""
+    admin = make_user('admin', role='admin')
+    user = make_user('bob')
+    admin_headers = login(admin)
+    tree = _create_nested_secure_tree(client, admin_headers)
+    _grant_node_view(client, admin_headers, tree['outer']['id'], user.id)
+
+    headers = login(user)
+    table = client.get(f"/api/tables/{tree['table']['id']}", headers=headers)
+    rows = client.get(
+        f"/api/tables/{tree['table']['id']}/rows", headers=headers
+    )
+    export = client.get(
+        f"/api/tables/{tree['table']['id']}/export?format=csv", headers=headers
+    )
+    document = tree['document']
+    version_id = document['versions'][0]['id']
+    doc_detail = client.get(f"/api/documents/{document['id']}", headers=headers)
+    download = client.get(
+        f"/api/documents/{document['id']}/versions/{version_id}/download",
+        headers=headers,
+    )
+
+    assert table.status_code == 200, table.get_json()
+    assert rows.status_code == 200, rows.get_json()
+    assert rows.get_json()['rows'][0]['f_1'] == '继承可见行'
+    assert export.status_code == 200
+    assert doc_detail.status_code == 200, doc_detail.get_json()
+    assert download.status_code == 200
+    assert download.get_data().decode() == '继承可见正文'
+
+
+def test_tree_nodes_are_all_directly_openable(client, login, make_user):
+    """树里能看到的每个节点，详情接口都必须能打开（树与门控口径一致）。"""
+    admin = make_user('admin', role='admin')
+    user = make_user('bob')
+    admin_headers = login(admin)
+    tree = _create_nested_secure_tree(client, admin_headers)
+    _grant_node_view(client, admin_headers, tree['outer']['id'], user.id)
+
+    headers = login(user)
+    response = client.get('/api/nodes/tree', headers=headers)
+    assert response.status_code == 200
+
+    seen = []
+
+    def walk(items):
+        for item in items:
+            seen.append(item)
+            walk(item.get('children') or [])
+
+    walk(response.get_json()['tree'])
+    assert seen, '树不应为空'
+
+    for item in seen:
+        detail = client.get(f"/api/nodes/{item['id']}", headers=headers)
+        assert detail.status_code == 200, item['name']
+        assert detail.get_json()['node']['restricted'] is False, item['name']
+
+
+def test_confidential_ancestor_without_any_permission_still_404(
+    client, login, make_user
+):
+    """完全无授权的用户，保密子树仍必须全部 404（D-1 口径 A 的回归护栏）。"""
+    admin = make_user('admin', role='admin')
+    user = make_user('bob')
+    admin_headers = login(admin)
+    tree = _create_nested_secure_tree(client, admin_headers)
+
+    headers = login(user)
+    detail = client.get(f"/api/nodes/{tree['inner']['id']}", headers=headers)
+    table = client.get(f"/api/tables/{tree['table']['id']}", headers=headers)
+    document = client.get(f"/api/documents/{tree['document']['id']}", headers=headers)
+    access_request = client.post(
+        f"/api/nodes/{tree['inner']['id']}/access-requests",
+        json={'reason': '想申请保密内层'},
+        headers=headers,
+    )
+
+    assert detail.status_code == 404
+    assert detail.get_json()['error'] == '节点不存在'
+    assert table.status_code == 404
+    assert table.get_json()['error'] == '资料表不存在'
+    assert document.status_code == 404
+    assert document.get_json()['error'] == '文档不存在'
+    assert access_request.status_code == 404
