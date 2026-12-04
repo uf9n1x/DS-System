@@ -438,20 +438,20 @@ git commit -m "feat(frontend): 阶段八 Task5 重构资料表页与行编辑"
 - Create: `frontend/src/components/VersionTimeline.vue`
 - Create: `frontend/src/components/DocumentReader.vue`
 
-- [ ] **Step 1: 阅读布局**
+- [x] **Step 1: 阅读布局**
 
 - 左侧 70% 阅读区、右侧 30% 版本时间线；
 - 阅读区最大宽度 78ch，行高 1.8；
 - Markdown 文本直接编辑时切换为“编辑模式”，保存按钮固定底部；
 - 预览图与 PDF 用玻璃容器包住，避免白底突兀。
 
-- [ ] **Step 2: 版本时间线**
+- [x] **Step 2: 版本时间线**
 
 - 当前版本高亮，历史版本按时间倒序；
 - 每项显示版本号、时间、文件大小、抽取状态；
 - 回滚操作用确认弹层，说明会生成新版本。
 
-- [ ] **Step 3: 验证**
+- [x] **Step 3: 验证**
 
 ```powershell
 cd frontend
@@ -460,7 +460,7 @@ npm run build
 
 Chrome 实测：打开文档、编辑保存、上传版本、回滚确认。
 
-- [ ] **Step 4: 提交**
+- [x] **Step 4: 提交**
 
 ```powershell
 git add frontend/src/views/DocumentView.vue frontend/src/components/VersionTimeline.vue frontend/src/components/DocumentReader.vue
