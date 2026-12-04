@@ -613,7 +613,7 @@ git commit -m "feat(frontend): 阶段八 Task9 完成四档响应式适配"
 - Modify: `frontend/e2e/smoke.spec.js`
 - Create: `docs/superpowers/reviews/2026-12-03-phase8-visual-qa.md`
 
-- [ ] **Step 1: 反 AI 味清单**
+- [x] **Step 1: 反 AI 味清单**
 
 逐项检查：
 
@@ -628,7 +628,7 @@ git commit -m "feat(frontend): 阶段八 Task9 完成四档响应式适配"
 | 7 | 层次 | 有光雾、噪点、玻璃高光，不是纯色平铺 |
 | 8 | 可访问性 | 对比度、焦点圈、键盘操作全部通过 |
 
-- [ ] **Step 2: 截图清单**
+- [x] **Step 2: 截图清单**
 
 至少保留：
 
@@ -639,7 +639,7 @@ git commit -m "feat(frontend): 阶段八 Task9 完成四档响应式适配"
 - 回收站；
 - 390px 移动端分类页。
 
-- [ ] **Step 3: 回归**
+- [x] **Step 3: 回归**
 
 ```powershell
 cd frontend
@@ -652,7 +652,7 @@ cd ..
 
 预期：单元测试、E2E、构建、后端全量全部通过。
 
-- [ ] **Step 4: 提交**
+- [x] **Step 4: 提交**
 
 ```powershell
 git add frontend/e2e/smoke.spec.js docs/superpowers/reviews/2026-12-03-phase8-visual-qa.md
@@ -664,10 +664,10 @@ git commit -m "feat(frontend): 阶段八 Task10 完成视觉验收与回归"
 
 ## 阶段八验收
 
-- [ ] 登录、分类、表格、文档、管理、回收站、搜索全部使用新设计系统
-- [ ] 蓝白径向光雾 + 毛玻璃外壳，不是模板线性渐变
-- [ ] 字体为 Manrope + Noto Sans SC + JetBrains Mono
-- [ ] 所有页面有加载、空、错误、禁用、悬停、聚焦状态
+- [x] 登录、分类、表格、文档、管理、回收站、搜索全部使用新设计系统
+- [x] 蓝白径向光雾 + 毛玻璃外壳，不是模板线性渐变
+- [x] 字体为 Manrope + Noto Sans SC + JetBrains Mono
+- [x] 所有页面有加载、空、错误、禁用、悬停、聚焦状态
 - [ ] 无原生 `window.alert/confirm/prompt`
 - [ ] 1440 / 1024 / 768 / 390 四档截图通过
 - [ ] 对比度与键盘操作通过
