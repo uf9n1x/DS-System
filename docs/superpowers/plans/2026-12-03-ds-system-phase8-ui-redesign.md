@@ -342,26 +342,26 @@ git commit -m "feat(frontend): 阶段八 Task3 重构登录注册与改密页"
 - Create: `frontend/src/components/ContentCard.vue`
 - Modify: `frontend/src/components/EmptyState.vue`
 
-- [ ] **Step 1: 页面头部**
+- [x] **Step 1: 页面头部**
 
 - 标题 32px + 分类路径；
 - 右侧操作按钮分主次：主按钮“新建资料表”，次按钮“新建子分类 / 上传文档 / 授权”；
 - 权限徽标用玻璃胶囊，不用绿色文字裸露。
 
-- [ ] **Step 2: 内容卡片**
+- [x] **Step 2: 内容卡片**
 
 - 分类、资料表、文档用同一 `ContentCard`，但类型色不同：分类冰蓝、表电光蓝、文档青色；
 - 卡片左侧 40px 类型图标，右侧权限与更新时间；
 - hover 时上浮 2px + 边缘光，不用大面积阴影；
 - 空状态包含一句行动建议与主按钮。
 
-- [ ] **Step 3: 筛选与新建向导**
+- [x] **Step 3: 筛选与新建向导**
 
 - 顶部用 `SegmentedControl`（全部 / 分类 / 表 / 文档）；
 - 建表向导改为右侧抽屉，分“基本信息 / 字段设计 / 预览”三步；
 - 字段行支持上移、下移、删除，选项字段用标签输入。
 
-- [ ] **Step 4: 验证**
+- [x] **Step 4: 验证**
 
 ```powershell
 cd frontend
@@ -370,7 +370,7 @@ npm run build
 
 Chrome 实测：进入分类、切换筛选、建表向导、受保护分类。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```powershell
 git add frontend/src/views/CategoryView.vue frontend/src/components/ContentCard.vue frontend/src/components/EmptyState.vue
