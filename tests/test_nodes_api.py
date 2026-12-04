@@ -344,7 +344,12 @@ def test_manage_user_can_list_grant_principals(client, login, make_user):
     group_names = {item['name'] for item in payload['groups']}
     assert target.username in user_names
     assert '授权主体组' in group_names
-    assert all(set(item) == {'id', 'name'} for item in payload['users'])
+    # Task7 起用户项额外带 status（供前端展示/自检），组仍只有 id 与 name
+    assert all(set(item) == {'id', 'name', 'status'} for item in payload['users'])
+    assert all(set(item) == {'id', 'name'} for item in payload['groups'])
+    assert payload['total'] >= 1
+    assert payload['page'] == 1
+    assert payload['page_size'] == 20
 
 
 def test_acl_panel_principals_requires_manage(client, login, make_user):

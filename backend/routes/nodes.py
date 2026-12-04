@@ -81,10 +81,16 @@ def acl_panel_endpoint(node_id):
 )
 @jwt_required()
 def acl_principals_endpoint(node_id):
-    """返回 manage 用户可选择的授权主体。"""
+    """返回 manage 用户可选择的授权主体（active、排除自己、支持搜索与分页）。"""
     user = get_current_user()
     node = get_node(node_id)
-    return jsonify(grant_principals(user, node)), 200
+    return jsonify(grant_principals(
+        user,
+        node,
+        q=request.args.get('q'),
+        page=request.args.get('page', 1),
+        page_size=request.args.get('page_size', 20),
+    )), 200
 
 
 @bp.route('/<int:node_id>', methods=['GET'], strict_slashes=False)
@@ -276,6 +282,9 @@ def grant_acl(node_id):
         principal = db.session.get(User, principal_id)
         if principal is None:
             raise ApiError('用户不存在', 404)
+        # D-3 定稿：未启用账号不可被授权，否则会出现"授权了却登不进来"的悬空 ACL
+        if principal.status != 'active':
+            raise ApiError('该账号尚未启用，无法授权')
     else:
         principal = db.session.get(UserGroup, principal_id)
         if principal is None:

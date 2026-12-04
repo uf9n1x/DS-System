@@ -54,6 +54,13 @@
           <option value="user">用户</option>
           <option value="group">用户组</option>
         </select>
+        <input
+          v-model="keyword"
+          class="input flex-1"
+          type="search"
+          placeholder="搜索用户名"
+          aria-label="搜索授权对象"
+        />
         <select v-model="draft.principal_id" class="input flex-1">
           <option :value="null">选择对象</option>
           <option v-for="item in principals" :key="item.id" :value="item.id">
@@ -67,12 +74,15 @@
         </select>
         <button class="btn-primary" @click="grant">授权</button>
       </div>
+      <p v-if="!keyword && principalsTotal > principals.length" class="mt-1 text-xs text-slate-400">
+        共 {{ principalsTotal }} 个可选对象，继续输入以搜索
+      </p>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { nodesApi } from '../api/nodes'
 import { errorMessage } from '../api/client'
 import { useUiStore } from '../store/ui'
@@ -84,6 +94,8 @@ const ui = useUiStore()
 const panel = ref(null)
 const users = ref([])
 const groups = ref([])
+const keyword = ref('')
+const principalsTotal = ref(0)
 const draft = reactive({ principal_type: 'user', principal_id: null, permission: 'view' })
 
 const principals = computed(() =>
@@ -92,18 +104,38 @@ const principals = computed(() =>
     : groups.value.map((item) => ({ id: item.id, name: item.name }))
 )
 
+// 加载可选主体：只取 active 且排除自己，默认前 20 条，输入关键词后远程搜索
+async function loadPrincipals() {
+  const params = { page: 1, page_size: 20 }
+  if (keyword.value.trim()) params.q = keyword.value.trim()
+  const response = await nodesApi.aclPrincipals(props.nodeId, params)
+  users.value = response.data.users
+  groups.value = response.data.groups
+  principalsTotal.value = response.data.total ?? response.data.users.length
+}
+
 // 加载面板与可选主体
 async function load() {
   try {
     const response = await nodesApi.aclPanel(props.nodeId)
     panel.value = response.data.panel
-    const principalsResponse = await nodesApi.aclPrincipals(props.nodeId)
-    users.value = principalsResponse.data.users
-    groups.value = principalsResponse.data.groups
+    await loadPrincipals()
   } catch (error) {
     ui.toast(errorMessage(error, '加载授权面板失败'), 'error')
   }
 }
+
+// 关键词输入防抖 300ms，避免每敲一个字母就打一次接口
+let searchTimer = null
+watch(keyword, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    draft.principal_id = null
+    loadPrincipals().catch((error) => {
+      ui.toast(errorMessage(error, '搜索授权对象失败'), 'error')
+    })
+  }, 300)
+})
 
 // 新增或更新授权
 async function grant() {

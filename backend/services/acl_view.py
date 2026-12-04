@@ -1,6 +1,7 @@
 """授权面板与继承解释。"""
 
 from ..errors import ApiError
+from ..utils.params import parse_positive_int
 from ..extensions import db
 from ..models.acl import NodeAcl
 from ..models.node import Node
@@ -162,29 +163,62 @@ def acl_panel(user, node):
     }
 
 
-def grant_principals(user, node):
+def grant_principals(user, node, q=None, page=1, page_size=20):
     """
     返回可授权主体精简列表，供 manage 用户在授权面板选择。
+
+    收敛口径（阶段十二 Task7 / P11-012 / D-3）：
+    - 用户只返回 `status='active'`，且排除调用者自己（自授权无意义，
+      且会让"谁授的权"审计失真）；
+    - 支持 `q` 模糊匹配用户名/组名，避免一次性把全库用户推给前端；
+    - 支持分页，默认 20、上限 100，超限返回 400（与 Task4 口径一致）。
 
     Args:
         user: 当前用户。
         node: 目标节点。
+        q: 关键词，按用户名/组名模糊匹配（大小写不敏感）。
+        page: 页码，从 1 开始。
+        page_size: 每页条数。
 
     Returns:
-        dict: users 与 groups，均只含 id 与 name。
+        dict: users / groups / total / page / page_size。
     """
     assert_node_visible(user, node, 'manage')
-    users = User.query.order_by(User.id.asc()).all()
-    groups = UserGroup.query.order_by(UserGroup.id.asc()).all()
+    page = parse_positive_int(page, 'page')
+    page_size = parse_positive_int(
+        page_size, 'page_size', 20, 100, strict_max=True
+    )
+
+    user_query = User.query.filter(
+        User.status == 'active', User.id != user.id
+    )
+    group_query = UserGroup.query
+    keyword = (q or '').strip()
+    if keyword:
+        like = f'%{keyword}%'
+        user_query = user_query.filter(User.username.like(like))
+        group_query = group_query.filter(UserGroup.name.like(like))
+
+    total = user_query.count()
+    users = (
+        user_query.order_by(User.username.asc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    groups = group_query.order_by(UserGroup.name.asc()).limit(page_size).all()
     return {
         'users': [
-            {'id': item.id, 'name': item.username}
+            {'id': item.id, 'name': item.username, 'status': item.status}
             for item in users
         ],
         'groups': [
             {'id': item.id, 'name': item.name}
             for item in groups
         ],
+        'total': total,
+        'page': page,
+        'page_size': page_size,
     }
 
 

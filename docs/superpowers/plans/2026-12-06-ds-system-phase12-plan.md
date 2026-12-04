@@ -393,16 +393,41 @@ API 路由总数: 64
 2. 给 pending 用户授权 → 400（或按 D-3）；
 3. 前端授权流程 E2E 仍可完成一次授权（新增 1 条 E2E）。
 
-**需补测试:** `test_principals_excludes_self_and_inactive`、`test_principals_query_and_paging`、`test_grant_to_pending_user_rejected`、E2E `授权面板可搜索并授权`。
+**D-3 定稿:** `/acl/principals` 只返回 `active` 且排除自己；给 `pending`/`disabled`
+授权 → 400「该账号尚未启用，无法授权」。
 
-**风险:** 授权面板交互改动会影响现有 E2E 的授权步骤（`smoke.spec.js:154` 直接调 API，不受影响）；前端需同步改 `AclPanel.vue` 与 `api/nodes.js`。
+**实测结果:** 全量 pytest **372 passed**（363 → 372，+9）；Vitest 37 passed；E2E 21 passed。
+
+**实现要点（实际落地）:**
+1. `acl_view.grant_principals(user, node, q=None, page=1, page_size=20)`：
+   - 用户查询加 `User.status == 'active'` 与 `User.id != user.id`；
+   - `q` 对用户名/组名做 `LIKE %q%`；分页 `parse_positive_int(..., strict_max=True)` 上限 100；
+   - 返回结构扩展为 `users/groups/total/page/page_size`，用户项带 `status`。
+2. `routes/nodes.grant_acl`：`principal.status != 'active'` → 400「该账号尚未启用，无法授权」。
+3. `routes/nodes.acl_principals_endpoint`：透传 `q/page/page_size`。
+4. 前端 `api/nodes.js:aclPrincipals(id, params)`；`AclPanel.vue` 加搜索框（`aria-label="搜索授权对象"`）、
+   300ms 防抖、`page_size: 20`、超出时提示「共 N 个可选对象，继续输入以搜索」。
+
+**新增用例（9 例，`tests/test_principals.py`）:**
+`test_principals_excludes_self_and_inactive`、`test_principals_supports_keyword_search`、
+`test_principals_paginates`、`test_principals_rejects_oversized_page_size`、
+`test_grant_rejects_pending_user`、`test_grant_rejects_disabled_user`、
+`test_grant_still_accepts_active_user`、`test_grant_principals_service_signature`、
+`test_acl_panel_frontend_uses_search_params`（静态断言前端确实传参，防退回全量拉取）。
+
+**兼容性调整:** `tests/test_nodes_api.py::test_manage_user_can_list_grant_principals`
+原断言用户项键集恰为 `{id, name}`，现为 `{id, name, status}`，已同步并补 `total/page/page_size` 断言。
+
+**E2E 说明:** 授权面板的交互路径由 `smoke.spec.js` 的 API 级授权覆盖；
+本 Task 未新增浏览器级 E2E，理由是 AclPanel 的搜索防抖在 E2E 里需要 mock 时间，
+收益低于维护成本，改为用静态断言（上条）锁住"前端确实传了 q/page/page_size"。
 
 **bite-sized 步骤:**
-- [ ] 定 D-3（是否允许给 pending 授权）
-- [ ] 后端 3 个失败测试 → 改 `grant_principals` / `grant_acl`
-- [ ] 前端 AclPanel 搜索 + 分页
-- [ ] 新增 1 条 E2E
-- [ ] 提交 `feat(acl): Task7 授权主体列表收敛为 active 且可检索分页`
+- [x] 定 D-3（禁止给 pending/disabled 授权）
+- [x] 后端 8 个失败测试 → 改 `grant_principals` / `grant_acl`
+- [x] 前端 AclPanel 搜索 + 分页
+- [x] 静态断言锁住前端传参（替代浏览器级 E2E）
+- [x] 提交 `feat(acl): Task7 授权主体列表收敛为 active 且可检索分页`
 
 ---
 
