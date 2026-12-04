@@ -6,7 +6,7 @@
         <span v-if="store.document?.permission" class="document__badge">{{ permissionLabel }}</span>
       </div>
       <div class="document__actions">
-        <a class="button pressable button--primary" :href="downloadUrl" target="_blank" rel="noopener">下载</a>
+        <button type="button" class="button pressable button--primary" @click="downloadCurrent">下载</button>
         <button type="button" class="button pressable button--ghost" @click="uploadVersion">新版本</button>
         <button
           type="button"
@@ -49,7 +49,7 @@
         :document="store.document"
         :version="currentVersion"
         :preview-url="previewUrl"
-        :download-url="downloadUrl"
+        @download="downloadCurrent"
         @save="saveContent"
       />
       <VersionTimeline
@@ -59,6 +59,7 @@
         :can-manage="canManage"
         @select="store.selectVersion"
         @rollback="rollback"
+        @download="downloadVersion"
       />
     </div>
   </div>
@@ -68,7 +69,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { documentsApi } from '../api/documents'
-import { errorMessage } from '../api/client'
+import { errorMessage, saveBlob } from '../api/client'
 import { useDocumentStore } from '../store/document'
 import { useTreeStore } from '../store/tree'
 import { useUiStore } from '../store/ui'
@@ -97,21 +98,43 @@ const permissionLabel = computed(() => ({
   edit: '可编辑',
   manage: '可管理',
 }[store.document?.permission] || ''))
-const previewUrl = computed(() =>
-  documentsApi.previewUrl(props.documentId, currentVersion.value?.id)
-)
-const downloadUrl = computed(() =>
-  documentsApi.downloadUrl(props.documentId, currentVersion.value?.id)
-)
+const previewUrl = ref('')
+let previewObjectUrl = ''
 
 // 加载文档
 async function load() {
   try {
     await store.load(props.documentId)
+    await refreshPreview()
   } catch (error) {
     ui.toast(errorMessage(error, '加载文档失败'), 'error')
   }
 }
+
+// 预览同样需要鉴权，取回 Blob 后转成本地 URL
+async function refreshPreview() {
+  releasePreview()
+  if (!currentVersion.value?.id) return
+  try {
+    const blob = await documentsApi.previewBlob(
+      props.documentId, currentVersion.value.id
+    )
+    previewObjectUrl = URL.createObjectURL(blob)
+    previewUrl.value = previewObjectUrl
+  } catch {
+    previewUrl.value = ''
+  }
+}
+
+// 释放上一个预览地址，避免内存泄漏
+function releasePreview() {
+  if (previewObjectUrl) {
+    URL.revokeObjectURL(previewObjectUrl)
+    previewObjectUrl = ''
+  }
+}
+
+watch(() => store.selectedVersionId, refreshPreview)
 
 // 上传新版本
 function uploadVersion() {
@@ -133,6 +156,22 @@ function uploadVersion() {
     }
   }
   input.click()
+}
+
+// 下载当前版本
+async function downloadCurrent() {
+  await downloadVersion(currentVersion.value)
+}
+
+// 下载指定版本
+async function downloadVersion(version) {
+  if (!version?.id) return
+  try {
+    const blob = await documentsApi.downloadBlob(props.documentId, version.id)
+    saveBlob(blob, version.filename || 'download')
+  } catch (error) {
+    ui.toast(errorMessage(error, '下载失败'), 'error')
+  }
 }
 
 // 内置编辑保存
@@ -214,7 +253,10 @@ onMounted(() => {
   document.addEventListener('click', onDocumentClick)
   load()
 })
-onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
+  releasePreview()
+})
 </script>
 
 <style scoped>

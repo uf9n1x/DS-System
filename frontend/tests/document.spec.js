@@ -33,7 +33,7 @@ describe('document components', () => {
     expect(wrapper.emitted('save')[0]).toEqual(['第二版正文'])
   })
 
-  it('reader shows download fallback for unsupported types', () => {
+  it('reader shows download fallback for unsupported types', async () => {
     const wrapper = mount(DocumentReader, {
       props: {
         document: { can_edit_text: false },
@@ -44,7 +44,8 @@ describe('document components', () => {
       },
     })
     expect(wrapper.text()).toContain('不支持在线预览')
-    expect(wrapper.get('a').attributes('href')).toBe('/download')
+    await wrapper.get('[class="reader__download"]').trigger('click')
+    expect(wrapper.emitted('download')).toHaveLength(1)
   })
 
   it('timeline highlights current version and emits rollback', async () => {

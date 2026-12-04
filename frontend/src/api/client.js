@@ -46,4 +46,38 @@ export function errorMessage(error, fallback = '操作失败') {
   return error?.response?.data?.error || fallback
 }
 
+/**
+ * 以带鉴权的方式请求二进制资源。
+ *
+ * 浏览器直接打开 /api 链接不会携带 Authorization 头，
+ * 因此下载与预览必须先经 axios 取回 Blob，再转成本地 URL。
+ *
+ * @param {string} url 以 /api 开头的后端地址
+ * @param {object} [params] 查询参数
+ * @returns {Promise<Blob>} 二进制内容
+ */
+export async function fetchBlob(url, params) {
+  const path = url.replace(/^\/api/, '')
+  const response = await client.get(path, { params, responseType: 'blob' })
+  return response.data
+}
+
+/**
+ * 触发浏览器下载一个已取回的 Blob。
+ *
+ * @param {Blob} blob 二进制内容
+ * @param {string} filename 保存文件名
+ * @returns {void}
+ */
+export function saveBlob(blob, filename) {
+  const href = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = href
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(href)
+}
+
 export default client

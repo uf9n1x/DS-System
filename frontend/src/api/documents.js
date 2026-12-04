@@ -1,4 +1,4 @@
-import client from './client'
+import client, { fetchBlob } from './client'
 
 export const documentsApi = {
   // 新建文档 + 首个版本
@@ -31,6 +31,12 @@ export const documentsApi = {
   // 回滚
   rollback: (id, versionId) =>
     client.post(`/documents/${id}/versions/${versionId}/rollback`),
+  // 带鉴权下载指定版本
+  downloadBlob: (id, versionId) =>
+    fetchBlob(`/api/documents/${id}/versions/${versionId}/download`),
+  // 带鉴权预览指定版本
+  previewBlob: (id, versionId) =>
+    fetchBlob(`/api/documents/${id}/versions/${versionId}/preview`),
   // 内置编辑保存
   saveContent: (id, content) =>
     client.put(`/documents/${id}/content`, { content }),

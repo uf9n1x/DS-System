@@ -29,7 +29,7 @@
       <pre v-else class="reader__prose">{{ modelValue || '—' }}</pre>
     </div>
     <EmptyState v-else text="该类型不支持在线预览">
-      <a class="reader__download" :href="downloadUrl" target="_blank" rel="noopener">下载</a>
+      <button type="button" class="reader__download" @click="$emit('download')">下载</button>
     </EmptyState>
 
     <footer v-if="editing" class="reader__foot">
@@ -49,9 +49,8 @@ const props = defineProps({
   version: { type: Object, default: null },
   modelValue: { type: String, default: '' },
   previewUrl: { type: String, default: '' },
-  downloadUrl: { type: String, default: '' },
 })
-const emit = defineEmits(['update:modelValue', 'save'])
+const emit = defineEmits(['update:modelValue', 'save', 'download'])
 
 const editing = ref(false)
 const draft = ref('')

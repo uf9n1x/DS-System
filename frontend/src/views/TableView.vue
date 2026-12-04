@@ -149,7 +149,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { tablesApi } from '../api/tables'
-import { errorMessage } from '../api/client'
+import { errorMessage, saveBlob } from '../api/client'
 import { useTableStore } from '../store/table'
 import { useUiStore } from '../store/ui'
 import DataTable from '../components/DataTable.vue'
@@ -379,14 +379,20 @@ async function onImport(event) {
   }
 }
 
-// 导出数据
-function exportData(includeAttachments) {
+// 导出数据：先带鉴权取回 Blob，再触发本地下载
+async function exportData(includeAttachments) {
   const params = { format: 'xlsx' }
   if (includeAttachments) params.include_attachments = 'true'
   if (store.sortBy) params.sort_by = store.sortBy
   params.sort_dir = store.sortDir
   Object.assign(params, store.filters)
-  window.open(tablesApi.exportUrl(props.tableId, params), '_blank')
+  try {
+    const blob = await tablesApi.exportBlob(props.tableId, params)
+    const name = `${store.meta?.display_name || '资料表'}.xlsx`
+    saveBlob(blob, name)
+  } catch (error) {
+    ui.toast(errorMessage(error, '导出失败'), 'error')
+  }
 }
 
 // 跳转字段设计

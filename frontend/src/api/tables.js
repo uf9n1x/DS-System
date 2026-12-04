@@ -1,4 +1,4 @@
-import client from './client'
+import client, { fetchBlob } from './client'
 
 export const tablesApi = {
   // 字段设计器建表
@@ -44,6 +44,8 @@ export const tablesApi = {
     const query = new URLSearchParams(params).toString()
     return `/api/tables/${id}/export?${query}`
   },
+  // 带鉴权导出
+  exportBlob: (id, params) => fetchBlob(`/api/tables/${id}/export`, params),
   // 行附件列表
   attachments: (id, rowId) =>
     client.get(`/tables/${id}/rows/${rowId}/attachments`),

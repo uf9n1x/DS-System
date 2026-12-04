@@ -200,6 +200,18 @@ test('文档可编辑保存并生成新版本', async ({ page }) => {
   await expect(page.getByText('E2E 文档正文（已编辑）')).toBeVisible()
 })
 
+test('文档下载走带鉴权的 Blob 请求', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto(`/document/${state.documentId}`)
+  const request = page.waitForRequest((item) => (
+    item.url().includes('/download') && item.method() === 'GET'
+  ))
+  await page.getByRole('button', { name: '下载', exact: true }).first().click()
+  const sent = await request
+  expect(sent.headers().authorization).toMatch(/^Bearer /)
+  await expect(page.getByText('下载失败')).toHaveCount(0)
+})
+
 test('新建子分类成功', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD)
   await page.goto(`/category/${state.rootId}`)

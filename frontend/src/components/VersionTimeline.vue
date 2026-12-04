@@ -35,6 +35,14 @@
         >
           回滚
         </button>
+        <button
+          type="button"
+          class="timeline__download"
+          data-action="download"
+          @click="$emit('download', version)"
+        >
+          下载
+        </button>
       </li>
     </ol>
   </aside>
@@ -48,7 +56,7 @@ defineProps({
   selectedId: { type: Number, default: null },
   canManage: { type: Boolean, default: false },
 })
-defineEmits(['select', 'rollback'])
+defineEmits(['select', 'rollback', 'download'])
 
 // 抽取状态文案
 function statusLabel(status) {
@@ -184,6 +192,16 @@ function formatSize(size) {
   color: var(--accent);
   opacity: 0;
   transition: opacity var(--dur-fast) ease;
+}
+
+.timeline__download {
+  padding: 4px 8px;
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+
+.timeline__download:hover {
+  color: var(--accent);
 }
 
 .timeline__item:hover .timeline__rollback,
