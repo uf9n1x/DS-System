@@ -133,6 +133,7 @@ def test_regular_user_cannot_create_in_other_category(
     }, headers=user_headers)
 
     assert response.status_code == 403
+    assert '权限' in response.get_json()['error']
 
 
 def test_restricted_and_confidential_nodes_in_tree(
@@ -284,6 +285,7 @@ def test_grant_acl_without_principal_id_returns_400(client, login, make_user):
     )
 
     assert response.status_code == 400
+    assert 'principal_id' in response.get_json()['error']
 
 
 def test_confidential_ancestor_blocks_granted_grandchild_api(
@@ -309,7 +311,9 @@ def test_confidential_ancestor_blocks_granted_grandchild_api(
     )
 
     assert detail.status_code == 404
+    assert detail.get_json()['error'] == '节点不存在'
     assert children.status_code == 404
+    assert children.get_json()['error'] == '节点不存在'
 
 
 def test_manage_user_can_list_grant_principals(client, login, make_user):

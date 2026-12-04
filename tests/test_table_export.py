@@ -149,6 +149,7 @@ def test_export_requires_view_permission(app, db_session, make_user, table):
     with pytest.raises(ApiError) as exc:
         get_table_meta(table.id, stranger, 'view')
     assert exc.value.status_code == 403
+    assert '权限' in exc.value.message
 
 
 def test_int_zero_and_one_export_as_numeric_cells(

@@ -109,8 +109,11 @@ def test_confidential_ancestor_blocks_document_download_and_preview(
     )
 
     assert detail.status_code == 404
+    assert detail.get_json()['error'] == '文档不存在'
     assert download.status_code == 404
+    assert download.get_json()['error'] == '文档不存在'
     assert preview.status_code == 404
+    assert preview.get_json()['error'] == '文档不存在'
 
 
 def test_confidential_ancestor_blocks_attachment_and_acl_panel(
@@ -153,7 +156,9 @@ def test_confidential_ancestor_blocks_attachment_and_acl_panel(
     )
 
     assert download.status_code == 404
+    assert download.get_json()['error'] == '资料表不存在'
     assert panel.status_code == 404
+    assert panel.get_json()['error'] == '节点不存在'
 
 
 def test_confidential_ancestor_with_view_still_allows_subtree(

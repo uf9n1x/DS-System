@@ -332,6 +332,8 @@ def test_edit_user_cannot_rename_category_or_table(client, login, make_user):
 
     assert category_rename.status_code == 403
     assert table_rename.status_code == 403
+    assert '权限' in category_rename.get_json()['error']
+    assert '权限' in table_rename.get_json()['error']
 
 
 def test_chinese_document_download_ascii_fallback_not_empty(

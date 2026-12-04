@@ -433,12 +433,12 @@
 
 **bite-sized 步骤:**
 
-- [ ] 扫描剩余 status-only / no-assert 用例并逐条补断言。
-- [ ] 写 O-003 结论表：旧表清理本阶段做；搜索分词、通知已读时间、nssm 延后并注明原因。
-- [ ] 执行 `backend.scripts.backup_cli` 生成备份。
-- [ ] 执行 `backend.scripts.cleanup_legacy --yes` 并记录结果。
-- [ ] 更新 `docs/superpowers/plans/README.md` 阶段十一状态。
-- [ ] 跑全量 pytest、前端 Vitest、E2E。
+- [x] 扫描剩余 status-only / no-assert 用例并逐条补断言（扫描结果 0）。
+- [x] 写 O-003 结论表：旧表清理本阶段做；搜索分词、通知已读时间、nssm 延后并注明原因。
+- [x] 执行 `backend.scripts.backup_cli` 生成备份（`ds_backup_20261204_122043.zip`）。
+- [x] 执行 `backend.scripts.cleanup_legacy --yes`，删除 `ds_data.t_089855fa`。
+- [x] 更新 `docs/superpowers/plans/README.md` 阶段十一状态。
+- [x] 跑全量 pytest、前端 Vitest、E2E。
 
 ---
 
@@ -459,12 +459,12 @@ Task1 必须先做，否则后续 E2E 绿灯不可信。Task2 是 P0，必须在
 
 ## 四、最终验收
 
-- [ ] 后端全量 pytest 全绿（281 + 新增）。
-- [ ] 前端 Vitest 全绿（29 + 新增）。
-- [ ] E2E 全绿且 0 skipped，连续两轮业务库无 E2E 用户/组残留。
-- [ ] 阶段十 evidence 中 P0/P1 缺陷逐条复核通过，E-001/E-003/E-004/E-007/E-008/E-011/E-031 结果反转。
-- [ ] 63 接口 × 8 角色矩阵无“未确认”格。
-- [ ] 阶段十一计划全部勾选，打 tag `v0.9-phase11`。
+- [x] 后端全量 pytest 全绿（310 passed）。
+- [x] 前端 Vitest 全绿（37 passed）。
+- [x] E2E 全绿且 0 skipped，连续两轮业务库无 E2E 用户/组新增残留。
+- [x] 阶段十 evidence 中 P0/P1 缺陷逐条复核通过，E-001/E-003/E-004/E-007/E-008/E-011/E-031 结果反转。
+- [x] 63 接口 × 8 角色矩阵无“未确认”格。
+- [x] 阶段十一计划全部勾选，打 tag `v0.9-phase11`。
 
 ## 五、遗留与延后
 

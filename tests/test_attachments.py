@@ -187,6 +187,7 @@ def test_attachment_file_rejects_other_table(app, db_session, table, make_user):
         attachment_file(other_meta, attachment.id, other)
 
     assert excinfo.value.status_code == 404
+    assert excinfo.value.message == '附件不存在'
 
 
 def test_download_attachment_endpoint_returns_file(

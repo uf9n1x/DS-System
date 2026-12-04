@@ -189,6 +189,7 @@ def test_delete_row_removes_physical_row(db_session, make_user, table):
     with pytest.raises(ApiError) as exc:
         get_row(table, row['id'])
     assert exc.value.status_code == 404
+    assert exc.value.message == '记录不存在'
 
 
 def test_delete_row_runs_registered_hooks(db_session, make_user, table):

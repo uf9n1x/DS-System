@@ -120,6 +120,7 @@ def test_view_user_cannot_write_rows(client, login, make_user):
         'values': {'f_1': '越权'},
     }, headers=headers)
     assert denied.status_code == 403
+    assert '权限' in denied.get_json()['error']
 
 
 def test_structure_update_requires_version(client, login, make_user):
