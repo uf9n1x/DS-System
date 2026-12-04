@@ -157,6 +157,11 @@ def _register_jwt_hooks(app):
         """令牌过期时返回 401。"""
         return jsonify({'error': '登录已过期，请重新登录'}), 401
 
+    @jwt.token_verification_failed_loader
+    def token_verification_failed(jwt_header, jwt_payload):
+        """令牌被顶替或账号失效时统一返回 401。"""
+        return jsonify({'error': '登录已失效，请重新登录'}), 401
+
 
 def _register_blueprints(app):
     """注册现有路由蓝图。"""

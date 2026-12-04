@@ -214,17 +214,22 @@ td.is-number {
   padding: 4px 6px;
   font-size: var(--text-xs);
   color: var(--accent);
-  opacity: 0;
-  transition: opacity var(--dur-fast) ease;
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
 }
 
 .data-table__actions button.is-danger {
   color: var(--danger);
 }
 
-tbody tr:hover .data-table__actions button,
-.data-table__actions button:focus-visible {
-  opacity: 1;
+.data-table__actions button:hover {
+  background: var(--accent-soft);
+}
+
+.data-table__actions button.is-danger:hover {
+  background: rgba(229, 72, 77, 0.08);
 }
 
 .data-table__loading {

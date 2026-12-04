@@ -1,16 +1,17 @@
 <template>
   <div>
     <div
-      class="edge-light group flex h-10 cursor-pointer items-center gap-1 rounded-lg px-2 transition-colors"
+      class="edge-light group flex h-10 cursor-pointer items-center rounded-lg transition-colors"
       :class="active
         ? 'is-active bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-        : 'text-[var(--ink)] hover:bg-white/70'"
-      :style="{ paddingLeft: `${depth * 12 + 8}px` }"
+        : 'text-[var(--ink)] hover:bg-white/70',
+        collapsed ? 'justify-center gap-0 px-0' : 'gap-1 px-2'"
+      :style="collapsed ? undefined : { paddingLeft: `${depth * 12 + 8}px` }"
       :title="collapsed ? node.name : undefined"
       @click="onClick"
     >
       <button
-        v-if="node.node_type === 'category' && node.children?.length"
+        v-if="!collapsed && node.node_type === 'category' && node.children?.length"
         class="h-4 w-4 shrink-0 text-[var(--ink-faint)]"
         :aria-label="expanded ? '收起子分类' : '展开子分类'"
         @click.stop="$emit('toggle', node.id)"
@@ -26,7 +27,7 @@
 
       <span
         v-if="collapsed"
-        class="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-white/70 text-[var(--ink-soft)]"
+        class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/70 text-[var(--ink-soft)]"
         aria-hidden="true"
       >
         <svg

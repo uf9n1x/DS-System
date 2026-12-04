@@ -27,6 +27,7 @@ describe('table components', () => {
     expect(wrapper.text()).toContain('否')
     expect(wrapper.findAll('[data-empty="true"]').length).toBeGreaterThan(0)
     expect(wrapper.get('[data-field="f_2"]').classes()).toContain('is-number')
+    expect(wrapper.get('[data-action="edit"]').isVisible()).toBe(true)
 
     await wrapper.get('[data-action="edit"]').trigger('click')
     expect(wrapper.emitted('edit')[0][0].id).toBe(1)

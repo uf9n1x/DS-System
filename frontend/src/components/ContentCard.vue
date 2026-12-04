@@ -183,6 +183,7 @@ const updatedLabel = computed(() => {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--ink-faint);
+  white-space: nowrap;
 }
 
 .content-card__side {
@@ -193,11 +194,18 @@ const updatedLabel = computed(() => {
 }
 
 .content-card__badge {
+  display: inline-flex;
   padding: 2px 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   font-size: 11px;
   color: var(--ink-soft);
+}
+
+@media (max-width: 899px) {
+  .content-card__badge {
+    display: none;
+  }
 }
 
 .content-card__remove {

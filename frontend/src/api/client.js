@@ -21,13 +21,20 @@ client.interceptors.response.use(
   (error) => {
     const status = error.response?.status
     const message = error.response?.data?.error || ''
+    const raw = JSON.stringify(error.response?.data || {})
     const tokenInvalid = status === 401
-      || (status === 400 && message.includes('令牌'))
+      || (status === 400 && (
+        message.includes('令牌')
+        || /claims verification failed|token/i.test(raw)
+      ))
     if (tokenInvalid) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       if (!window.location.pathname.startsWith('/login')) {
-        window.location.href = '/login'
+        const next = encodeURIComponent(
+          `${window.location.pathname}${window.location.search}`
+        )
+        window.location.href = `/login?reason=session-expired&next=${next}`
       }
     }
     return Promise.reject(error)

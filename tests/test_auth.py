@@ -68,6 +68,29 @@ def test_disabled_user_cannot_login(client, make_user):
     assert response.get_json()['error'] == '账号已停用'
 
 
+def test_second_login_invalidates_previous_token(client, make_user):
+    """同一账号再次登录后，旧令牌访问业务接口返回 401。"""
+    user = make_user('single_session')
+    first = client.post('/api/auth/login', json={
+        'username': user.username,
+        'password': 'TestPass123',
+    })
+    assert first.status_code == 200
+    old_headers = {
+        'Authorization': f"Bearer {first.get_json()['access_token']}"
+    }
+
+    second = client.post('/api/auth/login', json={
+        'username': user.username,
+        'password': 'TestPass123',
+    })
+    assert second.status_code == 200
+
+    response = client.get('/api/auth/me', headers=old_headers)
+    assert response.status_code == 401
+    assert '登录' in response.get_json()['error']
+
+
 def test_change_password_clears_must_change_flag(
     client, login, make_user, db_session
 ):

@@ -4,6 +4,14 @@
       登录
     </h2>
 
+    <p
+      v-if="sessionExpired"
+      class="mt-4 rounded-lg border border-[rgba(47,124,246,0.18)] bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--accent-strong)]"
+      role="status"
+    >
+      登录已失效，请重新登录
+    </p>
+
     <form class="mt-7 space-y-4" @submit.prevent="handleLogin">
       <div>
         <label for="username" class="text-xs font-medium tracking-[0.06em] text-[var(--ink-soft)]">
@@ -60,18 +68,20 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AuthShell from '../components/AuthShell.vue'
 import { useAuthStore } from '../store/auth'
 
 // 登录页：只保留两个字段与一个主动作
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 const username = ref('')
 const password = ref('')
 
 const isLoading = computed(() => authStore.isLoading)
 const error = computed(() => authStore.error)
+const sessionExpired = computed(() => route.query.reason === 'session-expired')
 
 // 登录并处理首登改密
 async function handleLogin() {
@@ -80,7 +90,8 @@ async function handleLogin() {
     if (authStore.user?.must_change_password) {
       router.push({ name: 'changePassword' })
     } else {
-      router.push('/')
+      const next = typeof route.query.next === 'string' ? route.query.next : ''
+      router.push(next.startsWith('/') ? next : '/')
     }
   } catch (requestError) {
     console.error('登录失败:', requestError)
