@@ -1,6 +1,6 @@
 """Excel/CSV 导入：类型推断、全有或全无写入、错误报告。"""
 
-from io import BytesIO
+from io import BytesIO, StringIO
 
 import csv
 
@@ -16,34 +16,110 @@ from .table_rows import create_rows_bulk, list_rows, serialize_field_value
 from .tables import active_fields, create_table
 
 MAX_IMPORT_ROWS = 5000
+# 国内 Excel「另存为 CSV」默认 GBK；按尝试顺序探测
+CSV_ENCODINGS = ('utf-8-sig', 'utf-8', 'gbk', 'gb18030', 'big5')
 MAX_SAMPLE_ROWS = 200
 RED_FILL = PatternFill(
     start_color='FFFFC7CE', end_color='FFFFC7CE', fill_type='solid'
 )
 
 
-def _raw_headers(file_bytes, filename):
+def _decode_csv(file_bytes):
+    """
+    把 CSV 字节解码为文本，自动探测编码。
+
+    为什么需要探测（阶段十二 Task10）：Windows 上 Excel「另存为 CSV」默认
+    写 GBK，用户拿这种文件导入会得到「文件解析失败：'utf-8' codec can't
+    decode …」，而这条信息对普通用户毫无指导意义。
+
+    Args:
+        file_bytes: CSV 原始字节。
+
+    Returns:
+        tuple[str, str]: 解码后的文本与实际使用的编码。
+
+    Raises:
+        ApiError: 所有候选编码都失败时返回 400。
+    """
+    for encoding in CSV_ENCODINGS:
+        try:
+            return file_bytes.decode(encoding), encoding
+        except UnicodeDecodeError:
+            continue
+    raise ApiError(
+        '文件编码无法识别，请用 Excel 另存为「CSV UTF-8」后重试'
+    )
+
+
+def _sheet_names(file_bytes):
+    """
+    读取 xlsx 的全部 sheet 名，用于"选错 sheet 时告诉用户有哪些"。
+
+    Args:
+        file_bytes: xlsx 字节。
+
+    Returns:
+        list[str]: sheet 名列表。
+    """
+    workbook = load_workbook(BytesIO(file_bytes), read_only=True)
+    try:
+        return list(workbook.sheetnames)
+    finally:
+        workbook.close()
+
+
+def _pick_sheet(file_bytes, sheet=None):
+    """
+    决定读取哪张 sheet。
+
+    Args:
+        file_bytes: xlsx 字节。
+        sheet: 指定 sheet 名；None 表示第一张。
+
+    Returns:
+        str: sheet 名。
+
+    Raises:
+        ApiError: 指定名不存在时返回 400，并列出可用名称。
+    """
+    names = _sheet_names(file_bytes)
+    if not names:
+        raise ApiError('文件里没有工作表')
+    if sheet is None:
+        return names[0]
+    if sheet not in names:
+        raise ApiError(
+            f'工作表「{sheet}」不存在，可用：{", ".join(names)}'
+        )
+    return sheet
+
+
+def _raw_headers(file_bytes, filename, sheet=None):
     """
     直接读取文件第一行原始表头，避免 pandas 自动改名掩盖重复列。
 
     Args:
         file_bytes: 文件字节。
         filename: 原始文件名，用于判断格式。
+        sheet: xlsx 指定 sheet 名；None 取第一张。
 
     Returns:
         list[str]: 去首尾空白后的原始表头。
     """
     name = (filename or '').lower()
     if name.endswith('.xlsx'):
+        target = _pick_sheet(file_bytes, sheet)
         workbook = load_workbook(BytesIO(file_bytes), read_only=True, data_only=True)
         try:
-            sheet = workbook.worksheets[0]
-            first_row = next(sheet.iter_rows(min_row=1, max_row=1, values_only=True), ())
+            sheet_obj = workbook[target]
+            first_row = next(
+                sheet_obj.iter_rows(min_row=1, max_row=1, values_only=True), ()
+            )
         finally:
             workbook.close()
         headers = ['' if value is None else str(value).strip() for value in first_row]
     elif name.endswith('.csv'):
-        text = file_bytes.decode('utf-8-sig', errors='replace')
+        text, _ = _decode_csv(file_bytes)
         first_line = text.splitlines()[0] if text.splitlines() else ''
         headers = [cell.strip() for cell in next(csv.reader([first_line]))]
     else:
@@ -66,23 +142,84 @@ def _db_reason(exc):
     return text[:120] or '未知原因'
 
 
-def _read_frame(file_bytes, filename):
+def _detect_formula_cells(file_bytes, sheet):
+    """
+    找出 xlsx 里「是公式、但没有缓存计算结果」的单元格。
+
+    `data_only=True` 读公式单元格时，若文件从未被 Excel 计算并保存，
+    拿到的是 None —— 表现为"整行被静默跳过"，用户会以为数据丢了
+    （阶段十二 Task10）。这里提前给明确提示。
+
+    Args:
+        file_bytes: xlsx 字节。
+        sheet: sheet 名。
+
+    Returns:
+        list[str]: 形如 "B2=SUM(A1:A3)" 的说明；无此类单元格时为空列表。
+    """
+    from openpyxl.utils import get_column_letter
+
+    formula_book = load_workbook(BytesIO(file_bytes), read_only=True, data_only=False)
+    value_book = load_workbook(BytesIO(file_bytes), read_only=True, data_only=True)
+    try:
+        formula_sheet = formula_book[sheet]
+        value_sheet = value_book[sheet]
+        found = []
+        formula_rows = formula_sheet.iter_rows(values_only=True)
+        value_rows = value_sheet.iter_rows(values_only=True)
+        for row_index, (formula_row, value_row) in enumerate(
+            zip(formula_rows, value_rows), start=1
+        ):
+            for column_index, (formula, cached) in enumerate(
+                zip(formula_row, value_row), start=1
+            ):
+                if isinstance(formula, str) and formula.startswith('=') and cached is None:
+                    found.append(
+                        f'{get_column_letter(column_index)}{row_index}={formula}'
+                    )
+                    break
+            if len(found) >= 3:
+                break
+        return found
+    finally:
+        formula_book.close()
+        value_book.close()
+
+
+def _read_frame(file_bytes, filename, sheet=None):
     """
     把上传文件读成 DataFrame。
 
     Args:
         file_bytes: 文件字节。
         filename: 原始文件名，用于判断格式。
+        sheet: xlsx 指定 sheet 名；None 取第一张。
 
     Returns:
-        pd.DataFrame: 表头已转字符串的数据。
+        tuple[pd.DataFrame, str | None]: 表头已转字符串的数据与实际读取的 sheet 名
+            （CSV 返回 None）。
+
+    Raises:
+        ApiError: 格式不支持、编码无法识别、sheet 不存在或含未计算公式时。
     """
     name = (filename or '').lower()
+    used_sheet = None
     try:
         if name.endswith('.csv'):
-            frame = pd.read_csv(BytesIO(file_bytes), dtype=object)
+            text, _ = _decode_csv(file_bytes)
+            frame = pd.read_csv(StringIO(text), dtype=object)
         elif name.endswith('.xlsx'):
-            frame = pd.read_excel(BytesIO(file_bytes), dtype=object)
+            used_sheet = _pick_sheet(file_bytes, sheet)
+            formula_cells = _detect_formula_cells(file_bytes, used_sheet)
+            if formula_cells:
+                raise ApiError(
+                    '文件含未计算的公式（如 '
+                    f'{formula_cells[0]}），请在 Excel 中打开后「全选→复制→'
+                    '选择性粘贴为值」再导入'
+                )
+            frame = pd.read_excel(
+                BytesIO(file_bytes), dtype=object, sheet_name=used_sheet
+            )
         else:
             raise ApiError('仅支持 .xlsx 与 .csv 文件')
     except ApiError:
@@ -91,14 +228,14 @@ def _read_frame(file_bytes, filename):
         raise ApiError(f'文件解析失败：{exc}', 400)
 
     frame.columns = [str(column).strip() for column in frame.columns]
-    raw_headers = _raw_headers(file_bytes, filename)
+    raw_headers = _raw_headers(file_bytes, filename, sheet)
     if any(not column or column.startswith('Unnamed') for column in raw_headers):
         raise ApiError('表头不能为空')
     if len(set(raw_headers)) != len(raw_headers):
         raise ApiError('表头存在重复列名')
     if len(raw_headers) == len(frame.columns):
         frame.columns = raw_headers
-    return frame.dropna(how='all').reset_index(drop=True)
+    return frame.dropna(how='all').reset_index(drop=True), used_sheet
 
 
 def _detect_type(values):
@@ -130,18 +267,19 @@ def _detect_type(values):
     return 'text'
 
 
-def infer_columns(file_bytes, filename):
+def infer_columns(file_bytes, filename, sheet=None):
     """
     推断导入文件的列定义。
 
     Args:
         file_bytes: 文件字节。
         filename: 原始文件名。
+        sheet: xlsx 指定 sheet 名；None 取第一张。
 
     Returns:
         list[dict]: 每列含 display_name、field_type 与 sample_values。
     """
-    frame = _read_frame(file_bytes, filename)
+    frame, _ = _read_frame(file_bytes, filename, sheet)
     if frame.empty:
         raise ApiError('文件没有数据行')
     columns = []
@@ -158,7 +296,7 @@ def infer_columns(file_bytes, filename):
 
 
 def import_into_new_table(user, parent_id, display_name, file_bytes, filename,
-                          field_overrides=None):
+                          field_overrides=None, sheet=None):
     """
     从文件推断字段并建表，再导入数据。
 
@@ -173,7 +311,7 @@ def import_into_new_table(user, parent_id, display_name, file_bytes, filename,
     Returns:
         tuple[TableMeta, int]: 表元数据与导入行数。
     """
-    columns = infer_columns(file_bytes, filename)
+    columns = infer_columns(file_bytes, filename, sheet)
     overrides = field_overrides or []
     fields = []
     for index, column in enumerate(columns):
@@ -187,7 +325,8 @@ def import_into_new_table(user, parent_id, display_name, file_bytes, filename,
 
     meta = create_table(user, parent_id, display_name, '', fields)
     result = import_rows(
-        meta, user, file_bytes, filename, allow_duplicates=True, commit=False
+        meta, user, file_bytes, filename,
+        allow_duplicates=True, commit=False, sheet=sheet,
     )
     db.session.commit()
     return meta, result['imported']
@@ -299,7 +438,7 @@ def _summarize_errors(errors, limit=3):
 
 
 def import_rows(meta, user, file_bytes, filename, allow_duplicates=False,
-                commit=True):
+                commit=True, sheet=None):
     """
     向已有表导入数据，全有或全无。
 
@@ -310,11 +449,12 @@ def import_rows(meta, user, file_bytes, filename, allow_duplicates=False,
         filename: 原始文件名。
         allow_duplicates: 是否允许与现有行完全重复。
         commit: 是否在成功后提交事务。
+        sheet: xlsx 指定 sheet 名；None 取第一张。
 
     Returns:
-        dict: imported、duplicate_rows 与 skipped。
+        dict: imported、duplicate_rows、skipped 与实际读取的 sheet（CSV 为 None）。
     """
-    frame = _read_frame(file_bytes, filename)
+    frame, used_sheet = _read_frame(file_bytes, filename, sheet)
     if len(frame) > MAX_IMPORT_ROWS:
         raise ApiError(f'单次最多导入 {MAX_IMPORT_ROWS} 行')
 
@@ -366,6 +506,7 @@ def import_rows(meta, user, file_bytes, filename, allow_duplicates=False,
         raise
     return {
         'imported': len(rows),
+        'sheet': used_sheet,
         'duplicate_rows': duplicate_rows,
         'skipped': 0,
     }

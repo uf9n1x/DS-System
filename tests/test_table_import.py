@@ -501,3 +501,196 @@ def test_download_template_unknown_table_returns_404(client, login, make_user):
     response = client.get('/api/tables/999999/template',
                           headers=login(admin))
     assert response.status_code == 404
+
+
+# ── Task10：编码探测 / 公式单元格 / 多 sheet（Task9 登记的遗留项）──────────────
+
+def test_import_gbk_csv_is_detected(client, login, make_user):
+    """GBK 编码的 CSV 必须能导入（国内 Excel 另存为 CSV 默认就是 GBK）。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, 'GBK表', [
+        {'display_name': '姓名', 'field_type': 'text'},
+        {'display_name': '数量', 'field_type': 'int'},
+    ])
+
+    response = client.post(
+        f'/api/tables/{table_id}/rows/import',
+        data={'file': (BytesIO('姓名,数量\n张三,3\n'.encode('gbk')), 'gbk.csv')},
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+
+    assert response.status_code == 200, response.get_json()
+    assert response.get_json()['imported'] == 1
+
+
+def test_import_gbk_csv_reports_headers_correctly(client, login, make_user):
+    """GBK 文件的表头必须按 GBK 解码，否则会误报「缺少列」。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, 'GBK表头', [
+        {'display_name': '备注', 'field_type': 'text'},
+    ])
+
+    response = client.post(
+        f'/api/tables/{table_id}/rows/import',
+        data={'file': (BytesIO('备注\n说明文字\n'.encode('gbk')), 'gbk2.csv')},
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+
+    assert response.status_code == 200, response.get_json()
+
+
+def test_import_utf8_csv_still_works_after_encoding_change(client, login,
+                                                           make_user):
+    """加入编码探测后，UTF-8（含 BOM）仍必须正常解析。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, 'UTF8回归', [
+        {'display_name': '姓名', 'field_type': 'text'},
+    ])
+
+    response = client.post(
+        f'/api/tables/{table_id}/rows/import',
+        data={'file': (BytesIO('姓名\n李四\n'.encode('utf-8')), 'u8.csv')},
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+
+    assert response.status_code == 200, response.get_json()
+
+
+def test_import_xlsx_formula_cell_warns_instead_of_silently_skipping(
+        client, login, make_user):
+    """公式单元格无缓存值时，必须明确提示，而不是静默丢行。"""
+    from openpyxl import Workbook
+
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '公式表', [
+        {'display_name': '数量', 'field_type': 'int'},
+    ])
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(['数量'])
+    sheet.append(['=1+1'])
+    buffer = BytesIO()
+    workbook.save(buffer)
+
+    response = client.post(
+        f'/api/tables/{table_id}/rows/import',
+        data={'file': (BytesIO(buffer.getvalue()), 'formula.xlsx')},
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+
+    assert response.status_code == 400
+    message = response.get_json()['error']
+    assert '公式' in message
+
+
+def test_import_xlsx_reads_first_sheet_by_default(client, login, make_user):
+    """多 sheet 文件默认读第一个 sheet，并在响应里说明选中的 sheet 名。"""
+    from openpyxl import Workbook
+
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '多sheet', [
+        {'display_name': '姓名', 'field_type': 'text'},
+    ])
+
+    workbook = Workbook()
+    first = workbook.active
+    first.title = '人员'
+    first.append(['姓名'])
+    first.append(['第一表的人'])
+    second = workbook.create_sheet('其他')
+    second.append(['姓名'])
+    second.append(['第二表的人'])
+    buffer = BytesIO()
+    workbook.save(buffer)
+
+    response = client.post(
+        f'/api/tables/{table_id}/rows/import',
+        data={'file': (BytesIO(buffer.getvalue()), 'multi.xlsx')},
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+
+    assert response.status_code == 200, response.get_json()
+    payload = response.get_json()
+    assert payload['imported'] == 1
+    assert payload['sheet'] == '人员'
+
+
+def test_import_xlsx_can_select_sheet_by_name(client, login, make_user):
+    """指定 sheet 名时读取该 sheet（否则用户只能拿到第一张）。"""
+    from openpyxl import Workbook
+
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '选sheet', [
+        {'display_name': '姓名', 'field_type': 'text'},
+    ])
+
+    workbook = Workbook()
+    first = workbook.active
+    first.title = '人员'
+    first.append(['姓名'])
+    first.append(['第一表的人'])
+    second = workbook.create_sheet('其他')
+    second.append(['姓名'])
+    second.append(['第二表甲'])
+    second.append(['第二表乙'])
+    buffer = BytesIO()
+    workbook.save(buffer)
+
+    response = client.post(
+        f'/api/tables/{table_id}/rows/import',
+        data={
+            'file': (BytesIO(buffer.getvalue()), 'multi.xlsx'),
+            'sheet': '其他',
+        },
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+
+    assert response.status_code == 200, response.get_json()
+    # 第一张表只有 1 行、第二张 2 行：用行数区分"到底读了哪张"
+    assert response.get_json()['imported'] == 2
+    assert response.get_json()['sheet'] == '其他' 
+
+
+def test_import_unknown_sheet_returns_400_with_available_names(
+        client, login, make_user):
+    """指定不存在的 sheet 时返回 400，并列出可用 sheet 名。"""
+    from openpyxl import Workbook
+
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '错误sheet', [
+        {'display_name': '姓名', 'field_type': 'text'},
+    ])
+
+    workbook = Workbook()
+    workbook.active.title = '人员'
+    workbook.active.append(['姓名'])
+    buffer = BytesIO()
+    workbook.save(buffer)
+
+    response = client.post(
+        f'/api/tables/{table_id}/rows/import',
+        data={
+            'file': (BytesIO(buffer.getvalue()), 'multi.xlsx'),
+            'sheet': '不存在',
+        },
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+
+    assert response.status_code == 400
+    message = response.get_json()['error']
+    assert '人员' in message

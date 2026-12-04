@@ -414,9 +414,14 @@ async function onImport(event) {
   const file = event.target.files?.[0]
   if (!file) return
   try {
-    await tablesApi.importRows(props.tableId, file)
+    const result = await tablesApi.importRows(props.tableId, file)
     await store.loadRows(props.tableId)
-    ui.toast('导入成功', 'success')
+    const sheet = result?.data?.sheet
+    // 多 sheet 时明确告知读了哪一张，避免"我明明改的是第二张"的误解
+    ui.toast(
+      sheet ? `导入成功（工作表：${sheet}）` : '导入成功',
+      'success',
+    )
   } catch (error) {
     const detail = error.response?.data?.detail
     if (error.response?.status === 409 && detail?.duplicate_rows) {

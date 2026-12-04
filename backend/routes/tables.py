@@ -109,7 +109,9 @@ def import_table_endpoint():
     user = get_current_user()
     file_bytes, filename = _read_upload()
     if request.args.get('mode', 'commit') == 'preview':
-        return jsonify({'columns': infer_columns(file_bytes, filename)}), 200
+        return jsonify({'columns': infer_columns(
+            file_bytes, filename, request.form.get('sheet') or None
+        )}), 200
 
     parent_id = request.form.get('parent_id', type=int)
     display_name = (request.form.get('display_name') or '').strip()
@@ -282,7 +284,9 @@ def import_rows_endpoint(table_id):
     allow_duplicates = request.form.get('allow_duplicates', 'false') == 'true'
     try:
         result = import_rows(
-            meta, user, file_bytes, filename, allow_duplicates=allow_duplicates
+            meta, user, file_bytes, filename,
+            allow_duplicates=allow_duplicates,
+            sheet=request.form.get('sheet') or None,
         )
     except ApiError as error:
         if error.detail and error.detail.get('report'):
