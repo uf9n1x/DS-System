@@ -368,7 +368,7 @@ function close() {
 
 .wizard {
   display: flex;
-  width: min(560px, 100vw);
+  width: min(560px, 92vw);
   height: 100%;
   flex-direction: column;
   border-left: 1px solid var(--glass-border);

@@ -58,3 +58,9 @@
   --sidebar-width: 280px;
   --topbar-height: 64px;
 }
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  :root {
+    --sidebar-width: 240px;
+  }
+}

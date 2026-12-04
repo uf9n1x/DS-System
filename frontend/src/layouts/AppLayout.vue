@@ -176,4 +176,10 @@ async function createRootCategory() {
   width: 20px;
   height: 20px;
 }
+
+@media (min-width: 1024px) {
+  .mobile-tree-toggle {
+    display: none;
+  }
+}
 </style>

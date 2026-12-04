@@ -174,7 +174,7 @@ function close() {
 
 .row-drawer {
   display: flex;
-  width: min(440px, 100vw);
+  width: min(440px, 92vw);
   height: 100%;
   flex-direction: column;
   border-left: 1px solid var(--glass-border);

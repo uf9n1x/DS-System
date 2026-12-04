@@ -94,6 +94,7 @@ const collapsed = ref(false)
     left: 12px;
     z-index: 60;
     width: var(--sidebar-width) !important;
+    max-width: 92vw;
     transform: translateX(calc(-100% - 16px));
     transition: transform var(--dur-base) var(--ease-out);
   }

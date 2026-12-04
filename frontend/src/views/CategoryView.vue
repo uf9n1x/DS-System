@@ -575,6 +575,25 @@ watch(() => route.params.nodeId, load)
   animation: shimmer 1.4s linear infinite;
 }
 
+@media (max-width: 767px) {
+  .category__title {
+    font-size: var(--text-xl);
+  }
+
+  .category__actions {
+    width: 100%;
+  }
+
+  .category__actions .button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .category__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @keyframes shimmer {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }

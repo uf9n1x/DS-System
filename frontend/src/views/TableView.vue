@@ -585,6 +585,33 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
   color: #b45309;
 }
 
+@media (max-width: 767px) {
+  .table-view__head {
+    align-items: flex-start;
+  }
+
+  .table-view__title {
+    font-size: var(--text-xl);
+  }
+
+  .table-view__actions {
+    width: 100%;
+  }
+
+  .table-view__actions .button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .table-view__input {
+    width: 100%;
+  }
+
+  .table-view__filters {
+    width: 100%;
+  }
+}
+
 .table-view__pager {
   display: flex;
   align-items: center;

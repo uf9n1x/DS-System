@@ -375,6 +375,21 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
   }
 }
 
+@media (max-width: 767px) {
+  .document__title {
+    font-size: var(--text-xl);
+  }
+
+  .document__actions {
+    width: 100%;
+  }
+
+  .document__actions .button {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .document__skeleton {
     animation: none;
