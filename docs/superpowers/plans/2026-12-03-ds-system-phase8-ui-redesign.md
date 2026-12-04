@@ -527,28 +527,28 @@ git commit -m "feat(frontend): 阶段八 Task7 重构管理与搜索页面"
 - Modify: `frontend/src/styles/motion.css`
 - Modify: 所有页面与基础组件
 
-- [ ] **Step 1: 入场编排**
+- [x] **Step 1: 入场编排**
 
 - 每个页面最多 6 组入场；
 - 顺序：页头 → 工具栏 → 内容卡片/表格 → 侧栏辅助信息；
 - 只动 `opacity` 与 `translateY(16px)`；
 - `prefers-reduced-motion: reduce` 下全部关闭。
 
-- [ ] **Step 2: 交互反馈**
+- [x] **Step 2: 交互反馈**
 
 - 按钮 hover 上浮 1px、active 下压 1px；
 - 卡片 hover 边缘光扫过；
 - 输入框 focus 有 2px 电光蓝外圈；
 - 表格行 hover 用 3% 蓝底，不改变布局。
 
-- [ ] **Step 3: 可访问性**
+- [x] **Step 3: 可访问性**
 
 - 所有图标按钮有 `aria-label`；
 - 弹层焦点陷阱、ESC 关闭、关闭后焦点回到触发元素；
 - 键盘可完成登录、搜索、建表、行编辑、确认弹层；
 - 检查正文对比度 ≥ 4.5:1。
 
-- [ ] **Step 4: 验证**
+- [x] **Step 4: 验证**
 
 ```powershell
 cd frontend
@@ -558,7 +558,7 @@ npm run build
 
 Chrome 开启 reduced motion 模拟，确认无动画。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```powershell
 git add frontend/src/styles/motion.css
