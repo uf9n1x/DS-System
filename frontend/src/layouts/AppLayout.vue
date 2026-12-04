@@ -1,5 +1,5 @@
 <template>
-  <div class="h-screen flex flex-col bg-slate-50">
+  <div class="h-screen flex flex-col bg-transparent">
     <TopBar />
     <div class="flex flex-1 min-h-0">
       <SideTree

@@ -1,0 +1,60 @@
+/* Arctic Glass 设计令牌：颜色、字体、字阶、间距、圆角、阴影与动效 */
+:root {
+  --bg-base: #f2f8ff;
+  --bg-ice: #e4f1ff;
+  --bg-warm: #ffffff;
+  --ink: #0b1b33;
+  --ink-soft: #5b7290;
+  --ink-faint: #8ba0ba;
+  --accent: #2f7cf6;
+  --accent-strong: #1f62d6;
+  --accent-soft: #e8f1ff;
+  --edge: #38d6c4;
+  --danger: #e5484d;
+  --success: #0f9d76;
+  --glass: rgba(255, 255, 255, 0.68);
+  --glass-strong: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --line: rgba(11, 27, 51, 0.08);
+  --line-strong: rgba(11, 27, 51, 0.14);
+
+  --font-display: 'Manrope', 'Noto Sans SC', sans-serif;
+  --font-body: 'Noto Sans SC', 'Manrope', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --text-3xl: 44px;
+  --text-4xl: 64px;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --shadow-1: 0 2px 8px rgba(31, 98, 214, 0.06);
+  --shadow-2: 0 8px 28px rgba(31, 98, 214, 0.10);
+  --shadow-3: 0 24px 64px rgba(11, 27, 51, 0.16);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 160ms;
+  --dur-base: 320ms;
+  --dur-slow: 640ms;
+
+  --shell-max: 1440px;
+  --sidebar-width: 280px;
+  --topbar-height: 64px;
+}
