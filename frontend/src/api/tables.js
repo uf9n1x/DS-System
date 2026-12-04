@@ -59,4 +59,7 @@ export const tablesApi = {
   // 删除附件
   deleteAttachment: (id, rowId, attachmentId) =>
     client.delete(`/tables/${id}/rows/${rowId}/attachments/${attachmentId}`),
+  // 带鉴权下载附件
+  downloadAttachment: (id, rowId, attachmentId) =>
+    fetchBlob(`/api/tables/${id}/rows/${rowId}/attachments/${attachmentId}/download`),
 }

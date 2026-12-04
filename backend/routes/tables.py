@@ -1,12 +1,14 @@
 """资料表接口：建表、结构、行、导入导出、附件。"""
 
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, Response, jsonify, request, send_file
 from flask_jwt_extended import jwt_required
 
 from ..errors import ApiError
 from ..extensions import db
+from ..models.attachment import Attachment
 from ..models.table_meta import TableField
 from ..services.attachments import (
+    attachment_file,
     delete_attachment,
     list_row_attachments,
     save_attachment,
@@ -400,3 +402,31 @@ def delete_attachment_endpoint(table_id, row_id, attachment_id):
     )
     db.session.commit()
     return jsonify({'message': '附件已删除'}), 200
+
+
+@bp.route(
+    '/<int:table_id>/rows/<int:row_id>/attachments/<int:attachment_id>/download',
+    methods=['GET'],
+    strict_slashes=False,
+)
+@jwt_required()
+def download_attachment_endpoint(table_id, row_id, attachment_id):
+    """下载一个附件。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'view')
+    path = attachment_file(meta, attachment_id, user)
+    attachment = db.session.get(Attachment, attachment_id)
+    record_audit(
+        'table.attachment.download',
+        target_type='attachment',
+        target_id=attachment_id,
+        target_name=attachment.filename,
+        user=user,
+    )
+    db.session.commit()
+    return send_file(
+        path,
+        mimetype=attachment.mime or 'application/octet-stream',
+        as_attachment=True,
+        download_name=attachment.filename,
+    )

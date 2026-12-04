@@ -44,6 +44,16 @@ def _require_edit(meta, user):
         raise ApiError('没有编辑该资料表附件的权限', 403)
 
 
+def _require_view(meta, user):
+    """校验用户对表节点具备 view 权限。"""
+    node = db.session.get(Node, meta.node_id)
+    if node is None or node.deleted_at is not None:
+        raise ApiError('资料表不存在', 404)
+    permission = effective_permission(user, node)
+    if not permission_at_least(permission, 'view'):
+        raise ApiError('没有查看该资料表附件的权限', 403)
+
+
 def save_attachment(meta, field, row_id, user, stream, filename, mime=None):
     """
     保存一个附件。
@@ -119,6 +129,31 @@ def delete_attachment(meta, attachment_id, user):
     _remove_file(attachment)
     db.session.delete(attachment)
     db.session.flush()
+
+
+def attachment_file(meta, attachment_id, user):
+    """
+    读取附件并返回真实路径。
+
+    Args:
+        meta: 表元数据。
+        attachment_id: 附件主键。
+        user: 当前用户。
+
+    Returns:
+        str: 附件在磁盘上的绝对路径。
+
+    Raises:
+        ApiError: 附件不存在、不属于该表或文件已丢失。
+    """
+    _require_view(meta, user)
+    attachment = db.session.get(Attachment, attachment_id)
+    if attachment is None or attachment.table_meta_id != meta.id:
+        raise ApiError('附件不存在', 404)
+    path = os.path.join(UPLOAD_FOLDER, attachment.stored_name)
+    if not os.path.exists(path):
+        raise ApiError('附件文件已丢失', 404)
+    return path
 
 
 def list_row_attachments(meta, row_id):

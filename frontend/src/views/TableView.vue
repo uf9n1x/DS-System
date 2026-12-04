@@ -123,6 +123,9 @@
           <div v-for="item in attachmentPanel.items" :key="item.id" class="attachment-panel__item">
             <span class="attachment-panel__name">{{ item.filename }}</span>
             <span class="attachment-panel__size">{{ Math.round(item.size / 1024) }} KB</span>
+            <button type="button" class="attachment-panel__download" @click="downloadAttachment(item)">
+              下载
+            </button>
             <button type="button" class="attachment-panel__remove" @click="removeAttachment(item)">
               删除
             </button>
@@ -350,6 +353,18 @@ async function removeAttachment(item) {
     await openAttachments(attachmentPanel)
   } catch (error) {
     ui.toast(errorMessage(error), 'error')
+  }
+}
+
+// 下载附件：先带鉴权取回 Blob，再触发本地保存
+async function downloadAttachment(item) {
+  try {
+    const blob = await tablesApi.downloadAttachment(
+      props.tableId, attachmentPanel.row.id, item.id
+    )
+    saveBlob(blob, item.filename || 'attachment')
+  } catch (error) {
+    ui.toast(errorMessage(error, '下载失败'), 'error')
   }
 }
 
@@ -719,6 +734,11 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 .attachment-panel__remove {
   font-size: var(--text-xs);
   color: var(--danger);
+}
+
+.attachment-panel__download {
+  font-size: var(--text-xs);
+  color: var(--accent);
 }
 
 .attachment-panel__empty {

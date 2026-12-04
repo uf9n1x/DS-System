@@ -9,6 +9,7 @@ from backend.errors import ApiError
 from backend.models.attachment import Attachment
 from backend.services.attachments import (
     attachment_dir,
+    attachment_file,
     delete_attachment,
     list_row_attachments,
     purge_row_attachments,
@@ -151,3 +152,54 @@ def test_purge_row_attachments_returns_count(app, db_session, table):
     assert purge_row_attachments(meta, row['id']) == 2
     db_session.commit()
     assert Attachment.query.filter_by(row_id=row['id']).count() == 0
+
+
+def test_attachment_file_returns_path_for_viewer(app, db_session, table):
+    """具备查看权限的用户可以取得附件真实路径。"""
+    meta, row, admin = table
+    field = next(item for item in meta.fields if item.field_type == 'attachment')
+    attachment = save_attachment(meta, field, row['id'], admin, b'hi', 'a.txt')
+    db_session.commit()
+
+    path = attachment_file(meta, attachment.id, admin)
+
+    assert os.path.exists(path)
+    assert path == _stored_path(attachment)
+
+
+def test_attachment_file_rejects_other_table(app, db_session, table, make_user):
+    """跨表读取附件应返回 404。"""
+    meta, row, admin = table
+    field = next(item for item in meta.fields if item.field_type == 'attachment')
+    attachment = save_attachment(meta, field, row['id'], admin, b'hi', 'a.txt')
+    db_session.commit()
+    other = make_user('other', role='admin')
+    other_parent = create_node(db_session, '另一个项目')
+    other_meta = create_table(other, other_parent.id, '另一张表', '', [
+        {'display_name': '姓名', 'field_type': 'text'},
+    ])
+    db_session.commit()
+
+    with pytest.raises(ApiError) as excinfo:
+        attachment_file(other_meta, attachment.id, other)
+
+    assert excinfo.value.status_code == 404
+
+
+def test_download_attachment_endpoint_returns_file(
+    client, login, db_session, table
+):
+    """附件下载接口返回文件内容。"""
+    meta, row, admin = table
+    field = next(item for item in meta.fields if item.field_type == 'attachment')
+    attachment = save_attachment(meta, field, row['id'], admin, b'hello', 'a.txt')
+    db_session.commit()
+
+    response = client.get(
+        f'/api/tables/{meta.id}/rows/{row["id"]}/attachments/'
+        f'{attachment.id}/download',
+        headers=login(admin),
+    )
+
+    assert response.status_code == 200
+    assert response.data == b'hello'
