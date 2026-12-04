@@ -20,7 +20,7 @@ def list_audit_logs():
 
     page = parse_positive_int(request.args.get('page'), 'page')
     page_size = parse_positive_int(
-        request.args.get('page_size'), 'page_size', 20, 100
+        request.args.get('page_size'), 'page_size', 20, 100, strict_max=True
     )
     items, total = query_audit_logs(
         page=page,

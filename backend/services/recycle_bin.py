@@ -106,20 +106,60 @@ def _roots(nodes):
     return [node for node in nodes if node.parent_id not in ids]
 
 
-def _require_batch_manage(user, nodes):
-    """校验用户对批次根节点具备 manage 权限。"""
+def _batch_permission(user, nodes):
+    """
+    计算用户对该批次的可见性结论。
+
+    语义（阶段十二 Task4 定稿）：
+    - admin：放行；
+    - 任一保密祖先不可见 → `hidden`（调用方返回 404，不泄露存在性）；
+    - 可见但无 manage → `forbidden`（返回 403）；
+    - 有 manage → `allowed`。
+
+    Args:
+        user: 当前用户。
+        nodes: 批次内节点。
+
+    Returns:
+        str: 'allowed' / 'forbidden' / 'hidden'。
+
+    Raises:
+        ApiError: 批次为空时抛 404（由调用方 `_batch_nodes` 保证，不会到这里）。
+    """
     if user.role == 'admin':
-        return
+        return 'allowed'
+    seen_forbidden = False
     for root in _roots(nodes):
         try:
             assert_node_visible(
                 user, root, 'manage', include_deleted=True,
                 missing_message='回收站条目不存在',
             )
-        except ApiError:
-            continue
+        except ApiError as error:
+            if error.status_code == 404:
+                continue
+            seen_forbidden = True
         else:
-            return
+            return 'allowed'
+    return 'forbidden' if seen_forbidden else 'hidden'
+
+
+def _require_batch_manage(user, nodes):
+    """
+    校验用户对批次根节点具备 manage 权限。
+
+    Args:
+        user: 当前用户。
+        nodes: 批次内节点。
+
+    Raises:
+        ApiError: 保密不可见 → 404；可见但权限不足 → 403。
+    """
+    verdict = _batch_permission(user, nodes)
+    if verdict == 'allowed':
+        return
+    if verdict == 'hidden':
+        raise ApiError('回收站条目不存在', 404)
     raise ApiError('没有权限操作该回收站条目', 403)
 
 
@@ -136,7 +176,9 @@ def list_recycle_batches(user, page=1, page_size=20):
         tuple[list[dict], int]: 批次列表与总数。
     """
     page = parse_positive_int(page, 'page')
-    page_size = parse_positive_int(page_size, 'page_size', 20, 100)
+    page_size = parse_positive_int(
+        page_size, 'page_size', 20, 100, strict_max=True
+    )
     rows = (
         db.session.query(
             Node.delete_batch_id,
@@ -159,14 +201,8 @@ def list_recycle_batches(user, page=1, page_size=20):
         if not nodes:
             continue
         root = nodes[0]
-        if user.role != 'admin':
-            try:
-                assert_node_visible(
-                    user, root, 'manage', include_deleted=True,
-                    missing_message='回收站条目不存在',
-                )
-            except ApiError:
-                continue
+        if _batch_permission(user, nodes) != 'allowed':
+            continue
         visible.append({
             'batch_id': batch_id,
             'root_id': root.id,

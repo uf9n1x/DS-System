@@ -73,7 +73,9 @@ def query_audit_logs(page=1, page_size=20, action=None, target_type=None,
         tuple[list[AuditLog], int]: 当前页数据与总条数。
     """
     page = parse_positive_int(page, 'page')
-    page_size = parse_positive_int(page_size, 'page_size', 20, 100)
+    page_size = parse_positive_int(
+        page_size, 'page_size', 20, 100, strict_max=True
+    )
     query = AuditLog.query
     if action:
         query = query.filter(AuditLog.action == action)

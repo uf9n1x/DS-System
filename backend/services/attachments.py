@@ -114,7 +114,7 @@ def _remove_file(attachment):
         os.remove(path)
 
 
-def delete_attachment(meta, attachment_id, user):
+def delete_attachment(meta, attachment_id, user, row_id=None):
     """
     删除一个附件。
 
@@ -122,17 +122,23 @@ def delete_attachment(meta, attachment_id, user):
         meta: 表元数据。
         attachment_id: 附件主键。
         user: 操作人。
+        row_id: 期望所属行主键；给出时必须与附件一致。
+
+    Raises:
+        ApiError: 附件不存在或不属于该表/该行时返回 404。
     """
     _require_edit(meta, user)
     attachment = db.session.get(Attachment, attachment_id)
     if attachment is None or attachment.table_meta_id != meta.id:
+        raise ApiError('附件不存在', 404)
+    if row_id is not None and attachment.row_id != int(row_id):
         raise ApiError('附件不存在', 404)
     _remove_file(attachment)
     db.session.delete(attachment)
     db.session.flush()
 
 
-def attachment_file(meta, attachment_id, user):
+def attachment_file(meta, attachment_id, user, row_id=None):
     """
     读取附件并返回真实路径。
 
@@ -140,16 +146,20 @@ def attachment_file(meta, attachment_id, user):
         meta: 表元数据。
         attachment_id: 附件主键。
         user: 当前用户。
+        row_id: 期望所属行主键；给出时必须与附件的 row_id 一致
+            （阶段十二 Task4 / P11-017：防止跨行越权下载）。
 
     Returns:
         str: 附件在磁盘上的绝对路径。
 
     Raises:
-        ApiError: 附件不存在、不属于该表或文件已丢失。
+        ApiError: 附件不存在、不属于该表/该行或文件已丢失。
     """
     _require_view(meta, user)
     attachment = db.session.get(Attachment, attachment_id)
     if attachment is None or attachment.table_meta_id != meta.id:
+        raise ApiError('附件不存在', 404)
+    if row_id is not None and attachment.row_id != int(row_id):
         raise ApiError('附件不存在', 404)
     path = os.path.join(get_upload_folder(), attachment.stored_name)
     if not os.path.exists(path):

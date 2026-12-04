@@ -70,7 +70,9 @@ def list_notifications(user, unread_only=False, page=1, page_size=20):
         tuple[list[Notification], int, int]: 通知、总数、未读数。
     """
     page = parse_positive_int(page, 'page')
-    page_size = parse_positive_int(page_size, 'page_size', 20, 100)
+    page_size = parse_positive_int(
+        page_size, 'page_size', 20, 100, strict_max=True
+    )
     query = Notification.query.filter_by(user_id=user.id)
     if unread_only:
         query = query.filter_by(is_read=False)

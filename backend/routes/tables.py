@@ -189,7 +189,7 @@ def list_rows_endpoint(table_id):
     meta = get_table_meta(table_id, user, 'view')
     page = parse_positive_int(request.args.get('page'), 'page')
     page_size = parse_positive_int(
-        request.args.get('page_size'), 'page_size', 50, 200
+        request.args.get('page_size'), 'page_size', 50, 200, strict_max=True
     )
     items, total = list_rows(
         meta,
@@ -396,7 +396,7 @@ def delete_attachment_endpoint(table_id, row_id, attachment_id):
     """删除一个附件。"""
     user = get_current_user()
     meta = get_table_meta(table_id, user, 'edit')
-    delete_attachment(meta, attachment_id, user)
+    delete_attachment(meta, attachment_id, user, row_id=row_id)
     record_audit(
         'table.attachment.delete',
         target_type='attachment',
@@ -418,7 +418,7 @@ def download_attachment_endpoint(table_id, row_id, attachment_id):
     """下载一个附件。"""
     user = get_current_user()
     meta = get_table_meta(table_id, user, 'view')
-    path = attachment_file(meta, attachment_id, user)
+    path = attachment_file(meta, attachment_id, user, row_id=row_id)
     attachment = db.session.get(Attachment, attachment_id)
     record_audit(
         'table.attachment.download',

@@ -10,6 +10,7 @@ from ..models.node import Node
 from .acl import (
     effective_permission,
     effective_permission_map,
+    group_ids_for,
     is_hidden_by_confidential,
     permission_at_least,
 )
@@ -85,7 +86,9 @@ def list_pending(user, page=1, page_size=20):
         tuple[list[AccessRequest], int]: 申请与总数。
     """
     page = parse_positive_int(page, 'page')
-    page_size = parse_positive_int(page_size, 'page_size', 20, 100)
+    page_size = parse_positive_int(
+        page_size, 'page_size', 20, 100, strict_max=True
+    )
     query = AccessRequest.query.filter_by(status='pending')
     manageable = _manageable_nodes(user)
     if manageable is not None:
@@ -119,6 +122,35 @@ def list_my_requests(user):
     )
 
 
+def _assert_reviewer_scope(user):
+    """
+    粗粒度审批资格门控：非管理员必须至少 manage 过一个节点。
+
+    这是存在性校验之前的快速拒绝，避免“对任意 ID 都返回 404”变成枚举信号。
+
+    Args:
+        user: 当前用户。
+
+    Raises:
+        ApiError: 用户在任何节点上都没有 manage 权限时返回 403。
+    """
+    managed = db.session.query(NodeAcl.id).filter(
+        NodeAcl.principal_type == 'user',
+        NodeAcl.principal_id == user.id,
+        NodeAcl.permission == 'manage',
+    ).first()
+    if managed is None:
+        group_ids = group_ids_for(user.id)
+        if group_ids:
+            managed = db.session.query(NodeAcl.id).filter(
+                NodeAcl.principal_type == 'group',
+                NodeAcl.principal_id.in_(group_ids),
+                NodeAcl.permission == 'manage',
+            ).first()
+    if managed is None:
+        raise ApiError('没有审批该申请的权限', 403)
+
+
 def review_request(user, request_id, approve, comment=''):
     """
     审批申请；批准时自动授予 view。
@@ -132,6 +164,11 @@ def review_request(user, request_id, approve, comment=''):
     Returns:
         AccessRequest: 已审申请。
     """
+    # 非管理员先判权限、再判存在性：否则可通过 404/403 差异枚举申请 ID
+    # （阶段十二 Task4 / P11-011）。
+    if user.role != 'admin':
+        _assert_reviewer_scope(user)
+
     request = db.session.get(AccessRequest, int(request_id))
     if request is None:
         raise ApiError('申请不存在', 404)

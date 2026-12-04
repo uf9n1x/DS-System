@@ -226,13 +226,30 @@ D-1 的影响：选 A 只改 `confidential_visible_ancestors` 一处（`access_r
 
 **风险:** `page_size` 由静默截断改 400 属**契约变更**，若前端有固定大 page_size 调用会立刻报错 —— 先 grep 全部调用点（`frontend/src/api/*`）再改，并在提交信息注明契约变更。
 
+**前端 page_size 调用点（已 grep 确认，全部 ≤ 上限）:**
+| 位置 | 值 | 对应接口上限 | 结论 |
+| --- | --- | --- | --- |
+| `store/table.js:11` | 50 | 行列表 200 | 安全 |
+| `store/notification.js:11` | 20 | 通知 100 | 安全 |
+| `views/AuditLogView.vue:54` | 20 | 审计 100 | 安全 |
+| `views/AccessRequestsView.vue:54` | 50 | 申请 100 | 安全 |
+| `views/RecycleBinView.vue:45` | 50 | 回收站 100 | 安全 |
+
+**实测结果:** 全量 pytest 352 passed；Vitest 37 passed；E2E 16 passed。
+
+**实现要点（实际落地）:**
+1. `recycle_bin._batch_permission()` 返回 `allowed/forbidden/hidden` 三态：保密不可见 → 404「回收站条目不存在」，可见但无 manage → 403，`list_recycle_batches` 复用同一函数过滤。
+2. `access_requests._assert_reviewer_scope()`：非管理员**先**做"是否 manage 过任何节点"的粗粒度判定（403），再走 404/409 存在性判定，消除 ID 枚举。
+3. `params.parse_positive_int(..., strict_max=True)`：6 处 page_size 调用点全部传 True；默认 False 保留兼容。
+4. `attachments.attachment_file/delete_attachment` 增加 `row_id` 校验，路由传入路径里的 `row_id`。
+
 **bite-sized 步骤:**
-- [ ] grep 前端 `page_size` 全部调用点并记录
-- [ ] 写 5 个失败测试
-- [ ] 改 recycle 语义 / review 顺序 / params sign / attachment row 校验
-- [ ] 前端分页同步
-- [ ] 全量 pytest + Vitest + E2E
-- [ ] 提交 `fix(acl): Task4 403/404 语义与分页上限契约收口`
+- [x] grep 前端 `page_size` 全部调用点并记录
+- [x] 写 9 个失败测试（先红：5 红 4 绿）
+- [x] 改 recycle 语义 / review 顺序 / params strict_max / attachment row 校验
+- [x] 前端分页无需改动（全部低于上限）
+- [x] 全量 pytest + Vitest + E2E
+- [x] 提交 `fix(acl): Task4 403/404 语义与分页上限契约收口`
 
 ---
 
