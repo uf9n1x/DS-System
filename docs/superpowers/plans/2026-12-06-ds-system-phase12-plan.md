@@ -525,13 +525,53 @@ Task1 与 Task2 互不依赖，可并行开短分支，但**必须先于其余�
 
 ## 六、最终验收
 
-- [ ] 后端全量 pytest 全绿，且新增用例 ≥ 30（预计 314 → 344+）
-- [ ] 前端 Vitest 全绿
-- [ ] E2E ≥ 21 条、0 skipped，连续两轮业务库零残留
-- [ ] P11-001 / P11-002 的最小复现步骤反转为期望结果（复核报告对应条目追加"已修复"与证据号）
-- [ ] 路由覆盖 `no_test_reference=0`、`status_only=0`（脚本落 `tests/tools/`）
-- [ ] 复核报告 P11-001 ~ P11-017 每条有处置结论（修复 Task / 明确延后 + 原因）
-- [ ] 计划复选框全部回写，打 tag `v0.10-phase12`，更新 `docs/superpowers/plans/README.md`
+- [x] 后端全量 pytest 全绿，**384 passed**（314 → 384，+70，超出 ≥30 的预期）
+- [x] 前端 Vitest 全绿（13 files / 37 passed）
+- [x] E2E **21 条、0 skipped、连续两轮全绿**（31.0s / 30.6s）；业务库零残留（users 5 / nodes 10 / table_meta 3）
+- [x] P11-001 / P11-002 最小复现反转为期望结果（见下「出口证据」）
+- [x] 路由覆盖 `no_test_reference=0`、`status_only=0`（`tests/tools/route_coverage.py`，已接入 pytest）
+- [x] 复核报告 P11-001 ~ P11-017 每条有处置结论（「处置状态总表」17/17 ✅）
+- [x] 计划复选框全部回写，打 tag `v0.10-phase12`，更新 `docs/superpowers/plans/README.md`
+
+### 出口证据（本轮实测，非引用）
+
+**P11-001 反转（探针库 `ds_system_p12v2`，用完即 DROP）:**
+| 检查项 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 树里可见保密子树 B | True | True |
+| `GET /api/nodes/{B}` | 404 | **200** |
+| `GET /api/nodes/{B}/children` | 404 | **200** |
+| `GET /api/tables/{T}` | 404 | **200** |
+| 完全无授权用户 `GET /nodes/{B}` | 404 | 404（不变，正确） |
+| 完全无授权用户 `GET /tables/{T}` | 404 | 404（不变，正确） |
+
+> 过程中发现 Task1 只改了 `confidential_visible_ancestors`，漏掉批量函数
+> `confidential_ancestor_ids`（被 `build_tree` / `/children` / 搜索共用），
+> 导致「树里可见、`/children` 仍 404」。已由提交 `7b3066a` 补齐，并新增 4 例回归测试。
+
+**P11-002 反转（负向验证，未触碰业务库）:**
+把守卫临时改成放行、`ensure_database` 换成间谍后调用 `reset_databases()`
+→ 在第一个库名处被拦截，`AssertionError`，**未执行任何 DDL**，业务库 users 仍为 5。
+
+**文件计数零增长:**
+- `backend/uploads`：1719 → 1719（Task3 后全量 pytest + E2E 跑完不变）
+- `backups/`：24 → 24
+- 一次性清理历史 probe 孤儿文件 402 个（2116 → 1714）
+
+**提交清单（阶段十二）:**
+| 提交 | 内容 |
+| --- | --- |
+| `592b513` | Task1 保密可见性口径按有效权限统一 |
+| `c903a88` | Task2 E2E 工具业务库护栏与清理白名单 |
+| `725cd9c` | Task2 误删业务库事故复盘与恢复记录 |
+| `dc030c0` | 破坏性脚本铁律入 AGENTS.md + pytest 环境层库名兜底 |
+| `5484736` | Task3 上传与备份目录按运行时配置取值 |
+| `ed57052` | Task4 403/404 语义与分页上限契约收口 |
+| `33cc205` | Task5 前端可见性回归用例替换假绿断言 |
+| `0408013` | Task6 路由覆盖补齐与 500 响应守卫 |
+| `0c7f3d5` | Task7 授权主体列表收敛为 active 且可检索分页 |
+| `88d1358` | Task8 请求 ID 全链路与文档口径收口 |
+| `7b3066a` | Task1 补齐 `confidential_ancestor_ids` 有效权限口径 |
 
 ---
 

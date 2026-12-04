@@ -50,9 +50,15 @@
 
 ## 阶段十二状态
 
-- 状态：计划已出（2026-12-06），待开工
+- 状态：**已执行并验收**（2026-12-06），Wave A 8 个 Task 全部完成
 - 范围：Wave A 收口 P11 复核缺陷（8 个 Task，含 2 个 P1 阻塞项）；Wave B 只出二期候选池与准入，不实现
-- 准入门槛：Wave A 全部完成 + tag `v0.10-phase12` 后，二期候选逐条补 spec 才能排期
+- 结果：后端 **384 passed**、前端 Vitest 37 passed、E2E **21 passed / 0 skipped（连续两轮）**、`npm run build` 通过
+- 里程碑：`v0.10-phase12`
+- 收口结论：P11-001~P11-017 **17/17 处置完毕**，无延后项（见复核报告「处置状态总表」）
+- 事故记录：Task2 期间护栏测试在红灯阶段误执行 `DROP DATABASE`，业务库已从备份恢复（零数据丢失），
+  复盘见 `docs/superpowers/reviews/2026-12-06-task2-business-db-incident.md`，
+  铁律已写入 `AGENTS.md` 第十节
+- 准入门槛：Wave A 已完成；二期候选需逐条补 spec 才能排期（顺序 B5 → B1 → B2 → B3，B4/B6/B7 挂起）
 
 每个阶段独立可验收，但**不要跳阶段**：后一阶段直接消费前一阶段的服务函数与数据表。
 
@@ -61,7 +67,10 @@
 - Python 一律使用 `.venv\Scripts\python.exe`；装包先 `.\.venv\Scripts\Activate.ps1`，再用 `uv pip install`。
 - 前端命令在 `frontend` 目录执行，使用 `npm`。
 - 测试库固定 `ds_system_test` / `ds_data_test`，用例结束回滚。
-- 权限只走 `backend/services/acl.py`；节点可见性统一走 `assert_node_visible`（保密祖先判定口径由阶段十二 Task1 定稿，见 `2026-12-06-ds-system-phase12-plan.md`）。
+- 权限只走 `backend/services/acl.py`；节点可见性统一走 `assert_node_visible`。
+- **保密可见性只有两个入口**：单节点 `confidential_visible_ancestors`、批量 `confidential_ancestor_ids`（必须传 `user`）。
+  两者都按有效权限判定，口径见规格 4.3；不要新增第三处判定（阶段十二 Task1 曾因漏改批量函数导致 `/children` 与搜索仍 404）。
+- 上传/备份目录一律通过 `backend/utils/paths.py:get_upload_folder()` / `get_backup_folder()` 取值，禁止直接 import 常量。
 - 每个任务都有独立的 TDD 步骤与预期测试数量，完成后跑一次全量 `pytest`。
 - 每完成一个 Task 必须立即 `git commit` 并回写复选框，详见仓库根 `AGENTS.md`。
 
