@@ -67,12 +67,23 @@ async function restore(batch) {
 
 // 彻底删除：输入名称二次确认
 async function purge(batch) {
+  const confirmed = await ui.confirm({
+    title: '彻底删除',
+    message: `“${batch.root_name}”将被永久删除，且无法恢复。`,
+    confirmText: '继续',
+    danger: true,
+  })
+  if (!confirmed) return
   const name = await ui.prompt({
     title: '彻底删除',
     label: `输入“${batch.root_name}”确认`,
     confirmText: '彻底删除',
   })
   if (name === null) return
+  if (name.trim() !== batch.root_name) {
+    ui.toast('名称不一致，已取消', 'error')
+    return
+  }
   try {
     await adminApi.purge(batch.batch_id, name)
     await load()
