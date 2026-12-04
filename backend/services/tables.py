@@ -9,7 +9,11 @@ from ..extensions import db
 from ..models.node import NODE_TABLE, Node
 from ..models.table_meta import TableField, TableMeta
 from ..utils.identifiers import generate_physical_name
-from .acl import effective_permission, is_hidden_by_confidential, permission_at_least
+from .acl import (
+    assert_node_visible,
+    effective_permission,
+    permission_at_least,
+)
 from .field_types import FIELD_TYPES
 from .nodes import create_node, get_node, rename_node
 from .table_schema import (
@@ -152,15 +156,9 @@ def get_table_meta(table_id, user, required='view'):
     if meta is None:
         raise ApiError('资料表不存在', 404)
     node = db.session.get(Node, meta.node_id)
-    if node is None or node.deleted_at is not None:
-        raise ApiError('资料表不存在', 404)
-    permission = effective_permission(user, node)
-    if permission is None:
-        if is_hidden_by_confidential(node):
-            raise ApiError('资料表不存在', 404)
-        raise ApiError('没有访问该资料表的权限', 403)
-    if not permission_at_least(permission, required):
-        raise ApiError('没有执行该操作的权限', 403)
+    assert_node_visible(
+        user, node, required, missing_message='资料表不存在'
+    )
     return meta
 
 

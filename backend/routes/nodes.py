@@ -11,6 +11,8 @@ from ..models.user import User
 from ..models.user_group import UserGroup
 from ..services.acl import (
     PERMISSION_LEVELS,
+    assert_node_visible,
+    confidential_visible_ancestors,
     effective_permission,
     effective_permission_map,
     permission_at_least,
@@ -55,8 +57,7 @@ def explain_node_permission(node_id):
     """解释当前用户对节点的有效权限来源。"""
     user = get_current_user()
     node = get_node(node_id)
-    if effective_permission(user, node) is None and node.is_confidential:
-        raise ApiError('节点不存在', 404)
+    assert_node_visible(user, node, 'view')
     return jsonify({'explanation': explain_permission(user, node)}), 200
 
 
@@ -66,6 +67,7 @@ def acl_panel_endpoint(node_id):
     """返回授权面板数据。"""
     user = get_current_user()
     node = get_node(node_id)
+    assert_node_visible(user, node, 'manage')
     return jsonify({'panel': acl_panel(user, node)}), 200
 
 
@@ -75,16 +77,10 @@ def node_detail(node_id):
     """返回节点详情与当前用户有效权限。"""
     user = get_current_user()
     node = get_node(node_id)
+    if user.role != 'admin' and confidential_visible_ancestors(user, node):
+        raise ApiError('节点不存在', 404)
     permission = effective_permission(user, node)
-    if (
-        user.role != 'admin'
-        and permission is not None
-        and node.id in confidential_ancestor_ids([node])
-    ):
-        permission = None
     if permission is None:
-        if node.id in confidential_ancestor_ids([node]):
-            raise ApiError('节点不存在', 404)
         return jsonify({'node': serialize_node(node, None, restricted=True)}), 200
     return jsonify({'node': serialize_node(node, permission)}), 200
 

@@ -9,6 +9,7 @@ from ..models.user_group import UserGroup
 from .acl import (
     PERMISSION_LEVELS,
     ancestor_ids_from_path,
+    assert_node_visible,
     effective_permission,
     effective_permission_map,
     group_ids_for,
@@ -111,11 +112,7 @@ def acl_panel(user, node):
     Returns:
         dict: 面板结构。
     """
-    permission = effective_permission(user, node)
-    if permission is None and is_hidden_by_confidential(node):
-        raise ApiError('节点不存在', 404)
-    if not permission_at_least(permission, 'manage'):
-        raise ApiError('没有查看授权面板的权限', 403)
+    permission = assert_node_visible(user, node, 'manage')
 
     direct_rows = NodeAcl.query.filter_by(node_id=node.id).order_by(
         NodeAcl.id.asc()

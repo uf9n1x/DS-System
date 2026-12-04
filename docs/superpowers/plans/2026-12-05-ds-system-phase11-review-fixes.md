@@ -126,14 +126,14 @@
 
 **bite-sized 步骤:**
 
-- [ ] 在 `backend/services/acl.py` 新增 `assert_node_visible`，返回有效权限或抛 404/403。
-- [ ] `tables.get_table_meta` 改用统一门控。
-- [ ] `documents._require` 改用统一门控。
-- [ ] `attachments._require_edit/_require_view` 改用统一门控。
-- [ ] `acl_view.acl_panel` 与 `nodes` 的 ACL 面板接口改用统一门控。
-- [ ] `recycle_bin` 批次列表/恢复/彻底删除按 `include_deleted=True` 复用门控。
-- [ ] `require_node_permission` 改用统一门控。
-- [ ] 补 5 组测试并跑全量 pytest。
+- [x] 在 `backend/services/acl.py` 新增 `assert_node_visible`，返回有效权限或抛 404/403。
+- [x] `tables.get_table_meta` 改用统一门控。
+- [x] `documents._require` 改用统一门控。
+- [x] `attachments._require_edit/_require_view` 改用统一门控。
+- [x] `acl_view.acl_panel` 与 `nodes` 的 ACL 面板接口改用统一门控。
+- [x] `recycle_bin` 批次列表/恢复/彻底删除按 `include_deleted=True` 复用门控。
+- [x] `require_node_permission` 改用统一门控。
+- [x] 补 5 组测试并跑全量 pytest。
 
 ---
 

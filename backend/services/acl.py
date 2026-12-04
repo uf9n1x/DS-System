@@ -2,6 +2,7 @@
 
 from sqlalchemy import and_, or_
 
+from ..errors import ApiError
 from ..extensions import db
 from ..models.acl import NodeAcl
 from ..models.node import Node
@@ -186,3 +187,71 @@ def effective_permission_map(user, nodes, include_deleted=False):
         ids = ancestor_ids_from_path(node.path)
         result[node.id] = max_permission(*(direct.get(node_id) for node_id in ids))
     return result
+
+
+def confidential_visible_ancestors(user, node):
+    """
+    返回节点祖先链（含自身）中用户没有 view 权限的保密节点 ID。
+
+    Args:
+        user: 当前用户。
+        node: 目标节点。
+
+    Returns:
+        set[int]: 无权限的保密祖先 ID 集合；全部可见时为空集合。
+    """
+    if user is None or node is None:
+        return set()
+    ids = ancestor_ids_from_path(node.path)
+    if not ids:
+        return set()
+    confidential_ids = {
+        row[0]
+        for row in db.session.query(Node.id)
+        .filter(Node.id.in_(ids), Node.is_confidential.is_(True))
+        .all()
+    }
+    if not confidential_ids:
+        return set()
+    direct = direct_permission_map(user.id, group_ids_for(user.id), ids)
+    hidden = set()
+    for node_id in confidential_ids:
+        permission = direct.get(node_id)
+        if not permission_at_least(permission, 'view'):
+            hidden.add(node_id)
+    return hidden
+
+
+def assert_node_visible(user, node, required='view', include_deleted=False,
+                        missing_message='节点不存在'):
+    """
+    统一节点可见性门控：管理员放行，非管理员先判保密祖先再判有效权限。
+
+    Args:
+        user: 当前用户。
+        node: 目标节点。
+        required: 要求的最低权限。
+        include_deleted: 是否允许访问已软删除节点。
+        missing_message: 因保密隐藏时返回的 404 文案。
+
+    Returns:
+        str: 当前用户对该节点的有效权限。
+
+    Raises:
+        ApiError: 节点不存在返回 404；保密祖先不可见返回 404；
+            无权限返回 403；权限不足返回 403。
+    """
+    if node is None or (node.deleted_at is not None and not include_deleted):
+        raise ApiError(missing_message, 404)
+    if user is not None and user.role == 'admin':
+        return 'manage'
+    if user is None:
+        raise ApiError(missing_message, 404)
+    if confidential_visible_ancestors(user, node):
+        raise ApiError(missing_message, 404)
+    permission = effective_permission(user, node, include_deleted=include_deleted)
+    if permission is None:
+        raise ApiError('没有访问该节点的权限', 403)
+    if not permission_at_least(permission, required):
+        raise ApiError('没有执行该操作的权限', 403)
+    return permission

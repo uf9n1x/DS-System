@@ -4,7 +4,11 @@ from ..errors import ApiError
 from ..extensions import db
 from ..models.document import Document, DocumentVersion
 from ..models.node import NODE_DOCUMENT, Node
-from .acl import effective_permission, is_hidden_by_confidential, permission_at_least
+from .acl import (
+    assert_node_visible,
+    effective_permission,
+    permission_at_least,
+)
 from .document_files import (
     PREVIEWABLE,
     extension_of,
@@ -27,15 +31,9 @@ def _node_of(document):
 def _require(document, user, required):
     """校验用户对文档节点的权限。"""
     node = _node_of(document)
-    if node is None or node.deleted_at is not None:
-        raise ApiError('文档不存在', 404)
-    permission = effective_permission(user, node)
-    if permission is None:
-        if is_hidden_by_confidential(node):
-            raise ApiError('文档不存在', 404)
-        raise ApiError('没有访问该文档的权限', 403)
-    if not permission_at_least(permission, required):
-        raise ApiError('没有执行该操作的权限', 403)
+    permission = assert_node_visible(
+        user, node, required, missing_message='文档不存在'
+    )
     return node, permission
 
 

@@ -10,7 +10,7 @@ from ..errors import ApiError
 from ..extensions import db
 from ..models.attachment import Attachment
 from ..models.node import Node
-from .acl import effective_permission, permission_at_least
+from .acl import assert_node_visible, permission_at_least
 
 MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
 
@@ -37,9 +37,9 @@ def attachment_dir(meta, row_id, field_id):
 def _require_edit(meta, user):
     """校验用户对表节点具备 edit 权限（附件属于行内容）。"""
     node = db.session.get(Node, meta.node_id)
-    if node is None or node.deleted_at is not None:
-        raise ApiError('资料表不存在', 404)
-    permission = effective_permission(user, node)
+    permission = assert_node_visible(
+        user, node, 'view', missing_message='资料表不存在'
+    )
     if not permission_at_least(permission, 'edit'):
         raise ApiError('没有编辑该资料表附件的权限', 403)
 
@@ -47,9 +47,9 @@ def _require_edit(meta, user):
 def _require_view(meta, user):
     """校验用户对表节点具备 view 权限。"""
     node = db.session.get(Node, meta.node_id)
-    if node is None or node.deleted_at is not None:
-        raise ApiError('资料表不存在', 404)
-    permission = effective_permission(user, node)
+    permission = assert_node_visible(
+        user, node, 'view', missing_message='资料表不存在'
+    )
     if not permission_at_least(permission, 'view'):
         raise ApiError('没有查看该资料表附件的权限', 403)
 

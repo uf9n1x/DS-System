@@ -8,7 +8,7 @@ from ..errors import ApiError
 from ..extensions import db
 from ..models.acl import NodeAcl
 from ..models.node import Node
-from .acl import effective_permission, permission_at_least
+from .acl import assert_node_visible, effective_permission, permission_at_least
 
 PURGE_HANDLERS = {}
 PLACEHOLDER_NODE_TYPES = set()
@@ -110,8 +110,14 @@ def _require_batch_manage(user, nodes):
     if user.role == 'admin':
         return
     for root in _roots(nodes):
-        permission = effective_permission(user, root, include_deleted=True)
-        if permission_at_least(permission, 'manage'):
+        try:
+            assert_node_visible(
+                user, root, 'manage', include_deleted=True,
+                missing_message='回收站条目不存在',
+            )
+        except ApiError:
+            continue
+        else:
             return
     raise ApiError('没有权限操作该回收站条目', 403)
 
@@ -153,8 +159,12 @@ def list_recycle_batches(user, page=1, page_size=20):
             continue
         root = nodes[0]
         if user.role != 'admin':
-            permission = effective_permission(user, root, include_deleted=True)
-            if not permission_at_least(permission, 'manage'):
+            try:
+                assert_node_visible(
+                    user, root, 'manage', include_deleted=True,
+                    missing_message='回收站条目不存在',
+                )
+            except ApiError:
                 continue
         visible.append({
             'batch_id': batch_id,
