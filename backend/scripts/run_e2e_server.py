@@ -13,6 +13,7 @@ from backend.app import create_app
 from backend.config import DATASHARE_DB_BIND, DB_CONFIG
 from backend.extensions import db
 from backend.models.user import User
+from backend.scripts._guard import UnsafeDatabaseError, assert_throwaway_pair
 from backend.utils.auth import hash_password
 from backend.utils.db import build_mysql_uri
 from backend.scripts.init_db import ensure_database
@@ -35,13 +36,19 @@ def _create_app():
         'SQLALCHEMY_BINDS': {
             DATASHARE_DB_BIND: build_mysql_uri(_database_config(E2E_DATA_DB)),
         },
+        'DISABLE_SCHEDULER': True,
     })
 
 
 def reset_databases():
-    """删除并重建 E2E 双库，保证每轮从干净状态开始。"""
-    ensure_database(_database_config(E2E_SYSTEM_DB), reset=True)
-    ensure_database(_database_config(E2E_DATA_DB), reset=True)
+    """删除并重建 E2E 双库，保证每轮从干净状态开始。
+
+    Raises:
+        UnsafeDatabaseError: 目标库不是一次性库（防误删业务库）。
+    """
+    assert_throwaway_pair(E2E_SYSTEM_DB, E2E_DATA_DB, 'E2E 重建')
+    ensure_database(_database_config(E2E_SYSTEM_DB), reset=True, allow_reset=True)
+    ensure_database(_database_config(E2E_DATA_DB), reset=True, allow_reset=True)
 
 
 def ensure_admin():
@@ -66,8 +73,16 @@ def ensure_admin():
 
 
 def main():
-    """重建库、建表、建管理员并启动 5002 端口。"""
-    reset_databases()
+    """重建库、建表、建管理员并启动 5002 端口。
+
+    Returns:
+        int: 退出码；库名不是一次性库时返回 2。
+    """
+    try:
+        reset_databases()
+    except UnsafeDatabaseError as error:
+        print(f'E2E 启动失败：{error}', file=sys.stderr)
+        return 2
     application = _create_app()
     with application.app_context():
         import backend.models  # noqa: F401  确保全部模型已注册
@@ -78,7 +93,8 @@ def main():
     port = int(os.getenv('E2E_APP_PORT', '5002'))
     print(f'E2E 后端启动于 http://{host}:{port}，库 {E2E_SYSTEM_DB}/{E2E_DATA_DB}')
     serve(application, host=host, port=port, threads=4, ident='DS-System-E2E')
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

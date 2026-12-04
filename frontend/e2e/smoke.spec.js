@@ -160,8 +160,8 @@ test.beforeAll(async ({ request }) => {
 
 test.afterAll(async ({ request }) => {
   if (!ADMIN_PASSWORD) return
-  // E2E 使用独立库；结束后物理清理测试用户、组与节点，避免下一轮脏数据
-  execFileSync(PYTHON, ['-m', 'backend.scripts.e2e_cleanup'], {
+  // E2E 使用独立库；结束后物理清理测试用户、组与节点（默认 dry-run，需 --apply）
+  execFileSync(PYTHON, ['-m', 'backend.scripts.e2e_cleanup', '--apply'], {
     cwd: REPO_ROOT,
     stdio: 'pipe',
     env: { ...process.env },

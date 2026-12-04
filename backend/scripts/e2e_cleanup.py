@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
 from backend.app import create_app
 from backend.config import DATASHARE_DB_BIND, DB_CONFIG, UPLOAD_FOLDER
 from backend.extensions import db
+from backend.scripts._guard import UnsafeDatabaseError, assert_throwaway_pair
 from backend.models.access_request import AccessRequest
 from backend.models.acl import NodeAcl
 from backend.models.attachment import Attachment
@@ -36,12 +37,18 @@ def _database_config(name):
 
 
 def _create_app():
-    """创建绑定 E2E 双库的应用实例。"""
+    """创建绑定 E2E 双库的应用实例。
+
+    Raises:
+        UnsafeDatabaseError: 目标库不是一次性库时，在创建应用前就拒绝。
+    """
+    assert_throwaway_pair(E2E_SYSTEM_DB, E2E_DATA_DB, 'E2E 清理')
     return create_app({
         'SQLALCHEMY_DATABASE_URI': build_mysql_uri(_database_config(E2E_SYSTEM_DB)),
         'SQLALCHEMY_BINDS': {
             DATASHARE_DB_BIND: build_mysql_uri(_database_config(E2E_DATA_DB)),
         },
+        'DISABLE_SCHEDULER': True,
     })
 
 
@@ -82,12 +89,35 @@ def _purge_nodes(nodes):
     return len(node_ids)
 
 
-def cleanup(prefix=DEFAULT_USER_PREFIX, group_prefix=DEFAULT_GROUP_PREFIX):
-    """按前缀清理 E2E 用户、用户组与全部 E2E 节点。"""
+def cleanup(prefix=DEFAULT_USER_PREFIX, group_prefix=DEFAULT_GROUP_PREFIX,
+            apply=False):
+    """按前缀清理 E2E 用户、用户组与全部 E2E 节点。
+
+    默认 dry-run：只统计不删除，避免误执行；调用方需显式传 `apply=True`
+    （命令行 `--apply`）才会真正删除。
+
+    Args:
+        prefix: 用户名前缀。
+        group_prefix: 用户组名前缀。
+        apply: 是否真正删除。
+
+    Returns:
+        dict: 用户/组/节点计数与是否已执行。
+    """
     users = User.query.filter(User.username.like(f'{prefix}%')).all()
     user_ids = [user.id for user in users]
     groups = UserGroup.query.filter(UserGroup.name.like(f'{group_prefix}%')).all()
     group_ids = [group.id for group in groups]
+    nodes = Node.query.filter(Node.name.like('E2E%')).all()
+
+    summary = {
+        'users': len(users),
+        'groups': len(groups),
+        'nodes': len(nodes),
+        'applied': bool(apply),
+    }
+    if not apply:
+        return summary
 
     if user_ids:
         Notification.query.filter(Notification.user_id.in_(user_ids)).delete(
@@ -113,33 +143,41 @@ def cleanup(prefix=DEFAULT_USER_PREFIX, group_prefix=DEFAULT_GROUP_PREFIX):
             NodeAcl.principal_id.in_(group_ids),
         ).delete(synchronize_session=False)
 
-    nodes = Node.query.filter(Node.name.like('E2E%')).all()
-    purged = _purge_nodes(nodes)
+    summary['nodes'] = _purge_nodes(nodes)
 
     for user in users:
         db.session.delete(user)
     for group in groups:
         db.session.delete(group)
     db.session.commit()
-    return {
-        'users': len(users),
-        'groups': len(groups),
-        'nodes': purged,
-    }
+    return summary
 
 
 def main():
-    """执行清理并输出统计。"""
+    """执行清理并输出统计。
+
+    Returns:
+        int: 退出码；库名不是一次性库时返回 2。
+    """
     parser = argparse.ArgumentParser(description='清理 DS-System E2E 测试数据')
     parser.add_argument('--prefix', default=DEFAULT_USER_PREFIX)
     parser.add_argument('--group-prefix', default=DEFAULT_GROUP_PREFIX)
+    parser.add_argument(
+        '--apply', action='store_true',
+        help='真正执行删除；缺省只预览统计（dry-run）',
+    )
     args = parser.parse_args()
 
-    application = _create_app()
+    try:
+        application = _create_app()
+    except UnsafeDatabaseError as error:
+        print(f'E2E 清理失败：{error}', file=sys.stderr)
+        return 2
     with application.app_context():
-        result = cleanup(args.prefix, args.group_prefix)
+        result = cleanup(args.prefix, args.group_prefix, apply=args.apply)
+        mode = '已删除' if result['applied'] else '预览（未删除，加 --apply 执行）'
         print(
-            f"已清理用户 {result['users']}、用户组 {result['groups']}、"
+            f"{mode}：用户 {result['users']}、用户组 {result['groups']}、"
             f"节点 {result['nodes']}"
         )
     return 0

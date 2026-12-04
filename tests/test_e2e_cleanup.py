@@ -17,7 +17,7 @@ def test_cleanup_removes_e2e_users_and_groups(db_session, make_user):
     db_session.add(UserGroupMember(group_id=group.id, user_id=real_user.id))
     db_session.flush()
 
-    result = cleanup()
+    result = cleanup(apply=True)
     db_session.expire_all()
 
     assert result['users'] == 1
@@ -48,7 +48,7 @@ def test_cleanup_removes_e2e_nodes_and_acl(db_session, make_user):
     ))
     db_session.flush()
 
-    result = cleanup()
+    result = cleanup(apply=True)
     db_session.expire_all()
 
     assert result['nodes'] == 1

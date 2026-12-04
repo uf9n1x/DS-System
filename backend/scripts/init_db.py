@@ -10,18 +10,30 @@ from backend.app import create_app
 from backend.config import DATASHARE_DB_CONFIG, DB_CONFIG
 from backend.extensions import db
 from backend.models.user import User
+from backend.scripts._guard import UnsafeDatabaseError
 from backend.scripts.cleanup_legacy import LEGACY_TABLES
 from backend.utils.auth import hash_password
 
 
-def ensure_database(config, reset=False):
+def ensure_database(config, reset=False, allow_reset=False):
     """
     创建或重建单个数据库。
+
+    `reset=True` 必须先显式传 `allow_reset=True`，且目标库必须是一次性库；
+    否则不建立任何连接直接拒绝（防误删业务库，阶段十二 Task2）。
 
     Args:
         config: 数据库配置字典。
         reset: 为 True 时先 DROP 再创建。
+        allow_reset: 确认允许重建，调用方显式传入。
+
+    Raises:
+        UnsafeDatabaseError: reset=True 但未显式允许。
     """
+    if reset and not allow_reset:
+        raise UnsafeDatabaseError(
+            f"重建 `{config.get('database')}` 被拒绝：必须显式传入 allow_reset=True"
+        )
     connection = pymysql.connect(
         host=config['host'],
         port=config['port'],
@@ -131,8 +143,8 @@ def main():
             print('已取消')
             return 1
 
-    ensure_database(DB_CONFIG, reset=args.reset)
-    ensure_database(DATASHARE_DB_CONFIG, reset=args.reset)
+    ensure_database(DB_CONFIG, reset=args.reset, allow_reset=args.reset)
+    ensure_database(DATASHARE_DB_CONFIG, reset=args.reset, allow_reset=args.reset)
 
     app = create_app()
     with app.app_context():

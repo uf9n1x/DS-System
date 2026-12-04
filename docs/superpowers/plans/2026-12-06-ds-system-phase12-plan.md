@@ -120,32 +120,41 @@ D-1 的影响：选 A 只改 `confidential_visible_ancestors` 一处（`access_r
 **根因文件:** `backend/scripts/run_e2e_server.py`、`backend/scripts/e2e_cleanup.py`、`backend/scripts/init_db.py`
 
 **改动范围:**
-1. 新增 `backend/scripts/_guard.py:assert_throwaway_db(name)`：库名必须满足 `name.endswith('_e2e') or name.endswith('_probe') or name.endswith('_test')`，且不在 `{'ds_system','ds_data'}`；不满足 `sys.exit(2)` 并打印中文原因；
-2. `run_e2e_server.reset_databases()` 与 `e2e_cleanup._create_app()` 调该守卫（**在连接之前**）；
-3. `e2e_cleanup.cleanup()`：节点删除条件收紧为 `Node.name.like('E2E%') AND Node.created_by IN (e2e 用户)`，并新增 `--dry-run` 为默认（不加 `--apply` 不删）；
-4. `init_db.ensure_database(reset=True)` 增加 `allow_reset` 显式开关，未传则拒绝 reset。
+1. 新增 `backend/scripts/_guard.py`：`assert_throwaway_db` / `assert_throwaway_pair`，库名必须不以 `ds_system`/`ds_data` 命名且以 `_e2e`/`_probe`/`_test` 结尾；不满足抛 `UnsafeDatabaseError`，由 CLI 入口转换为**退出码 2** + 中文原因；
+2. `run_e2e_server.reset_databases()` 与 `e2e_cleanup._create_app()` 在**建立连接之前**调守卫；
+3. `e2e_cleanup.cleanup()` 新增 `apply` 参数（默认 `False` = dry-run 只统计），命令行默认 dry-run、`--apply` 才删除；`frontend/e2e/smoke.spec.js` 的 `afterAll` 改为传 `--apply`（否则 E2E 不再清理）；
+4. `init_db.ensure_database(reset=True)` 增加 `allow_reset` 显式开关，未传则拒绝 reset 且不连库；
+5. 两个脚本 `_create_app()` 加 `DISABLE_SCHEDULER=True`，避免运行期意外触发定时备份；`run_e2e_server` 的 `__main__` 改为 `sys.exit(main())`（原本丢弃退出码）。
+
+> **计划修订（2026-12-06，执行时发现）：** 原计划要求节点删除条件收紧为 `created_by IN (e2e 用户)`，但 E2E 里 `E2E子分类-*` 等节点由 **admin** 创建，按 `created_by` 过滤会漏删并重新引入 P10-019 残留；真正的风险路径（脚本被指向业务库）已由库名守卫 + dry-run + `--apply` 封死，因此**放弃 created_by 过滤，改为三层护栏**。
 
 **验收标准:**
-1. `E2E_SYSTEM_DB=ds_system python -m backend.scripts.run_e2e_server` → 退出码 2，**不连接、不删库**；
-2. `E2E_SYSTEM_DB=ds_system python -m backend.scripts.e2e_cleanup` → 退出码 2；
-3. 名称以 `E2E` 开头但 `created_by` 为管理员的业务节点，`cleanup()` 不删除；
-4. 正常 E2E（默认库名）两轮仍 16 passed / 0 skipped。
+1. `E2E_SYSTEM_DB=ds_system python -m backend.scripts.run_e2e_server` → **退出码 2**，不连库、不删库；
+2. `E2E_SYSTEM_DB=ds_system python -m backend.scripts.e2e_cleanup --apply` → 退出码 2，不建应用；
+3. 未加一次性后缀的库名（如 `ds_system_copy`）同样拒绝；
+4. `cleanup()` 默认 dry-run 不删任何行，`apply=True` 才删除；
+5. 正常 E2E（默认库名）两轮仍 16 passed / 0 skipped，且轮后 E2E 库无 `e2euser%` 残留。
 
-**需补测试（`tests/test_e2e_cleanup.py` + 新增 `tests/test_script_guards.py`）:**
-- `test_e2e_server_refuses_business_db`（monkeypatch argv/env，断言 SystemExit + 未调用 pymysql.connect）
-- `test_e2e_cleanup_refuses_business_db`
-- `test_cleanup_keeps_business_node_named_like_e2e`（造 `created_by=admin` 的 "E2E真实分类"）
-- `test_cleanup_dry_run_deletes_nothing`
+**需补测试（新增 `tests/test_script_guards.py` 11 例 + 修改 `tests/test_e2e_cleanup.py`）:**
+- `test_assert_throwaway_db_*`（接受/拒绝/空名）
+- `test_e2e_server_refuses_business_db_without_connecting`（monkeypatch `ensure_database` 为爆炸，证未连库）
+- `test_e2e_server_refuses_missing_suffix`、`test_e2e_server_main_returns_two_on_business_db`
+- `test_e2e_cleanup_refuses_business_db`、`test_e2e_cleanup_main_returns_two_on_business_db`
+- `test_ensure_database_requires_allow_reset`、`test_cleanup_defaults_to_dry_run`、`test_cleanup_apply_deletes`、`test_e2e_scripts_disable_scheduler`
+- 原有 `test_cleanup_removes_*` 改为 `cleanup(apply=True)`
 
-**风险:** 收紧节点删除条件后，若历史 E2E 节点的 `created_by` 已被清理，可能残留 —— 允许用 `--apply --force-prefix` 显式兜底，但必须在文档写清。
+**风险:** dry-run 默认后，手工清理会“看起来没效果”；已在输出文案里写明“预览（未删除，加 --apply 执行）”，且 E2E 的 `afterAll` 已传 `--apply`。
+
+> **事故与铁律（2026-12-06，必读）：** 本 Task 的红灯阶段（护栏尚未实现时）用例真实执行了 `reset_databases()`，于 16:20:01 把业务库 `ds_system` / `ds_data` 清空，已从 14:53 备份恢复。复盘：`docs/superpowers/reviews/2026-12-06-task2-business-db-incident.md`。
+> **铁律：护栏/破坏性脚本的测试必须先 `monkeypatch` 把危险原语（`ensure_database` / `create_app` / `serve`）换成间谍，并断言“从未被调用”，之后才允许跑红灯。** 禁止直接对真实 `reset_databases()` / `cleanup(apply=True)` 做红灯确认。
 
 **bite-sized 步骤:**
-- [ ] 写 `_guard.py` + 4 个失败测试
-- [ ] 接入两个脚本（连接前守卫）
-- [ ] `cleanup()` 收紧条件 + dry-run 默认
-- [ ] 手工验证 `E2E_SYSTEM_DB=ds_system` 退出码 2（不执行任何 SQL）
-- [ ] 跑两轮 E2E 确认 16/0
-- [ ] 提交 `fix(ops): Task2 E2E 工具业务库护栏与清理白名单`
+- [x] 写 `_guard.py` + 11 个失败测试（先红）
+- [x] 接入两个脚本（连接前守卫）+ `ensure_database(allow_reset)`
+- [x] `cleanup()` dry-run 默认 + `smoke.spec.js` 传 `--apply`
+- [x] 手工验证 `E2E_SYSTEM_DB=ds_system` 退出码 2（不执行任何 SQL）
+- [x] 跑两轮 E2E 确认 16/0
+- [x] 提交 `fix(ops): Task2 E2E 工具业务库护栏与清理白名单`
 
 ---
 
