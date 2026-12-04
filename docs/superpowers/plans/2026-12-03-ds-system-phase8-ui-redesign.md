@@ -127,14 +127,14 @@ frontend/src/
 - Modify: `frontend/src/App.vue`
 - Modify: `frontend/package.json`
 
-- [ ] **Step 1: 安装字体**
+- [x] **Step 1: 安装字体**
 
 ```powershell
 cd frontend
 npm install @fontsource/manrope @fontsource/noto-sans-sc @fontsource/jetbrains-mono
 ```
 
-- [ ] **Step 2: 写设计令牌**
+- [x] **Step 2: 写设计令牌**
 
 `tokens.css` 至少包含：
 
@@ -191,7 +191,7 @@ npm install @fontsource/manrope @fontsource/noto-sans-sc @fontsource/jetbrains-m
 }
 ```
 
-- [ ] **Step 3: 写玻璃与氛围层**
+- [x] **Step 3: 写玻璃与氛围层**
 
 `glass.css`：
 
@@ -207,13 +207,13 @@ npm install @fontsource/manrope @fontsource/noto-sans-sc @fontsource/jetbrains-m
 - 叠 3–5% 噪点（SVG `feTurbulence` data-URI）；
 - 提供 `subtle` 与 `vivid` 两种强度，登录页用 `vivid`，内页用 `subtle`。
 
-- [ ] **Step 4: 配置 Tailwind 与字体入口**
+- [x] **Step 4: 配置 Tailwind 与字体入口**
 
 - `tailwind.config.js` 的 `fontFamily` 改为 `display / body / mono` 三组；
 - 移除 `Inter` 与默认蓝 `primary` 色板，改为 `ink / accent / edge / glass` 语义色；
 - `style.css` 只保留 reset、字体 import、body 背景与滚动条。
 
-- [ ] **Step 5: 验证**
+- [x] **Step 5: 验证**
 
 ```powershell
 cd frontend
@@ -226,7 +226,7 @@ npm run build
 - 正文没有玻璃模糊；
 - 字体不是 Inter/system-ui。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add frontend/src/styles frontend/src/components/AtmosphereBackdrop.vue frontend/src/style.css frontend/tailwind.config.js frontend/src/App.vue frontend/package.json frontend/package-lock.json
