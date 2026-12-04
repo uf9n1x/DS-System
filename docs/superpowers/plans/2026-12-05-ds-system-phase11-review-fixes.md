@@ -459,11 +459,11 @@ Task1 必须先做，否则后续 E2E 绿灯不可信。Task2 是 P0，必须在
 
 ## 四、最终验收
 
-- [x] 后端全量 pytest 全绿（310 passed）。
+- [x] 后端全量 pytest 全绿（314 passed）。
 - [x] 前端 Vitest 全绿（37 passed）。
 - [x] E2E 全绿且 0 skipped，连续两轮业务库无 E2E 用户/组新增残留。
 - [x] 阶段十 evidence 中 P0/P1 缺陷逐条复核通过，E-001/E-003/E-004/E-007/E-008/E-011/E-031 结果反转。
-- [x] 63 接口 × 8 角色矩阵无“未确认”格。
+- [x] 67 接口 × 8 角色矩阵无“未确认”格，证据见 `docs/superpowers/reviews/2026-12-05-phase11-permission-matrix.md`。
 - [x] 阶段十一计划全部勾选，打 tag `v0.9-phase11`。
 
 ## 五、遗留与延后
