@@ -170,10 +170,33 @@ test('新建子分类成功', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD)
   await page.goto(`/category/${state.rootId}`)
   const name = `E2E子分类-${Date.now().toString(36)}`
-  await page.getByRole('button', { name: '新建子分类' }).click()
+  await page.getByRole('button', { name: '更多' }).click()
+  await page.getByRole('menuitem', { name: '新建子分类' }).click()
   await page.getByRole('dialog').locator('input').fill(name)
   await page.getByRole('dialog').getByRole('button', { name: '确定' }).click()
   await expect(page.getByText(name).first()).toBeVisible()
+})
+
+test('分类页可筛选并打开建表抽屉', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto(`/category/${state.rootId}`)
+
+  await expect(page.getByText(state.tableName)).toBeVisible()
+  await page.locator('[aria-label="内容筛选"] button', { hasText: '文档' }).click()
+  await expect(page.getByText(state.tableName)).toHaveCount(0)
+  await expect(page.getByText(state.documentName)).toBeVisible()
+
+  await page.locator('[aria-label="内容筛选"] button', { hasText: '全部' }).click()
+  await page.getByRole('button', { name: '新建资料表' }).click()
+  const drawer = page.getByRole('dialog', { name: '新建资料表' })
+  await expect(drawer).toBeVisible()
+  await drawer.locator('#wizard-name').fill(`E2E抽屉表-${Date.now().toString(36)}`)
+  await drawer.getByRole('button', { name: '下一步' }).click()
+  await drawer.locator('.field-row__name').first().fill('名称')
+  await drawer.getByRole('button', { name: '下一步' }).click()
+  await expect(drawer.locator('.summary__row', { hasText: '表名' })).toBeVisible()
+  await drawer.getByRole('button', { name: '关闭' }).click()
+  await expect(drawer).toHaveCount(0)
 })
 
 test('错误密码显示 toast 且停留在登录页', async ({ page }) => {

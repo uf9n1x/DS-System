@@ -26,10 +26,39 @@
 
       <span
         v-if="collapsed"
-        class="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-white/70 text-[11px]"
+        class="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-white/70 text-[var(--ink-soft)]"
         aria-hidden="true"
       >
-        {{ node.node_type === 'category' ? '📁' : node.node_type === 'table' ? '📊' : '📄' }}
+        <svg
+          v-if="node.node_type === 'category'"
+          class="h-3.5 w-3.5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
+            d="M3.5 7.5a2 2 0 012-2h3.6l1.8 2h7.6a2 2 0 012 2v8a2 2 0 01-2 2h-13a2 2 0 01-2-2z" />
+        </svg>
+        <svg
+          v-else-if="node.node_type === 'table'"
+          class="h-3.5 w-3.5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke-width="1.7" />
+          <path stroke-linecap="round" stroke-width="1.7" d="M3.5 9.5h17M9 9.5v10M15 9.5v10" />
+        </svg>
+        <svg
+          v-else
+          class="h-3.5 w-3.5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
+            d="M6.5 3.5h7l4 4v13h-11zM13.5 3.5v4h4M9 12h6M9 15.5h6" />
+        </svg>
       </span>
 
       <span

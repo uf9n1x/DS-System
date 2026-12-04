@@ -1,120 +1,84 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h1 class="text-xl font-semibold text-slate-800">{{ node?.name || '分类' }}</h1>
-        <p class="mt-1 text-sm text-slate-500">
-          {{ node?.node_type === 'category' ? '分类内容' : '节点详情' }}
-          <PermissionBadge :permission="node?.permission" :restricted="node?.restricted" />
-        </p>
+  <div class="category">
+    <header class="category__head">
+      <div class="category__title-group">
+        <h1 class="category__title">{{ node?.name || '分类' }}</h1>
+        <span v-if="node?.permission || node?.restricted" class="category__badge">
+          {{ permissionLabel }}
+        </span>
       </div>
-      <div class="flex flex-wrap gap-2">
+
+      <div class="category__actions">
         <template v-if="isRoot">
-          <button class="btn-primary" @click="createRootCategory">新建根分类</button>
+          <button type="button" class="button button--primary" @click="createRootCategory">
+            新建分类
+          </button>
         </template>
-        <template v-else>
-          <button v-if="canManage" class="btn-primary" @click="createSubCategory">新建子分类</button>
-          <button v-if="canManage" class="btn-secondary" @click="openTableWizard">新建资料表</button>
-          <button v-if="canManage" class="btn-secondary" @click="uploadDocument">上传文档</button>
-          <button v-if="canManage" class="btn-secondary" @click="aclVisible = true">授权</button>
-          <button v-if="canManage" class="btn-secondary" @click="renameNode">重命名</button>
-          <button v-if="canManage" class="btn-danger" @click="deleteNode">删除</button>
+        <template v-else-if="canManage">
+          <button type="button" class="button button--primary" @click="wizardVisible = true">
+            新建资料表
+          </button>
+          <button
+            type="button"
+            class="button button--ghost"
+            :aria-expanded="moreOpen"
+            aria-haspopup="menu"
+            @click="moreOpen = !moreOpen"
+          >
+            更多
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+          <div v-if="moreOpen" class="category__menu" role="menu">
+            <button type="button" role="menuitem" @click="run(createSubCategory)">新建子分类</button>
+            <button type="button" role="menuitem" @click="run(uploadDocument)">上传文档</button>
+            <button type="button" role="menuitem" @click="run(openAcl)">授权</button>
+            <button type="button" role="menuitem" @click="run(renameNode)">重命名</button>
+            <button type="button" role="menuitem" class="is-danger" @click="run(deleteNode)">删除</button>
+          </div>
         </template>
       </div>
+    </header>
+
+    <div class="category__toolbar">
+      <SegmentedControl
+        v-model="filter"
+        label="内容筛选"
+        :options="filterOptions"
+      />
+      <span class="category__count">{{ filteredChildren.length }} 项</span>
     </div>
 
-    <div class="flex items-center gap-3 text-sm">
-      <button
-        v-for="option in filters"
-        :key="option.value"
-        :class="['tab', filter === option.value ? 'tab-active' : '']"
-        @click="filter = option.value"
-      >
-        {{ option.label }}
-      </button>
-      <span class="ml-auto text-slate-400">{{ filteredChildren.length }} 项</span>
+    <div v-if="loading" class="category__grid" aria-hidden="true">
+      <div v-for="index in 4" :key="index" class="category__skeleton" />
     </div>
-
-    <div v-if="loading" class="py-10 text-center text-sm text-slate-400">加载中…</div>
-    <EmptyState v-else-if="!filteredChildren.length" text="该分类下还没有内容" />
-    <div v-else class="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
-      <div
+    <div v-else-if="!filteredChildren.length" class="category__empty">
+      <EmptyState
+        :text="emptyText"
+        :action-label="emptyActionLabel"
+        @action="onEmptyAction"
+      />
+    </div>
+    <div v-else class="category__grid">
+      <ContentCard
         v-for="child in filteredChildren"
         :key="child.id"
-        class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50"
-      >
-        <span class="text-lg">{{ iconOf(child) }}</span>
-        <button class="flex-1 text-left" @click="openChild(child)">
-          <span class="text-sm text-slate-800">{{ child.name }}</span>
-          <span v-if="child.node_type === 'document'" class="ml-2 text-xs text-slate-400">
-            {{ child.created_at?.slice(0, 10) }}
-          </span>
-        </button>
-        <PermissionBadge :permission="child.permission" :restricted="child.restricted" />
-        <button
-          v-if="canManage"
-          class="text-xs text-slate-400 hover:text-danger-600"
-          @click="removeChild(child)"
-        >
-          删除
-        </button>
-      </div>
+        :item="child"
+        :can-manage="canManage"
+        @open="openChild"
+        @remove="removeChild"
+      />
     </div>
 
-    <!-- 建表向导 -->
-    <div v-if="wizard.visible" class="fixed inset-0 z-40 flex items-center justify-center bg-black/30">
-      <div class="w-[560px] max-h-[80vh] overflow-y-auto rounded-lg bg-white p-5 shadow-xl">
-        <h3 class="text-base font-semibold">新建资料表</h3>
-        <label class="mt-4 block text-sm text-slate-600">表显示名</label>
-        <input v-model="wizard.name" class="input mt-1" />
-        <div class="mt-3 flex items-center gap-2 text-sm">
-          <button class="tab" :class="{ 'tab-active': wizard.mode === 'design' }" @click="wizard.mode = 'design'">
-            字段设计器
-          </button>
-          <button class="tab" :class="{ 'tab-active': wizard.mode === 'import' }" @click="wizard.mode = 'import'">
-            Excel/CSV 导入
-          </button>
-        </div>
-
-        <div v-if="wizard.mode === 'design'" class="mt-4 space-y-2">
-          <div v-for="(field, index) in wizard.fields" :key="index" class="flex gap-2">
-            <input v-model="field.display_name" class="input flex-1" placeholder="显示名" />
-            <select v-model="field.field_type" class="input w-32">
-              <option v-for="type in fieldTypes" :key="type.value" :value="type.value">
-                {{ type.label }}
-              </option>
-            </select>
-            <button class="text-slate-400" @click="wizard.fields.splice(index, 1)">✕</button>
-          </div>
-          <button class="text-sm text-primary-600" @click="addField">+ 添加字段</button>
-        </div>
-
-        <div v-else class="mt-4 space-y-2">
-          <input type="file" accept=".xlsx,.csv" @change="onPreviewFile" />
-          <div v-if="wizard.preview.length" class="rounded border border-slate-200">
-            <div
-              v-for="(column, index) in wizard.preview"
-              :key="index"
-              class="flex items-center gap-2 border-b border-slate-100 px-3 py-2 last:border-0"
-            >
-              <span class="flex-1 text-sm">{{ column.display_name }}</span>
-              <select v-model="column.field_type" class="input w-32">
-                <option v-for="type in fieldTypes" :key="type.value" :value="type.value">
-                  {{ type.label }}
-                </option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-5 flex justify-end gap-2">
-          <button class="btn-secondary" @click="wizard.visible = false">取消</button>
-          <button class="btn-primary" :disabled="wizard.saving" @click="submitWizard">
-            {{ wizard.saving ? '创建中…' : '创建' }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <TableWizardDrawer
+      :visible="wizardVisible"
+      :saving="wizardSaving"
+      :preview-columns="wizardPreview"
+      @close="wizardVisible = false"
+      @preview="previewImport"
+      @submit="submitWizard"
+    />
 
     <AclPanel
       v-if="aclVisible && node?.id"
@@ -126,7 +90,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { nodesApi } from '../api/nodes'
 import { tablesApi } from '../api/tables'
@@ -134,11 +98,13 @@ import { documentsApi } from '../api/documents'
 import { errorMessage } from '../api/client'
 import { useTreeStore } from '../store/tree'
 import { useUiStore } from '../store/ui'
-import PermissionBadge from '../components/PermissionBadge.vue'
+import ContentCard from '../components/ContentCard.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SegmentedControl from '../components/SegmentedControl.vue'
+import TableWizardDrawer from '../components/TableWizardDrawer.vue'
 import AclPanel from '../components/AclPanel.vue'
 
-// 分类页：混排展示子分类、资料表与文档，并提供新建入口
+// 分类页：卡片流展示子分类、资料表与文档，操作按主次收纳
 const route = useRoute()
 const router = useRouter()
 const treeStore = useTreeStore()
@@ -147,43 +113,50 @@ const node = ref(null)
 const loading = ref(false)
 const filter = ref('all')
 const aclVisible = ref(false)
-
-const filters = [
-  { value: 'all', label: '全部' },
-  { value: 'category', label: '只看分类' },
-  { value: 'table', label: '只看表' },
-  { value: 'document', label: '只看文档' },
-]
-
-const fieldTypes = [
-  { value: 'text', label: '单行文本' },
-  { value: 'textarea', label: '多行文本' },
-  { value: 'int', label: '整数' },
-  { value: 'decimal', label: '小数' },
-  { value: 'date', label: '日期' },
-  { value: 'datetime', label: '日期时间' },
-  { value: 'bool', label: '是否' },
-  { value: 'select', label: '下拉选项' },
-  { value: 'attachment', label: '附件' },
-]
-
-const wizard = reactive({
-  visible: false,
-  mode: 'design',
-  name: '',
-  fields: [{ display_name: '', field_type: 'text' }],
-  preview: [],
-  file: null,
-  saving: false,
-})
+const moreOpen = ref(false)
+const wizardVisible = ref(false)
+const wizardSaving = ref(false)
+const wizardPreview = ref([])
 
 const isRoot = computed(() => route.params.nodeId === 'root')
 const canManage = computed(() => !isRoot.value && node.value?.permission === 'manage')
-const filteredChildren = computed(() => {
-  const children = node.value?.children || []
-  return filter.value === 'all'
-    ? children
-    : children.filter((child) => child.node_type === filter.value)
+
+const children = computed(() => node.value?.children || [])
+const counts = computed(() => ({
+  all: children.value.length,
+  category: children.value.filter((item) => item.node_type === 'category').length,
+  table: children.value.filter((item) => item.node_type === 'table').length,
+  document: children.value.filter((item) => item.node_type === 'document').length,
+}))
+
+const filterOptions = computed(() => [
+  { value: 'all', label: '全部', count: counts.value.all },
+  { value: 'category', label: '分类', count: counts.value.category },
+  { value: 'table', label: '表', count: counts.value.table },
+  { value: 'document', label: '文档', count: counts.value.document },
+])
+
+const filteredChildren = computed(() => (
+  filter.value === 'all'
+    ? children.value
+    : children.value.filter((child) => child.node_type === filter.value)
+))
+
+const permissionLabel = computed(() => {
+  if (node.value?.restricted) return '受限'
+  return {
+    view: '只读',
+    edit: '可编辑',
+    manage: '可管理',
+  }[node.value?.permission] || ''
+})
+
+const emptyText = computed(() => (
+  filter.value === 'all' ? '这里还没有内容' : '该类型下暂无内容'
+))
+const emptyActionLabel = computed(() => {
+  if (!canManage.value) return isRoot.value ? '新建分类' : ''
+  return filter.value === 'document' ? '上传文档' : '新建资料表'
 })
 
 // 加载节点详情与直接子节点；nodeId 为 root 时展示顶层分类
@@ -216,27 +189,41 @@ async function load() {
   }
 }
 
-// 节点图标
-function iconOf(child) {
-  return { category: '📁', table: '📊', document: '📄' }[child.node_type] || '📄'
-}
-
 // 打开子节点
 function openChild(child) {
+  if (child.restricted) {
+    requestAccess(child)
+    return
+  }
   if (child.node_type === 'category') {
     router.push({ name: 'category', params: { nodeId: child.id } })
   } else if (child.node_type === 'table') {
     if (!child.table_id) {
-      ui.toast('该资料表缺少元数据，请联系管理员修复', 'error')
+      ui.toast('资料表元数据缺失', 'error')
       return
     }
     router.push({ name: 'table', params: { tableId: child.table_id } })
   } else {
     if (!child.document_id) {
-      ui.toast('该文档缺少元数据，请联系管理员修复', 'error')
+      ui.toast('文档元数据缺失', 'error')
       return
     }
     router.push({ name: 'document', params: { documentId: child.document_id } })
+  }
+}
+
+// 受限节点申请访问
+async function requestAccess(item) {
+  const reason = await ui.prompt({
+    title: '申请访问',
+    label: `“${item.name}”的访问理由`,
+  })
+  if (!reason) return
+  try {
+    await nodesApi.requestAccess(item.id, reason)
+    ui.toast('申请已提交', 'success')
+  } catch (error) {
+    ui.toast(errorMessage(error), 'error')
   }
 }
 
@@ -244,7 +231,7 @@ function openChild(child) {
 async function createSubCategory() {
   const name = await ui.prompt({
     title: '新建子分类',
-    label: '子分类名称',
+    label: '分类名称',
   })
   if (!name) return
   try {
@@ -255,100 +242,63 @@ async function createSubCategory() {
   }
 }
 
-// 在根层新建分类（仅管理员，由后端校验）
+// 在根层新建分类
 async function createRootCategory() {
   const name = await ui.prompt({
-    title: '新建根分类',
-    label: '根分类名称',
+    title: '新建分类',
+    label: '分类名称',
   })
   if (!name) return
   try {
     await nodesApi.create({ parent_id: null, node_type: 'category', name })
-    await load()
-    await treeStore.refresh()
+    await Promise.all([load(), treeStore.refresh()])
   } catch (error) {
     ui.toast(errorMessage(error, '新建失败'), 'error')
   }
 }
 
-// 打开建表向导
-function openTableWizard() {
-  if (isRoot.value) {
-    ui.toast('请先进入具体分类再建表', 'error')
-    return
-  }
-  wizard.visible = true
-  wizard.mode = 'design'
-  wizard.name = ''
-  wizard.fields = [{ display_name: '', field_type: 'text' }]
-  wizard.preview = []
-  wizard.file = null
-}
-
-// 追加一个空字段
-function addField() {
-  wizard.fields.push({ display_name: '', field_type: 'text' })
-}
-
-// 选择导入文件并预览类型
-async function onPreviewFile(event) {
-  const file = event.target.files?.[0]
-  if (!file) return
-  wizard.file = file
+// 解析导入文件并回填预览列
+async function previewImport(file) {
   try {
     const response = await tablesApi.importPreview(file)
-    wizard.preview = response.data.columns
-    if (!wizard.name) {
-      wizard.name = file.name.replace(/\.(xlsx|csv)$/i, '')
-    }
+    wizardPreview.value = response.data.columns
   } catch (error) {
     ui.toast(errorMessage(error, '文件解析失败'), 'error')
   }
 }
 
-// 提交建表
-async function submitWizard() {
-  if (!wizard.name.trim()) {
-    ui.toast('请填写表显示名', 'error')
+// 提交建表草稿
+async function submitWizard(draft) {
+  if (!draft.name) {
+    ui.toast('请填写表名', 'error')
     return
   }
-  wizard.saving = true
+  if (draft.mode === 'design' && !draft.fields.length) {
+    ui.toast('至少需要一个字段', 'error')
+    return
+  }
+  wizardSaving.value = true
   try {
-    let response
-    if (wizard.mode === 'design') {
-      const fields = wizard.fields.filter((field) => field.display_name.trim())
-      if (!fields.length) {
-        ui.toast('至少需要一个字段', 'error')
-        return
-      }
-      response = await tablesApi.create({
+    const response = draft.mode === 'design'
+      ? await tablesApi.create({
         parent_id: node.value.id,
-        display_name: wizard.name,
-        fields,
+        display_name: draft.name,
+        fields: draft.fields,
       })
-    } else {
-      if (!wizard.file) {
-        ui.toast('请选择导入文件', 'error')
-        return
-      }
-      response = await tablesApi.importNew(wizard.file, node.value.id, wizard.name)
-    }
-    wizard.visible = false
+      : await tablesApi.importNew(draft.file, node.value.id, draft.name)
+    wizardVisible.value = false
+    wizardPreview.value = []
     await Promise.all([load(), treeStore.refresh()])
     router.push({ name: 'table', params: { tableId: response.data.table.id } })
   } catch (error) {
     ui.toast(errorMessage(error, '建表失败'), 'error')
   } finally {
-    wizard.saving = false
+    wizardSaving.value = false
   }
 }
 
 // 上传文档
 async function uploadDocument() {
-  if (isRoot.value) {
-    ui.toast('请先进入具体分类再上传文档', 'error')
-    return
-  }
   const input = document.createElement('input')
   input.type = 'file'
   input.accept = [
@@ -378,6 +328,11 @@ async function uploadDocument() {
   input.click()
 }
 
+// 打开授权面板
+function openAcl() {
+  aclVisible.value = true
+}
+
 // 重命名当前节点
 async function renameNode() {
   const name = await ui.prompt({
@@ -398,7 +353,7 @@ async function renameNode() {
 async function deleteNode() {
   const confirmed = await ui.confirm({
     title: '删除分类',
-    message: `确定删除“${node.value.name}”及其全部子内容？`,
+    message: `删除“${node.value.name}”及全部子内容？`,
     confirmText: '删除',
     danger: true,
   })
@@ -416,7 +371,7 @@ async function deleteNode() {
 async function removeChild(child) {
   const confirmed = await ui.confirm({
     title: '删除内容',
-    message: `确定删除“${child.name}”？`,
+    message: `删除“${child.name}”？`,
     confirmText: '删除',
     danger: true,
   })
@@ -429,46 +384,205 @@ async function removeChild(child) {
   }
 }
 
+// 菜单动作统一关闭菜单
+function run(action) {
+  moreOpen.value = false
+  action()
+}
+
+// 空状态主操作
+function onEmptyAction() {
+  if (isRoot.value) {
+    createRootCategory()
+  } else if (filter.value === 'document') {
+    uploadDocument()
+  } else {
+    wizardVisible.value = true
+  }
+}
+
+// 点击空白处关闭更多菜单
+function onDocumentClick(event) {
+  if (!event.target.closest('.category__actions')) {
+    moreOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  load()
+})
+onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 watch(() => route.params.nodeId, load)
-onMounted(load)
 </script>
 
 <style scoped>
-.input {
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 13px;
-  outline: none;
+.category {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
-.btn-primary {
-  padding: 6px 14px;
-  border-radius: 6px;
-  background: #2563eb;
+
+.category__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.category__title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.category__title {
+  overflow: hidden;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category__badge {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.category__actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.button {
+  display: inline-flex;
+  height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.button--primary {
+  background: var(--accent);
   color: #fff;
-  font-size: 13px;
+  box-shadow: 0 8px 18px rgba(47, 124, 246, 0.24);
 }
-.btn-secondary {
-  padding: 6px 14px;
-  border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  font-size: 13px;
+
+.button--primary:hover {
+  background: var(--accent-strong);
 }
-.btn-danger {
-  padding: 6px 14px;
-  border-radius: 6px;
-  background: #dc2626;
-  color: #fff;
-  font-size: 13px;
+
+.button--ghost {
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink-soft);
 }
-.tab {
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  color: #64748b;
+
+.button--ghost:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.9);
 }
-.tab-active {
-  background: #dbeafe;
-  color: #1d4ed8;
+
+.category__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  width: 160px;
+  flex-direction: column;
+  padding: 5px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(18px);
+}
+
+.category__menu button {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.category__menu button:hover {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.category__menu button.is-danger {
+  color: var(--danger);
+}
+
+.category__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.category__count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.category__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-3);
+}
+
+.category__empty {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.category__skeleton {
+  height: 76px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.4),
+    rgba(255, 255, 255, 0.75),
+    rgba(255, 255, 255, 0.4)
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .category__skeleton {
+    animation: none;
+  }
 }
 </style>

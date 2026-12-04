@@ -2,11 +2,24 @@
   <div class="flex h-screen flex-col bg-transparent">
     <TopBar />
     <div class="mx-auto flex w-full max-w-[var(--shell-max)] flex-1 gap-4 px-3 py-3 sm:px-5 sm:py-4">
+      <button
+        type="button"
+        class="mobile-tree-toggle lg:hidden"
+        aria-label="打开分类"
+        :aria-expanded="mobileTreeOpen"
+        @click="mobileTreeOpen = true"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
       <SideTree
         :active-id="activeNodeId"
+        :mobile-open="mobileTreeOpen"
         @open="openNode"
         @request="requestAccess"
         @create-root="createRootCategory"
+        @close="mobileTreeOpen = false"
       />
       <main class="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div class="glass-panel--strong mb-3 flex h-11 shrink-0 items-center rounded-full px-4">
@@ -21,7 +34,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TopBar from '../components/TopBar.vue'
 import SideTree from '../components/SideTree.vue'
@@ -38,6 +51,7 @@ const treeStore = useTreeStore()
 const ui = useUiStore()
 
 const activeNodeId = computed(() => route.params.nodeId || null)
+const mobileTreeOpen = ref(false)
 
 // 根据当前树与路由生成面包屑
 const breadcrumb = computed(() => {
@@ -82,6 +96,11 @@ onMounted(() => {
   treeStore.load().catch((error) => {
     ui.toast(errorMessage(error, '加载分类树失败'), 'error')
   })
+})
+
+// 路由切换后收起移动端分类抽屉
+watch(() => route.fullPath, () => {
+  mobileTreeOpen.value = false
 })
 
 // 打开节点：分类/表/文档分别跳转
@@ -134,3 +153,27 @@ async function createRootCategory() {
   }
 }
 </script>
+
+<style scoped>
+.mobile-tree-toggle {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  z-index: 50;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  background: var(--glass-strong);
+  color: var(--ink-soft);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(18px);
+}
+
+.mobile-tree-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+</style>

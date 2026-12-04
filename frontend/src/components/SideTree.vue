@@ -1,6 +1,14 @@
 <template>
+  <button
+    v-if="mobileOpen"
+    type="button"
+    class="side-tree__scrim"
+    aria-label="关闭分类"
+    @click="$emit('close')"
+  />
   <aside
-    class="glass-panel flex shrink-0 flex-col overflow-hidden transition-[width] duration-300"
+    class="side-tree glass-panel flex shrink-0 flex-col overflow-hidden transition-[width] duration-300"
+    :class="{ 'is-mobile-open': mobileOpen }"
     :style="{ width: collapsed ? '72px' : 'var(--sidebar-width)' }"
     aria-label="资料分类"
   >
@@ -64,8 +72,44 @@ import TreeNode from './TreeNode.vue'
 import EmptyState from './EmptyState.vue'
 
 // 侧边分类树容器
-defineProps({ activeId: { type: [String, Number], default: null } })
-defineEmits(['open', 'request', 'create-root'])
+defineProps({
+  activeId: { type: [String, Number], default: null },
+  mobileOpen: { type: Boolean, default: false },
+})
+defineEmits(['open', 'request', 'create-root', 'close'])
 const treeStore = useTreeStore()
 const collapsed = ref(false)
 </script>
+
+<style scoped>
+.side-tree__scrim {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .side-tree {
+    position: fixed;
+    top: calc(var(--topbar-height) + 12px);
+    bottom: 12px;
+    left: 12px;
+    z-index: 60;
+    width: var(--sidebar-width) !important;
+    transform: translateX(calc(-100% - 16px));
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+
+  .side-tree.is-mobile-open {
+    transform: none;
+  }
+
+  .side-tree__scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: block;
+    border: 0;
+    background: rgba(11, 27, 51, 0.2);
+    backdrop-filter: blur(2px);
+  }
+}
+</style>
