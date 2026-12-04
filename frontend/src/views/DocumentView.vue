@@ -1,97 +1,88 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h1 class="text-xl font-semibold">{{ store.document?.title }}</h1>
-        <p class="mt-1 text-sm text-slate-500">{{ store.document?.description }}</p>
-        <p v-if="store.document?.extract_status === 'failed'"
-           class="mt-1 text-xs text-warning-600">
-          正文索引失败，全文搜索可能搜不到该文档内容
-        </p>
+  <div class="document">
+    <header class="document__head">
+      <div class="document__title-group">
+        <h1 class="document__title">{{ store.document?.title || '文档' }}</h1>
+        <span v-if="store.document?.permission" class="document__badge">{{ permissionLabel }}</span>
       </div>
-      <div class="flex flex-wrap gap-2">
-        <a class="btn-secondary" :href="downloadUrl" target="_blank">下载并编辑</a>
-        <button v-if="canEdit && !store.document?.is_pdf" class="btn-secondary" @click="uploadVersion">
-          上传新版本
+      <div class="document__actions">
+        <a class="button button--primary" :href="downloadUrl" target="_blank" rel="noopener">下载</a>
+        <button type="button" class="button button--ghost" @click="uploadVersion">新版本</button>
+        <button
+          type="button"
+          class="button button--ghost"
+          :aria-expanded="moreOpen"
+          aria-haspopup="menu"
+          @click="moreOpen = !moreOpen"
+        >
+          更多
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
         </button>
-        <button v-if="canEdit" class="btn-secondary" @click="rename">重命名</button>
-        <button v-if="canManage" class="btn-danger" @click="remove">删除</button>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_280px]">
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
-        <div class="mb-3 flex items-center justify-between">
-          <span class="text-sm font-medium text-slate-700">预览</span>
-          <span class="text-xs text-slate-400">{{ currentVersion?.filename }}</span>
-        </div>
-        <div v-if="store.loading" class="py-10 text-center text-sm text-slate-400">加载中…</div>
-        <template v-else>
-          <textarea
-            v-if="store.document?.can_edit_text"
-            v-model="store.content"
-            class="h-[60vh] w-full rounded border border-slate-200 p-3 font-mono text-sm"
-          ></textarea>
-          <div v-else-if="isImage" class="flex justify-center">
-            <img :src="previewUrl" class="max-h-[60vh] rounded" alt="预览" />
-          </div>
-          <iframe
-            v-else-if="isPdf || isDocx"
-            :src="previewUrl"
-            class="h-[60vh] w-full rounded border border-slate-200"
-          ></iframe>
-          <EmptyState v-else text="该类型不支持在线预览，请下载查看">
-            <a class="btn-secondary mt-3" :href="downloadUrl" target="_blank">下载文件</a>
-          </EmptyState>
-        </template>
-        <div v-if="store.document?.can_edit_text" class="mt-3 text-right">
-          <button class="btn-primary" @click="saveContent">保存并生成新版本</button>
-        </div>
-      </div>
-
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
-        <h3 class="text-sm font-medium text-slate-700">历史版本</h3>
-        <div class="mt-2 space-y-2">
-          <div
-            v-for="version in store.document?.versions || []"
-            :key="version.id"
-            class="rounded border px-2 py-2 text-xs"
-            :class="version.id === store.selectedVersionId ? 'border-primary-300 bg-primary-50' : 'border-slate-200'"
+        <div v-if="moreOpen" class="document__menu" role="menu">
+          <button v-if="canEdit" type="button" role="menuitem" @click="run(rename)">重命名</button>
+          <button
+            v-if="canManage"
+            type="button"
+            role="menuitem"
+            class="is-danger"
+            @click="run(remove)"
           >
-            <button class="block w-full text-left" @click="store.selectVersion(version.id)">
-              v{{ version.version_no }} · {{ version.created_at?.slice(0, 16) }}
-            </button>
-            <div class="mt-1 flex gap-2 text-primary-600">
-              <a :href="versionDownloadUrl(version.id)" target="_blank">下载</a>
-              <button v-if="canManage && version.id !== store.document?.current_version?.id"
-                      @click="rollback(version)">
-                回滚
-              </button>
-            </div>
-          </div>
+            删除
+          </button>
         </div>
       </div>
+    </header>
+
+    <p v-if="store.document?.extract_status === 'failed'" class="document__warning">
+      正文索引失败，全文搜索可能不完整
+    </p>
+
+    <div v-if="store.loading" class="document__loading" aria-hidden="true">
+      <div class="document__skeleton" />
+      <div class="document__skeleton document__skeleton--side" />
+    </div>
+    <div v-else class="document__body">
+      <DocumentReader
+        v-model="store.content"
+        :document="store.document"
+        :version="currentVersion"
+        :preview-url="previewUrl"
+        :download-url="downloadUrl"
+        @save="saveContent"
+      />
+      <VersionTimeline
+        :versions="store.document?.versions || []"
+        :current-id="store.document?.current_version?.id"
+        :selected-id="store.selectedVersionId"
+        :can-manage="canManage"
+        @select="store.selectVersion"
+        @rollback="rollback"
+      />
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { documentsApi } from '../api/documents'
 import { errorMessage } from '../api/client'
 import { useDocumentStore } from '../store/document'
 import { useTreeStore } from '../store/tree'
 import { useUiStore } from '../store/ui'
-import EmptyState from '../components/EmptyState.vue'
+import DocumentReader from '../components/DocumentReader.vue'
+import VersionTimeline from '../components/VersionTimeline.vue'
 
-// 文档页：预览、版本、回滚与内置编辑
+// 文档页：左侧阅读、右侧版本时间线
 const props = defineProps({ documentId: { type: String, required: true } })
 const route = useRoute()
 const router = useRouter()
 const store = useDocumentStore()
 const treeStore = useTreeStore()
 const ui = useUiStore()
+const moreOpen = ref(false)
 
 const currentVersion = computed(() =>
   store.document?.versions?.find((item) => item.id === store.selectedVersionId)
@@ -101,11 +92,11 @@ const canEdit = computed(() =>
   ['edit', 'manage'].includes(store.document?.permission)
 )
 const canManage = computed(() => store.document?.permission === 'manage')
-const isPdf = computed(() => currentVersion.value?.filename?.toLowerCase().endsWith('.pdf'))
-const isDocx = computed(() => currentVersion.value?.filename?.toLowerCase().endsWith('.docx'))
-const isImage = computed(() =>
-  /\.(jpe?g|png)$/i.test(currentVersion.value?.filename || '')
-)
+const permissionLabel = computed(() => ({
+  view: '只读',
+  edit: '可编辑',
+  manage: '可管理',
+}[store.document?.permission] || ''))
 const previewUrl = computed(() =>
   documentsApi.previewUrl(props.documentId, currentVersion.value?.id)
 )
@@ -122,13 +113,13 @@ async function load() {
   }
 }
 
-// 指定版本下载地址
-function versionDownloadUrl(versionId) {
-  return documentsApi.downloadUrl(props.documentId, versionId)
-}
-
 // 上传新版本
 function uploadVersion() {
+  if (!canEdit.value) return
+  if (store.document?.is_pdf) {
+    ui.toast('PDF 文档不可上传新版本', 'error')
+    return
+  }
   const input = document.createElement('input')
   input.type = 'file'
   input.onchange = async () => {
@@ -145,9 +136,9 @@ function uploadVersion() {
 }
 
 // 内置编辑保存
-async function saveContent() {
+async function saveContent(content) {
   try {
-    await documentsApi.saveContent(props.documentId, store.content)
+    await documentsApi.saveContent(props.documentId, content)
     await load()
     ui.toast('已保存为新版本', 'success')
   } catch (error) {
@@ -159,7 +150,7 @@ async function saveContent() {
 async function rollback(version) {
   const confirmed = await ui.confirm({
     title: '回滚版本',
-    message: `回滚到 v${version.version_no}？将生成新版本。`,
+    message: `回滚到 v${version.version_no} 并生成新版本？`,
     confirmText: '回滚',
   })
   if (!confirmed) return
@@ -174,8 +165,8 @@ async function rollback(version) {
 // 重命名
 async function rename() {
   const title = await ui.prompt({
-    title: '重命名文档',
-    label: '新标题',
+    title: '重命名',
+    label: '标题',
     defaultValue: store.document.title,
   })
   if (!title || title === store.document.title) return
@@ -205,29 +196,188 @@ async function remove() {
   }
 }
 
+// 菜单动作统一关闭菜单
+function run(action) {
+  moreOpen.value = false
+  action()
+}
+
+// 点击空白处关闭更多菜单
+function onDocumentClick(event) {
+  if (!event.target.closest('.document__actions')) {
+    moreOpen.value = false
+  }
+}
+
 watch(() => route.params.documentId, load)
-onMounted(load)
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  load()
+})
+onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 </script>
 
 <style scoped>
-.btn-primary {
-  padding: 6px 14px;
-  border-radius: 6px;
-  background: #2563eb;
-  color: #fff;
-  font-size: 13px;
+.document {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
-.btn-secondary {
-  padding: 6px 14px;
-  border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  font-size: 13px;
+
+.document__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
-.btn-danger {
-  padding: 6px 14px;
-  border-radius: 6px;
-  background: #dc2626;
+
+.document__title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.document__title {
+  overflow: hidden;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document__badge {
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.document__actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.button {
+  display: inline-flex;
+  height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.button--primary {
+  background: var(--accent);
   color: #fff;
-  font-size: 13px;
+  box-shadow: 0 8px 18px rgba(47, 124, 246, 0.24);
+}
+
+.button--ghost {
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink-soft);
+}
+
+.button--ghost:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.document__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  width: 140px;
+  flex-direction: column;
+  padding: 5px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(18px);
+}
+
+.document__menu button {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.document__menu button:hover {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.document__menu button.is-danger {
+  color: var(--danger);
+}
+
+.document__warning {
+  font-size: var(--text-xs);
+  color: #b45309;
+}
+
+.document__body {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(240px, 3fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.document__loading {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(240px, 3fr);
+  gap: var(--space-4);
+}
+
+.document__skeleton {
+  height: 520px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.35),
+    rgba(255, 255, 255, 0.8),
+    rgba(255, 255, 255, 0.35)
+  );
+  background-size: 200% 100%;
+  animation: document-shimmer 1.4s linear infinite;
+}
+
+.document__skeleton--side {
+  height: 320px;
+}
+
+@keyframes document-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (max-width: 1023px) {
+  .document__body,
+  .document__loading {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .document__skeleton {
+    animation: none;
+  }
 }
 </style>
