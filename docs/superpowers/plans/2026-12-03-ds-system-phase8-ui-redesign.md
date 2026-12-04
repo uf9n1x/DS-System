@@ -583,13 +583,13 @@ git commit -m "feat(frontend): 阶段八 Task8 编排动效并补齐可访问性
 | 768–1023px | 侧栏折叠为 72px，表格横向滚动 |
 | < 768px | 侧栏抽屉，登录页单列，工具栏折叠为更多菜单 |
 
-- [ ] **Step 1: 实现四档断点**
+- [x] **Step 1: 实现四档断点**
 
 - 使用 Tailwind `sm/md/lg/xl` 与少量容器查询；
 - 表格在窄屏保留横向滚动，不压扁列；
 - 抽屉宽度不超过 `min(92vw, 480px)`。
 
-- [ ] **Step 2: 验证**
+- [x] **Step 2: 验证**
 
 Chrome DevTools 依次检查 1440 / 1024 / 768 / 390 四档，截图留档。
 
@@ -598,7 +598,7 @@ cd frontend
 npm run build
 ```
 
-- [ ] **Step 3: 提交**
+- [x] **Step 3: 提交**
 
 ```powershell
 git add -u frontend/src
