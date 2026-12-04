@@ -16,8 +16,31 @@
     <div v-if="isImage" class="reader__media">
       <img :src="previewUrl" alt="预览" />
     </div>
-    <div v-else-if="isFrame" class="reader__media">
-      <iframe :src="previewUrl" :title="version?.filename || '预览'" />
+    <div v-else-if="isDocxPreview" class="reader__media reader__docx">
+      <div v-if="docxError" class="reader__fallback">
+        <EmptyState :text="docxError">
+          <button type="button" class="reader__download" @click="$emit('download')">下载</button>
+        </EmptyState>
+      </div>
+      <template v-else>
+        <p v-if="docxMessages.length" class="reader__note">
+          有 {{ docxMessages.length }} 处格式未完全保留
+        </p>
+        <article class="reader__docx-body" v-html="docxHtml" />
+      </template>
+    </div>
+    <div v-else-if="isPdfPreview" class="reader__media reader__pdf">
+      <div v-if="pdfError" class="reader__fallback">
+        <EmptyState :text="pdfError">
+          <button type="button" class="reader__download" @click="$emit('download')">下载</button>
+        </EmptyState>
+      </div>
+      <template v-else>
+        <p v-if="pdfTruncated" class="reader__note">
+          仅预览前 {{ PDF_MAX_PAGES }} 页，共 {{ pdfPageCount }} 页，完整内容请下载查看
+        </p>
+        <div ref="pdfContainer" class="reader__pdf-pages" />
+      </template>
     </div>
     <div v-else-if="document?.can_edit_text" class="reader__text">
       <textarea
@@ -40,8 +63,15 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import EmptyState from './EmptyState.vue'
+import {
+  PDF_MAX_PAGES,
+  isDocx,
+  isPdf,
+  renderDocx,
+  renderPdf,
+} from '../utils/preview'
 
 // 文档阅读器：图片、PDF/DOCX 内嵌预览与 txt/md 阅读编辑切换
 const props = defineProps({
@@ -56,9 +86,83 @@ const editing = ref(false)
 const draft = ref('')
 
 const isImage = computed(() => /\.(jpe?g|png)$/i.test(props.version?.filename || ''))
-const isFrame = computed(() => /\.(pdf|docx)$/i.test(props.version?.filename || ''))
+const isDocxPreview = computed(() => isDocx(props.version?.filename))
+const isPdfPreview = computed(() => isPdf(props.version?.filename))
 
-// 切换版本时退出编辑并同步正文
+const docxHtml = ref('')
+const docxMessages = ref([])
+const docxError = ref('')
+const pdfContainer = ref(null)
+const pdfError = ref('')
+const pdfPageCount = ref(0)
+const pdfTruncated = ref(false)
+let pdfHandle = null
+let renderToken = 0
+
+// 释放上一次 PDF 渲染的资源（规格 3.2 第 4 条：切换版本必须回收内存）
+async function releasePdf() {
+  if (pdfHandle) {
+    const handle = pdfHandle
+    pdfHandle = null
+    await handle.destroy()
+  }
+  if (pdfContainer.value) pdfContainer.value.innerHTML = ''
+}
+
+// 按当前版本渲染预览：docx 转 HTML，pdf 转 canvas
+async function renderPreview() {
+  const token = ++renderToken
+  docxHtml.value = ''
+  docxMessages.value = []
+  docxError.value = ''
+  pdfError.value = ''
+  pdfPageCount.value = 0
+  pdfTruncated.value = false
+  await releasePdf()
+
+  if (!props.previewUrl) return
+  try {
+    const response = await fetch(props.previewUrl)
+    const blob = await response.blob()
+    if (token !== renderToken) return
+
+    if (isDocxPreview.value) {
+      const result = await renderDocx(blob)
+      if (token !== renderToken) return
+      docxMessages.value = result.messages
+      if (!result.html) {
+        docxError.value = '该文档没有可显示的文本内容，请下载查看'
+        return
+      }
+      docxHtml.value = result.html
+      return
+    }
+    if (isPdfPreview.value) {
+      await releasePdf()
+      if (token !== renderToken || !pdfContainer.value) return
+      const handle = await renderPdf(blob, pdfContainer.value)
+      if (token !== renderToken) {
+        await handle.destroy()
+        return
+      }
+      pdfHandle = handle
+      pdfPageCount.value = handle.pageCount
+      pdfTruncated.value = handle.truncated
+    }
+  } catch (error) {
+    if (token !== renderToken) return
+    const message = error?.message || ''
+    if (isPdfPreview.value) {
+      pdfError.value = message.includes('20MB')
+        ? message
+        : '无法预览该 PDF，请下载后查看'
+    } else if (isDocxPreview.value) {
+      docxError.value = '无法预览该文档，请下载后查看'
+    }
+  }
+}
+
+// 切换版本时退出编辑并同步正文；预览内容随版本/URL 变化重渲染
 watch(
   () => [props.version?.id, props.modelValue],
   () => {
@@ -67,6 +171,19 @@ watch(
   },
   { immediate: true }
 )
+
+watch(
+  () => [props.version?.id, props.previewUrl, isDocxPreview.value, isPdfPreview.value],
+  () => {
+    renderPreview()
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  renderToken += 1
+  releasePdf()
+})
 
 // 进入编辑
 function startEdit() {
@@ -138,6 +255,73 @@ function save() {
   max-height: 68vh;
   max-width: 100%;
   border-radius: var(--radius-sm);
+}
+
+.reader__docx {
+  padding: var(--space-5);
+  overflow: auto;
+}
+
+.reader__docx-body {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--ink);
+}
+
+.reader__docx-body :deep(h1),
+.reader__docx-body :deep(h2),
+.reader__docx-body :deep(h3) {
+  font-family: var(--font-display);
+  margin: 1.1em 0 0.5em;
+  line-height: 1.3;
+}
+
+.reader__docx-body :deep(table) {
+  border-collapse: collapse;
+  margin: 0.8em 0;
+  width: 100%;
+}
+
+.reader__docx-body :deep(td),
+.reader__docx-body :deep(th) {
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.reader__docx-body :deep(img) {
+  max-width: 100%;
+  height: auto;
+}
+
+.reader__pdf {
+  padding: var(--space-4);
+  overflow: auto;
+  background: var(--surface-sunken, #f4f5f7);
+}
+
+.reader__pdf-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.reader__pdf-pages :deep(canvas.pdf-page) {
+  max-width: 100%;
+  height: auto !important;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12);
+  background: #fff;
+}
+
+.reader__note {
+  margin: 0 0 var(--space-3);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.reader__fallback {
+  padding: var(--space-5);
 }
 
 .reader__media iframe {

@@ -310,3 +310,128 @@ test.describe('导入模板', () => {
     expect(body.error).toContain('整数')
   })
 })
+
+test.describe('文档预览升级（B3）', () => {
+  test('docx 渲染为 HTML 且脚本被剥离', async ({ page, request }) => {
+    const { execFileSync } = await import('node:child_process')
+    const { resolve } = await import('node:path')
+    const repoRoot = process.cwd().endsWith('frontend')
+      ? resolve(process.cwd(), '..')
+      : process.cwd()
+    // 用 python-docx 造一份真实 docx（含标题/段落/表格 + 一段恶意脚本文字）
+    const script = `
+import io, sys
+from docx import Document
+doc = Document()
+doc.add_heading('B3 预览验证标题', level=1)
+doc.add_paragraph('这是一段正文，用于验证 docx 转 HTML。')
+table = doc.add_table(rows=1, cols=2)
+table.rows[0].cells[0].text = '列一'
+table.rows[0].cells[1].text = '列二'
+doc.add_paragraph('<script>window.__pwned = true</script>')
+buf = io.BytesIO()
+doc.save(buf)
+sys.stdout.buffer.write(buf.getvalue())
+`
+    const docxBuffer = execFileSync(
+      resolve(repoRoot, '.venv', 'Scripts', 'python.exe'),
+      ['-c', script],
+      { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 },
+    )
+
+    const suffix = Date.now().toString(36)
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await admin.json()).access_token}` }
+    const parent = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E文档根-${suffix}` },
+    })
+    expect(parent.ok()).toBeTruthy()
+    const parentId = (await parent.json()).node.id
+    const created = await request.post('/api/documents', {
+      headers,
+      multipart: {
+        parent_id: String(parentId),
+        title: `E2E-docx-${suffix}`,
+        file: {
+          name: 'sample.docx',
+          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          buffer: docxBuffer,
+        },
+      },
+    })
+    expect(created.ok()).toBeTruthy()
+    const documentId = (await created.json()).document.id
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/document/${documentId}`)
+
+    const body = page.locator('.reader__docx-body')
+    await expect(body).toBeVisible()
+    await expect(body).toContainText('B3 预览验证标题')
+    await expect(body.locator('h1')).toHaveText('B3 预览验证标题')
+    await expect(body.locator('table')).toHaveCount(1)
+    // 净化断言：文档里的 <script> 不得变成真实脚本
+    expect(await page.evaluate(() => window.__pwned)).toBeUndefined()
+    await expect(body.locator('script')).toHaveCount(0)
+  })
+
+  test('pdf 渲染出 canvas 且只预览前 20 页', async ({ page, request }) => {
+    const { execFileSync } = await import('node:child_process')
+    const { resolve } = await import('node:path')
+    const repoRoot = process.cwd().endsWith('frontend')
+      ? resolve(process.cwd(), '..')
+      : process.cwd()
+    // 造 25 页 PDF，验证"只渲染前 20 页 + 提示"
+    const script = `
+import io, sys
+from reportlab.pdfgen import canvas as pdfcanvas
+buf = io.BytesIO()
+c = pdfcanvas.Canvas(buf, pagesize=(595, 842))
+for i in range(25):
+    c.drawString(72, 780, f'B3 PDF page {i + 1}')
+    c.showPage()
+c.save()
+sys.stdout.buffer.write(buf.getvalue())
+`
+    const pdfBuffer = execFileSync(
+      resolve(repoRoot, '.venv', 'Scripts', 'python.exe'),
+      ['-c', script],
+      { cwd: repoRoot, maxBuffer: 20 * 1024 * 1024 },
+    )
+
+    const suffix = Date.now().toString(36)
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await admin.json()).access_token}` }
+    const parent = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E-pdf根-${suffix}` },
+    })
+    const parentId = (await parent.json()).node.id
+    const created = await request.post('/api/documents', {
+      headers,
+      multipart: {
+        parent_id: String(parentId),
+        title: `E2E-pdf-${suffix}`,
+        file: {
+          name: 'sample.pdf',
+          mimeType: 'application/pdf',
+          buffer: pdfBuffer,
+        },
+      },
+    })
+    expect(created.ok()).toBeTruthy()
+    const documentId = (await created.json()).document.id
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/document/${documentId}`)
+
+    const pages = page.locator('.reader__pdf-pages canvas.pdf-page')
+    await expect(pages).toHaveCount(20, { timeout: 30000 })
+    await expect(page.getByText(/仅预览前 20 页，共 25 页/)).toBeVisible()
+  })
+})
