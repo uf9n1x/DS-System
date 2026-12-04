@@ -197,6 +197,24 @@ def purge_row_attachments(meta, row_id):
     return len(rows)
 
 
+def purge_attachments_for_table(meta):
+    """
+    删除一张资料表的全部附件文件与记录。
+
+    Args:
+        meta: 表元数据。
+
+    Returns:
+        int: 清理的附件数。
+    """
+    rows = Attachment.query.filter_by(table_meta_id=meta.id).all()
+    for item in rows:
+        _remove_file(item)
+        db.session.delete(item)
+    db.session.flush()
+    return len(rows)
+
+
 def _purge_row_handler(meta, row_id):
     """行删除钩子：清理该行附件。"""
     purge_row_attachments(meta, row_id)

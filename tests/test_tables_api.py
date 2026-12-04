@@ -298,3 +298,59 @@ def test_non_admin_cannot_create_root_table(client, login, make_user):
     }, headers=headers)
 
     assert response.status_code in (403, 400)
+
+
+def test_purge_table_removes_attachment_files(
+    client, login, make_user, db_session
+):
+    """彻底删除资料表后，附件记录与磁盘文件都不存在。"""
+    import os
+
+    from backend.config import UPLOAD_FOLDER
+    from backend.models.attachment import Attachment
+
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    category = _create_category(client, headers, '附件项目')
+    table = _create_table(client, headers, category['id'])
+    client.put(f"/api/tables/{table['id']}", json={
+        'version': table['version'],
+        'add_fields': [{'display_name': '材料', 'field_type': 'attachment'}],
+    }, headers=headers)
+    detail = client.get(
+        f"/api/tables/{table['id']}", headers=headers
+    ).get_json()['table']
+    field = next(
+        item for item in detail['fields'] if item['field_type'] == 'attachment'
+    )
+    row = client.post(f"/api/tables/{table['id']}/rows", json={
+        'values': {'f_1': '张三'},
+    }, headers=headers).get_json()['row']
+    uploaded = client.post(
+        f"/api/tables/{table['id']}/rows/{row['id']}/attachments",
+        data={
+            'field_id': str(field['id']),
+            'file': (BytesIO(b'hello'), '附件.txt'),
+        },
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+    assert uploaded.status_code == 201, uploaded.get_json()
+    attachment = uploaded.get_json()['attachment']
+    db_session.expire_all()
+    stored = db_session.get(Attachment, attachment['id'])
+    path = os.path.join(UPLOAD_FOLDER, stored.stored_name)
+    assert os.path.exists(path)
+
+    deleted = client.delete(f"/api/tables/{table['id']}", headers=headers)
+    batch_id = deleted.get_json()['batch_id']
+    purged = client.delete(
+        f"/api/recycle-bin/{batch_id}",
+        json={'confirm_name': '人员表'},
+        headers=headers,
+    )
+
+    assert purged.status_code == 200
+    db_session.expire_all()
+    assert db_session.get(Attachment, attachment['id']) is None
+    assert not os.path.exists(path)

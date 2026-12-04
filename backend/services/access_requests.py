@@ -168,6 +168,22 @@ def review_request(user, request_id, approve, comment=''):
         elif not permission_at_least(acl.permission, 'view'):
             acl.permission = 'view'
             acl.granted_by = user.id
+        from .audit import record_audit
+
+        record_audit(
+            'node.acl.grant',
+            target_type='node',
+            target_id=node.id,
+            target_name=node.name,
+            detail={
+                'principal_type': 'user',
+                'principal_id': request.user_id,
+                'permission': 'view',
+                'source': 'access_request',
+                'request_id': request.id,
+            },
+            user=user,
+        )
     db.session.flush()
 
     from .notifications import notify

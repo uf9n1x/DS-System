@@ -179,3 +179,33 @@ def test_my_requests_returns_own_only(db_session, make_user):
 
     assert len(items) == 1
     assert items[0].user_id == first.id
+
+
+def test_approve_access_request_records_acl_grant_audit(
+    db_session, make_user
+):
+    """批准申请时补写 node.acl.grant 审计，并标注来源与申请 ID。"""
+    from backend.models.audit import AuditLog
+
+    admin = make_user('admin', role='admin')
+    user = make_user('bob')
+    node = create_node(db_session, '项目')
+    request = submit_request(user, node.id, '申请')
+    db_session.commit()
+
+    review_request(admin, request.id, True, '同意')
+    db_session.commit()
+
+    grant_log = (
+        AuditLog.query.filter_by(
+            action='node.acl.grant',
+            target_type='node',
+            target_id=node.id,
+        )
+        .order_by(AuditLog.id.desc())
+        .first()
+    )
+    assert grant_log is not None
+    assert grant_log.detail['source'] == 'access_request'
+    assert grant_log.detail['request_id'] == request.id
+    assert grant_log.detail['permission'] == 'view'

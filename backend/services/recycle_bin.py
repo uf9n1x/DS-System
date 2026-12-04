@@ -331,17 +331,15 @@ def purge_table_nodes(nodes):
     Args:
         nodes: 属于 table 类型的节点列表。
     """
-    from ..models.attachment import Attachment
     from ..models.table_meta import TableMeta
+    from .attachments import purge_attachments_for_table
     from .table_schema import drop_physical_table
 
     meta_rows = TableMeta.query.filter(
         TableMeta.node_id.in_([node.id for node in nodes])
     ).all()
     for meta in meta_rows:
-        Attachment.query.filter_by(table_meta_id=meta.id).delete(
-            synchronize_session=False
-        )
+        purge_attachments_for_table(meta)
         drop_physical_table(db.engines['data'], meta.physical_name)
         db.session.delete(meta)
     db.session.flush()

@@ -339,11 +339,11 @@
 
 **bite-sized 步骤:**
 
-- [ ] 先写彻底删除后文件不存在的失败测试。
-- [ ] 实现 `purge_attachments_for_table` 并在 `purge_table_nodes` 调用。
-- [ ] 先写审批后 `node.acl.grant` 审计失败测试。
-- [ ] `review_request` 批准分支补审计。
-- [ ] 跑全量 pytest。
+- [x] 先写彻底删除后文件不存在的失败测试。
+- [x] 实现 `purge_attachments_for_table` 并在 `purge_table_nodes` 调用。
+- [x] 先写审批后 `node.acl.grant` 审计失败测试。
+- [x] `review_request` 批准分支补审计。
+- [x] 跑全量 pytest。
 
 ---
 
