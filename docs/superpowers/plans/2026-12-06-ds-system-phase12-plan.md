@@ -281,13 +281,35 @@ D-1 的影响：选 A 只改 `confidential_visible_ancestors` 一处（`access_r
 
 **风险:** 新增 E2E 依赖 390px 视口与动画完成，需 `expect.poll`/`waitForTimeout` 慎重使用，避免 flaky；断言一律用几何量与 `activeElement`，不用截图比对（成本高）。
 
+**390px 角色口径（已定稿）:** 窄屏（≤767px）隐藏"角色"列、以"状态"替代。
+理由：390px 下三列（名称/角色/状态）会挤压名称到不可读；状态是操作决策依据，
+角色在用户详情与筛选器仍可查。已同步到 `e2e/ui-regression.spec.js` 的
+`expect(measured.roleDisplay).toBe('none')`。
+
+**实测结果:** E2E 从 16 条增至 **21 条，0 skipped，连续两轮全绿**（31.0s / 31.2s）；Vitest 37 passed。
+
+**反向验证记录（每条都改坏 → 确认红 → 恢复）:**
+
+| # | 用例 | 注入的破坏 | 失败断言 | 结果 |
+| --- | --- | --- | --- | --- |
+| 1 | 回收站按钮单行 | `.batch-card__actions{flex-direction:column}` | `new Set(tops).size` 期望 1 实得 2 | 红 ✅ |
+| 2 | 用户行角色口径 | 390px 下 `.user-row__role{display:inline-flex}` | `roleDisplay` 期望 none 实得 flex | 红 ✅ |
+| 3 | 更多菜单 ESC | 删除 `@keydown.esc="closeMore"` | `[role=menu]` 期望 0 实得 1 | 红 ✅ |
+| 4 | 侧栏"+ 新建" | 去掉 `&& isAdmin` | 普通用户下按钮期望 0 实得 1 | 红 ✅ |
+| 5 | 字段类型置灰 | `disabled: false` 固定 | `date.disabled` 期望 true 实得 false | 红 ✅ |
+
+**假绿用例处理:**
+- `recycle bin keeps action buttons on one line class`：`find('.recycle__list').exists()===false` 恒真（列表非空才渲染）→ 重写为「有批次时卡片存在 + 2 个按钮」；
+- `admin user row exposes status and role`：`row.text()` 含"管理员"无法区分桌面/窄屏 → 保留 DOM 断言并加 `.user-row__role` 文本断言，窄屏行为交给 E2E；
+- 侧栏/ESC 两条缺失用例 → 由 E2E 覆盖（jsdom 无法量焦点与布局）。
+
 **bite-sized 步骤:**
-- [ ] 定 390px 角色口径（推荐"窄屏隐藏角色、显示状态"）并改验收表
-- [ ] 写 5 条 E2E（先红）
-- [ ] 逐条做反向验证（改坏 CSS → 用例必须红 → 恢复）
-- [ ] 删除 3 条无效用例
-- [ ] 两轮 E2E 全绿
-- [ ] 提交 `test(frontend): Task5 前端可见性回归用例替换假绿断言`
+- [x] 定 390px 角色口径（窄屏隐藏角色、显示状态）并回写本节
+- [x] 写 5 条 E2E（首轮 3 红 2 绿，修正数据构造后全绿）
+- [x] 逐条做反向验证（5/5 变红，见上表）
+- [x] 重写 2 条无效用例（不删除，改为真断言，保留 jsdom 层价值）
+- [x] 两轮 E2E 全绿（21 passed ×2）
+- [x] 提交 `test(frontend): Task5 前端可见性回归用例替换假绿断言`
 
 ---
 

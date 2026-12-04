@@ -167,7 +167,9 @@ describe('phase11 frontend fixes', () => {
     expect(payload.change_fields[0].field_type).toBe('decimal')
   })
 
-  it('admin user row exposes status and role', async () => {
+  it('admin user row renders role text for desktop layout', async () => {
+    // 只断言「DOM 中存在角色文本」，窄屏隐藏属于布局行为，
+    // 由 e2e/ui-regression.spec.js 用真实浏览器 getComputedStyle 断言。
     const { adminApi } = await import('../src/api/admin')
     adminApi.users.mockResolvedValue({
       data: { users: [
@@ -179,14 +181,27 @@ describe('phase11 frontend fixes', () => {
 
     const row = wrapper.get('.user-row')
     expect(row.text()).toContain('admin')
-    expect(row.text()).toContain('管理员')
+    expect(row.get('.user-row__role').text()).toBe('管理员')
     expect(row.get('.user-row__actions').isVisible()).toBe(true)
   })
 
-  it('recycle bin keeps action buttons on one line class', async () => {
+  it('recycle bin renders one card per batch with two actions', async () => {
+    // 旧断言 `find('.recycle__list').exists() === false` 恒真（列表非空时才渲染），
+    // 已替换为「有批次时卡片与按钮必须真实存在」。
+    const { adminApi } = await import('../src/api/admin')
+    adminApi.recycleBin.mockResolvedValue({
+      data: {
+        batches: [
+          { batch_id: 'b1', root_name: '已删根', node_count: 2, deleted_at: '2026-12-01T10:00:00' },
+        ],
+      },
+    })
     const wrapper = mount(RecycleBinView)
     await flushPromises()
 
-    expect(wrapper.find('.recycle__list').exists()).toBe(false)
+    const cards = wrapper.findAll('.batch-card')
+    expect(cards).toHaveLength(1)
+    expect(cards[0].text()).toContain('已删根')
+    expect(cards[0].findAll('button')).toHaveLength(2)
   })
 })

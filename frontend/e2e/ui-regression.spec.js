@@ -1,0 +1,207 @@
+/**
+ * 前端可见性回归：用真实浏览器几何量断言，替换 jsdom 里恒真的假绿用例。
+ *
+ * 背景（阶段十一 P11-007）：`frontend/tests/phase11.spec.js` 里的
+ * `expect(wrapper.find('.recycle__list').exists()).toBe(false)` 恒真
+ * （选择器写错，且 jsdom 不算布局），390px 相关断言与 CSS 结论相反。
+ * 本文件所有断言都是「真实渲染后量出来的」：
+ * - 几何量：getBoundingClientRect / scrollHeight / clientHeight
+ * - 焦点：document.activeElement
+ * - 计算样式：getComputedStyle
+ *
+ * 每条用例都做过反向验证（改坏对应 CSS/模板 → 必红），记录见
+ * docs/superpowers/plans/2026-12-06-ds-system-phase12-plan.md Task5。
+ */
+import { expect, test } from '@playwright/test'
+
+const ADMIN_PASSWORD = process.env.DS_ADMIN_PASSWORD
+const MOBILE = { width: 390, height: 844 }
+
+test.skip(!ADMIN_PASSWORD, '需要设置 DS_ADMIN_PASSWORD 才能运行 E2E')
+
+// 每条用例独立登录，避免依赖 smoke.spec.js 的 beforeAll 状态
+async function login(page, username, password) {
+  await page.goto('/login')
+  await page.getByLabel('用户名').fill(username)
+  await page.getByLabel('密码').fill(password)
+  await page.getByRole('button', { name: '登录' }).click()
+  await page.waitForURL(/\/(category\/root|change-password)/)
+}
+
+test.describe('390px 移动端布局', () => {
+  test.use({ viewport: MOBILE })
+
+  test('更多菜单按 ESC 关闭并把焦点还给触发按钮', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const adminLogin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await adminLogin.json()).access_token}` }
+    const created = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E菜单-${suffix}` },
+    })
+    expect(created.ok()).toBeTruthy()
+    const nodeId = (await created.json()).node.id
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/category/${nodeId}`)
+    const moreButton = page.getByRole('button', { name: '更多' }).first()
+    await expect(moreButton).toBeVisible()
+
+    await moreButton.click()
+    const menu = page.locator('[role="menu"]')
+    await expect(menu).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+
+    // 焦点必须回到“更多”按钮，而不是掉到 body 上
+    const focusText = await page.evaluate(() => document.activeElement?.textContent || '')
+    expect(focusText).toContain('更多')
+  })
+
+  test('回收站操作按钮在 390px 下保持单行且顶端对齐', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await admin.json()).access_token}` }
+    const created = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E回收-${suffix}` },
+    })
+    expect(created.ok()).toBeTruthy()
+    const nodeId = (await created.json()).node.id
+    const removed = await request.delete(`/api/nodes/${nodeId}`, { headers })
+    expect(removed.ok()).toBeTruthy()
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto('/recycle-bin')
+    const card = page.locator('.batch-card').first()
+    await expect(card).toBeVisible()
+
+    // 两个按钮必须同一行（顶端一致）且不换行（scrollHeight 不超 clientHeight）
+    const geometry = await card.evaluate((element) => {
+      const buttons = [...element.querySelectorAll('.batch-card__actions button')]
+      const rects = buttons.map((item) => item.getBoundingClientRect())
+      return {
+        count: buttons.length,
+        tops: rects.map((rect) => Math.round(rect.top)),
+        overflow: buttons.map(
+          (item) => item.scrollHeight - item.clientHeight,
+        ),
+        actionsOverflow: (() => {
+          const actions = element.querySelector('.batch-card__actions')
+          return actions.scrollHeight - actions.clientHeight
+        })(),
+      }
+    })
+
+    expect(geometry.count).toBe(2)
+    expect(new Set(geometry.tops).size).toBe(1)
+    expect(geometry.actionsOverflow).toBeLessThanOrEqual(1)
+    for (const overflow of geometry.overflow) {
+      expect(overflow).toBeLessThanOrEqual(1)
+    }
+  })
+
+  test('用户行在 390px 下用户名与状态不重叠，角色按口径隐藏', async ({ page }) => {
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto('/admin/users')
+    const row = page.locator('.user-row').first()
+    await expect(row).toBeVisible()
+
+    const measured = await row.evaluate((element) => {
+      const name = element.querySelector('.user-row__name').getBoundingClientRect()
+      const status = element.querySelector('.status-pill').getBoundingClientRect()
+      const role = element.querySelector('.user-row__role')
+      const overlap = !(
+        name.right <= status.left + 0.5 ||
+        status.right <= name.left + 0.5 ||
+        name.bottom <= status.top + 0.5 ||
+        status.bottom <= name.top + 0.5
+      )
+      return {
+        overlap,
+        roleDisplay: getComputedStyle(role).display,
+        nameWidth: name.width,
+        statusWidth: status.width,
+      }
+    })
+
+    expect(measured.overlap).toBe(false)
+    expect(measured.nameWidth).toBeGreaterThan(0)
+    expect(measured.statusWidth).toBeGreaterThan(0)
+    // 口径定稿：窄屏隐藏“角色”列、以“状态”替代（见阶段十二 Task5 验收表）
+    expect(measured.roleDisplay).toBe('none')
+  })
+
+  test('侧栏“+ 新建”入口仅管理员可见', async ({ page }) => {
+    await login(page, 'admin', ADMIN_PASSWORD)
+    const createButton = page.getByRole('button', { name: '+ 新建' })
+    await expect(createButton).toBeVisible()
+
+    // 普通用户视角：直接清掉本地 token 后重新登录会麻烦，这里用 API 造一个只读用户
+    const suffix = Date.now().toString(36)
+    const adminLogin = await page.request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await adminLogin.json()).access_token}` }
+    const password = '{{SECRET_9m4kd2xq}}'
+    await page.request.post('/api/admin/users', {
+      headers,
+      data: { username: `e2eview${suffix}`, password, role: 'user' },
+    })
+
+    await page.evaluate(() => localStorage.clear())
+    await login(page, `e2eview${suffix}`, password)
+    await expect(page.getByRole('button', { name: '+ 新建' })).toHaveCount(0)
+  })
+
+  test('字段类型下拉：有损目标置灰，无损目标可选', async ({ page }) => {
+    const suffix = Date.now().toString(36)
+    const adminLogin = await page.request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await adminLogin.json()).access_token}` }
+    const parent = await page.request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E设计根-${suffix}` },
+    })
+    expect(parent.ok()).toBeTruthy()
+    const parentId = (await parent.json()).node.id
+    const table = await page.request.post('/api/tables', {
+      headers,
+      data: {
+        parent_id: parentId,
+        display_name: `E2E设计-${suffix}`,
+        fields: [{ display_name: '数量', field_type: 'int' }],
+      },
+    })
+    expect(table.ok()).toBeTruthy()
+    const tableId = (await table.json()).table.id
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/table/${tableId}/design`)
+    const select = page.locator('#field-type')
+    await expect(select).toBeVisible()
+
+    const options = await select.evaluate((element) => (
+      [...element.options].map((option) => ({
+        value: option.value,
+        disabled: option.disabled,
+        selected: option.selected,
+      }))
+    ))
+
+    // 与后端 SAFE_TRANSITIONS 对齐：int → decimal / text 无损（可选），
+    // int → date / bool / select 有损（必须 disabled）。
+    const byValue = Object.fromEntries(options.map((item) => [item.value, item]))
+    expect(byValue.decimal?.disabled).toBe(false)
+    expect(byValue.text?.disabled).toBe(false)
+    expect(byValue.date?.disabled).toBe(true)
+    expect(byValue.bool?.disabled).toBe(true)
+    expect(byValue.select?.disabled).toBe(true)
+  })
+})
