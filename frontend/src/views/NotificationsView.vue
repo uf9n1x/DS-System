@@ -37,6 +37,24 @@
         <span class="notification__time">{{ formatTime(item.created_at) }}</span>
       </button>
     </div>
+
+    <div v-if="pageCount > 1" class="notifications__pager">
+      <button
+        type="button"
+        :disabled="store.page <= 1"
+        @click="goPage(store.page - 1)"
+      >
+        上一页
+      </button>
+      <span>{{ store.page }} / {{ pageCount }}</span>
+      <button
+        type="button"
+        :disabled="store.page >= pageCount"
+        @click="goPage(store.page + 1)"
+      >
+        下一页
+      </button>
+    </div>
   </div>
 </template>
 
@@ -54,6 +72,9 @@ const router = useRouter()
 const filter = ref('all')
 
 const unreadCount = computed(() => store.items.filter((item) => !item.is_read).length)
+const pageCount = computed(() => (
+  Math.max(1, Math.ceil(store.total / store.pageSize))
+))
 const filterOptions = computed(() => [
   { value: 'all', label: '全部', count: store.items.length },
   { value: 'unread', label: '未读', count: unreadCount.value },
@@ -76,6 +97,11 @@ async function open(item) {
 }
 
 onMounted(() => store.load())
+
+// 翻页：未读筛选下同样保持筛选状态
+function goPage(page) {
+  store.goPage(page, filter.value === 'unread')
+}
 </script>
 
 <style scoped>
@@ -159,5 +185,28 @@ onMounted(() => store.load())
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--ink-faint);
+}
+
+.notifications__pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.notifications__pager button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.notifications__pager button:disabled {
+  opacity: 0.4;
 }
 </style>

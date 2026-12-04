@@ -34,5 +34,10 @@ export const useNotificationStore = defineStore('notification', {
       await client.post('/notifications/read-all')
       await this.load()
     },
+    // 切换页码并重新加载
+    async goPage(page, unreadOnly = false) {
+      this.page = page
+      await this.load(unreadOnly)
+    },
   },
 })
