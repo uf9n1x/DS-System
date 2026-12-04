@@ -195,6 +195,4 @@ def serialize_value(value):
         return str(value)
     if isinstance(value, bool):
         return value
-    if isinstance(value, int) and value in (0, 1):
-        return bool(value)
     return value

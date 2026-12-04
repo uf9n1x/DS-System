@@ -220,7 +220,8 @@ def _validate_frame(meta, frame):
     display_map = {field['display_name']: field for field in fields}
     missing = [
         field['display_name'] for field in fields
-        if field['display_name'] not in headers
+        if field['field_type'] != 'attachment'
+        and field['display_name'] not in headers
     ]
     if missing:
         raise ApiError(f'缺少列：{", ".join(missing)}')

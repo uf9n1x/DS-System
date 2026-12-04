@@ -221,3 +221,28 @@ def test_recount_rows_repairs_denormalized_count(db_session, make_user, table):
 
     assert recount_rows(table) == 1
     assert table.row_count == 1
+
+
+def test_int_zero_and_one_stay_integer_in_rows(db_session, make_user, table):
+    """整数列 0 与 1 必须保持整数，不能被猜成布尔。"""
+    admin = make_user('admin', role='admin')
+    for value in (0, 1, 2):
+        create_row(table, admin, _values(f_2=str(value)))
+    db_session.commit()
+
+    rows, _ = list_rows(table, page_size=10)
+    values = [row['f_2'] for row in rows]
+
+    assert values == [0, 1, 2]
+    assert all(type(value) is int for value in values)
+
+
+def test_bool_field_still_serializes_boolean(db_session, make_user, table):
+    """删除 int→bool 猜测后，bool 字段仍必须返回布尔。"""
+    admin = make_user('admin', role='admin')
+    create_row(table, admin, _values(f_5=True))
+    db_session.commit()
+
+    rows, _ = list_rows(table, page_size=10)
+
+    assert rows[0]['f_5'] is True

@@ -173,13 +173,13 @@
 
 **bite-sized 步骤:**
 
-- [ ] 先写 0/1 列表与 xlsx 单元格失败测试。
-- [ ] 删除 `serialize_value` 的 `int in (0,1)` 分支。
-- [ ] 回归 bool 字段与 decimal/date 序列化。
-- [ ] 先写附件表导入失败测试。
-- [ ] `_validate_frame` 缺列计算排除 attachment。
-- [ ] 补“附件列出现在文件中也不导入”断言。
-- [ ] 跑全量 pytest。
+- [x] 先写 0/1 列表与 xlsx 单元格失败测试。
+- [x] 删除 `serialize_value` 的 `int in (0,1)` 分支。
+- [x] 回归 bool 字段与 decimal/date 序列化。
+- [x] 先写附件表导入失败测试。
+- [x] `_validate_frame` 缺列计算排除 attachment。
+- [x] 补“附件列出现在文件中也不导入”断言。
+- [x] 跑全量 pytest。
 
 ---
 

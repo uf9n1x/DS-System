@@ -213,3 +213,52 @@ def test_build_error_report_marks_cells_red():
     detail = workbook['错误明细']
     assert detail.cell(row=2, column=1).value == 3
     assert detail.cell(row=2, column=2).value == '年龄'
+
+
+def _attachment_table(db_session, admin):
+    """构造“姓名 + 附件”的表，供导入测试使用。"""
+    from backend.services.tables import update_table_structure
+
+    parent = create_node(db_session, '附件项目')
+    meta = create_table(admin, parent.id, '附件材料表', '', [
+        {'display_name': '姓名', 'field_type': 'text'},
+    ])
+    update_table_structure(admin, meta.id, {
+        'version': meta.version,
+        'add_fields': [{'display_name': '附件', 'field_type': 'attachment'}],
+    })
+    db_session.commit()
+    db_session.expire_all()
+    return db_session.get(type(meta), meta.id)
+
+
+def test_import_table_with_attachment_field_ignores_attachment_column(
+    app, db_session, make_user
+):
+    """含附件字段的表导入只含文本列时必须成功。"""
+    admin = make_user('admin', role='admin')
+    meta = _attachment_table(db_session, admin)
+
+    result = import_rows(
+        meta, admin, _xlsx([['姓名'], ['张三']]), 'demo.xlsx'
+    )
+    db_session.commit()
+    rows, _ = list_rows(meta, page_size=10)
+
+    assert result['imported'] == 1
+    assert rows[0]['f_1'] == '张三'
+
+
+def test_import_table_missing_text_column_still_fails(
+    app, db_session, make_user
+):
+    """缺少文本列仍然返回 400，且错误只提文本列。"""
+    admin = make_user('admin', role='admin')
+    meta = _attachment_table(db_session, admin)
+
+    with pytest.raises(ApiError) as exc:
+        import_rows(meta, admin, _xlsx([['备注'], ['x']]), 'demo.xlsx')
+
+    assert exc.value.status_code == 400
+    assert '缺少列' in exc.value.message
+    assert '附件' not in exc.value.message

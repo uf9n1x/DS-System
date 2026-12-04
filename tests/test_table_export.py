@@ -149,3 +149,33 @@ def test_export_requires_view_permission(app, db_session, make_user, table):
     with pytest.raises(ApiError) as exc:
         get_table_meta(table.id, stranger, 'view')
     assert exc.value.status_code == 403
+
+
+def test_int_zero_and_one_export_as_numeric_cells(
+    app, db_session, make_user, table
+):
+    """xlsx 导出中整数 0/1 必须是数值单元格，不能是布尔。"""
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from backend.services.table_rows import create_row
+
+    admin = make_user('admin', role='admin')
+    for value in (0, 1, 2):
+        create_row(table, admin, {'f_1': '人员', 'f_2': value})
+    db_session.commit()
+
+    content, _, _ = export_table(table, admin, 'xlsx')
+    sheet = load_workbook(BytesIO(content)).active
+    column = [
+        sheet.cell(row=index, column=2).value
+        for index in range(2, sheet.max_row + 1)
+    ]
+    types = [
+        sheet.cell(row=index, column=2).data_type
+        for index in range(2, sheet.max_row + 1)
+    ]
+
+    assert column[-3:] == [0, 1, 2]
+    assert types[-3:] == ['n', 'n', 'n']
