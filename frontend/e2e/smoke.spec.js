@@ -159,6 +159,24 @@ test('资料表详情与行数据可打开', async ({ page }) => {
   await expect(page.getByText('E2E行')).toBeVisible()
 })
 
+test('资料表可新增行并进入字段设计', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto(`/table/${state.tableId}`)
+
+  await page.getByRole('button', { name: '新增行' }).click()
+  const drawer = page.getByRole('dialog', { name: '新增行' })
+  await expect(drawer).toBeVisible()
+  await drawer.locator('[data-field="f_1"]').fill('E2E新增行')
+  await drawer.locator('[data-field="f_2"]').fill('7')
+  await drawer.getByRole('button', { name: '保存' }).click()
+  await expect(page.getByText('E2E新增行')).toBeVisible()
+
+  await page.getByRole('button', { name: '更多' }).click()
+  await page.getByRole('menuitem', { name: '字段设计' }).click()
+  await expect(page.getByRole('heading', { name: state.tableName })).toBeVisible()
+  await expect(page.getByText('字段设置')).toBeVisible()
+})
+
 test('文档详情可打开', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD)
   await page.goto(`/document/${state.documentId}`)

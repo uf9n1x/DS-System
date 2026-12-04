@@ -1,89 +1,98 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h1 class="text-xl font-semibold text-slate-800">{{ store.meta?.display_name }}</h1>
-        <p class="mt-1 text-sm text-slate-500">
-          共 {{ store.total }} 行
-          <span v-if="store.total > 50000" class="text-warning-600">（建议增加筛选条件）</span>
-        </p>
+  <div class="table-view">
+    <header class="table-view__head">
+      <div class="table-view__title-group">
+        <h1 class="table-view__title">{{ store.meta?.display_name || '资料表' }}</h1>
+        <span class="table-view__meta">
+          {{ store.total }} 行
+          <span v-if="store.meta?.permission" class="table-view__badge">{{ permissionLabel }}</span>
+        </span>
       </div>
-      <div class="flex flex-wrap gap-2">
-        <button v-if="canEdit" class="btn-primary" @click="openEditor()">新增行</button>
-        <button v-if="canManage" class="btn-secondary" @click="goDesigner">字段设计</button>
-        <button class="btn-secondary" @click="exportData(false)">导出 Excel</button>
-        <button class="btn-secondary" @click="exportData(true)">导出含附件</button>
-        <label v-if="canEdit" class="btn-secondary cursor-pointer">
-          导入
-          <input type="file" accept=".xlsx,.csv" class="hidden" @change="onImport" />
-        </label>
+
+      <div class="table-view__actions">
+        <button v-if="canEdit" type="button" class="button button--primary" @click="openEditor()">
+          新增行
+        </button>
+        <button type="button" class="button button--ghost" @click="exportData(false)">导出</button>
+        <button
+          type="button"
+          class="button button--ghost"
+          :aria-expanded="moreOpen"
+          aria-haspopup="menu"
+          @click="moreOpen = !moreOpen"
+        >
+          更多
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+        <div v-if="moreOpen" class="table-view__menu" role="menu">
+          <button v-if="canManage" type="button" role="menuitem" @click="run(goDesigner)">字段设计</button>
+          <button type="button" role="menuitem" @click="run(() => exportData(true))">导出含附件</button>
+          <label v-if="canEdit" class="table-view__menu-upload">
+            导入数据
+            <input type="file" accept=".xlsx,.csv" class="sr-only" @change="onImport" />
+          </label>
+        </div>
       </div>
+    </header>
+
+    <div class="table-view__toolbar">
+      <div class="table-view__filters">
+        <input
+          v-for="field in searchableFields"
+          :key="field.name"
+          v-model="filterInputs[field.name]"
+          class="table-view__input"
+          :placeholder="field.display_name"
+          :aria-label="`筛选${field.display_name}`"
+          @keyup.enter="applyFilters"
+        />
+        <button type="button" class="table-view__filter-btn" @click="applyFilters">筛选</button>
+        <button
+          v-if="Object.keys(store.filters).length"
+          type="button"
+          class="table-view__filter-btn"
+          @click="clearFilters"
+        >
+          清空
+        </button>
+      </div>
+      <span v-if="store.total > 50000" class="table-view__warning">建议增加筛选</span>
     </div>
 
-    <div class="flex flex-wrap gap-2">
-      <input
-        v-for="field in searchableFields"
-        :key="field.name"
-        v-model="filterInputs[field.name]"
-        class="input w-44"
-        :placeholder="`筛选${field.display_name}`"
-        @keyup.enter="applyFilters"
-      />
-      <button class="btn-secondary" @click="applyFilters">筛选</button>
-      <button class="btn-secondary" @click="clearFilters">清空</button>
-    </div>
+    <EmptyState v-if="!store.loading && !store.rows.length && !loadError" text="暂无数据" />
+    <DataTable
+      v-else
+      :fields="store.meta?.fields || []"
+      :rows="store.rows"
+      :can-edit="canEdit"
+      :loading="store.loading"
+      :error="loadError"
+      :sort-by="store.sortBy"
+      :sort-dir="store.sortDir"
+      @edit="openEditor"
+      @remove="removeRow"
+      @sort="sortBy"
+      @retry="load"
+      @attachments="openAttachments"
+    />
 
-    <div v-if="store.loading" class="py-10 text-center text-sm text-slate-400">加载中…</div>
-    <EmptyState v-else-if="!store.rows.length" text="暂无数据" />
-    <div v-else class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table class="min-w-full text-sm">
-        <thead class="bg-slate-50 text-slate-500">
-          <tr>
-            <th
-              v-for="field in store.meta.fields"
-              :key="field.name"
-              class="cursor-pointer whitespace-nowrap px-3 py-2 text-left font-medium"
-              @click="sortBy(field.name)"
-            >
-              {{ field.display_name }}
-              <span v-if="store.sortBy === field.name">{{ store.sortDir === 'asc' ? '↑' : '↓' }}</span>
-            </th>
-            <th v-if="canEdit" class="px-3 py-2 text-right font-medium">操作</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-for="row in store.rows" :key="row.id" class="hover:bg-slate-50">
-            <td v-for="field in store.meta.fields" :key="field.name" class="px-3 py-2">
-              <template v-if="field.field_type === 'attachment'">
-                <button class="text-primary-600" @click="openAttachments(row, field)">
-                  {{ (row[field.name] || []).length }} 个附件
-                </button>
-              </template>
-              <template v-else-if="field.field_type === 'bool'">
-                {{ row[field.name] === true ? '是' : row[field.name] === false ? '否' : '' }}
-              </template>
-              <template v-else>
-                {{ row[field.name] }}
-              </template>
-            </td>
-            <td v-if="canEdit" class="px-3 py-2 text-right">
-              <button class="text-xs text-primary-600" @click="openEditor(row)">编辑</button>
-              <button class="ml-3 text-xs text-danger-600" @click="removeRow(row)">删除</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="flex items-center justify-end gap-2 text-sm">
-      <button class="btn-secondary" :disabled="store.page <= 1" @click="store.goPage(tableId, store.page - 1)">
+    <div v-if="store.total > store.pageSize" class="table-view__pager">
+      <button
+        type="button"
+        class="table-view__page-btn"
+        :disabled="store.page <= 1"
+        @click="store.goPage(tableId, store.page - 1)"
+      >
         上一页
       </button>
-      <span class="text-slate-500">
+      <span class="table-view__page-num">
         {{ store.page }} / {{ Math.max(1, Math.ceil(store.total / store.pageSize)) }}
       </span>
       <button
-        class="btn-secondary"
+        type="button"
+        class="table-view__page-btn"
         :disabled="store.page * store.pageSize >= store.total"
         @click="store.goPage(tableId, store.page + 1)"
       >
@@ -91,72 +100,39 @@
       </button>
     </div>
 
-    <!-- 行编辑抽屉 -->
-    <div v-if="editor.visible" class="fixed inset-0 z-40 flex justify-end bg-black/20">
-      <div class="h-full w-[420px] overflow-y-auto bg-white p-5 shadow-xl">
-        <h3 class="text-base font-semibold">{{ editor.row ? '编辑行' : '新增行' }}</h3>
-        <div v-for="field in editableFields" :key="field.name" class="mt-3">
-          <label class="block text-xs text-slate-500">
-            {{ field.display_name }}
-            <span v-if="field.is_required" class="text-danger-500">*</span>
-          </label>
-          <textarea
-            v-if="field.field_type === 'textarea'"
-            v-model="editor.values[field.name]"
-            class="input mt-1 h-20"
-          ></textarea>
-          <select
-            v-else-if="field.field_type === 'select'"
-            v-model="editor.values[field.name]"
-            class="input mt-1 w-full"
-          >
-            <option value="">（空）</option>
-            <option v-for="option in field.options" :key="option" :value="option">{{ option }}</option>
-          </select>
-          <select
-            v-else-if="field.field_type === 'bool'"
-            v-model="editor.values[field.name]"
-            class="input mt-1 w-full"
-          >
-            <option value="">（空）</option>
-            <option :value="true">是</option>
-            <option :value="false">否</option>
-          </select>
-          <input
-            v-else
-            v-model="editor.values[field.name]"
-            class="input mt-1 w-full"
-            :type="inputType(field.field_type)"
-          />
-        </div>
-        <div class="mt-5 flex justify-end gap-2">
-          <button class="btn-secondary" @click="editor.visible = false">取消</button>
-          <button class="btn-primary" @click="saveRow">保存</button>
-        </div>
-      </div>
-    </div>
+    <RowDrawer
+      :visible="editor.visible"
+      :fields="editableFields"
+      :row="editor.row"
+      :saving="editor.saving"
+      @close="editor.visible = false"
+      @submit="saveRow"
+    />
 
-    <!-- 附件面板 -->
-    <div v-if="attachmentPanel.visible" class="fixed inset-0 z-40 flex items-center justify-center bg-black/30">
-      <div class="w-[480px] rounded-lg bg-white p-5 shadow-xl">
-        <h3 class="text-base font-semibold">附件</h3>
-        <div class="mt-3 space-y-2">
-          <div
-            v-for="item in attachmentPanel.items"
-            :key="item.id"
-            class="flex items-center justify-between rounded border border-slate-200 px-3 py-2 text-sm"
-          >
-            <span>{{ item.filename }}（{{ Math.round(item.size / 1024) }} KB）</span>
-            <button class="text-danger-600" @click="removeAttachment(item)">删除</button>
+    <div v-if="attachmentPanel.visible" class="attachment-overlay" @click.self="attachmentPanel.visible = false">
+      <div class="attachment-panel" role="dialog" aria-label="附件">
+        <header class="attachment-panel__head">
+          <h2>附件</h2>
+          <button type="button" class="attachment-panel__close" aria-label="关闭" @click="attachmentPanel.visible = false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </header>
+        <div class="attachment-panel__list">
+          <div v-for="item in attachmentPanel.items" :key="item.id" class="attachment-panel__item">
+            <span class="attachment-panel__name">{{ item.filename }}</span>
+            <span class="attachment-panel__size">{{ Math.round(item.size / 1024) }} KB</span>
+            <button type="button" class="attachment-panel__remove" @click="removeAttachment(item)">
+              删除
+            </button>
           </div>
+          <p v-if="!attachmentPanel.items.length" class="attachment-panel__empty">暂无附件</p>
         </div>
-        <label class="btn-secondary mt-3 inline-block cursor-pointer">
+        <label class="attachment-panel__upload">
           上传附件
-          <input type="file" class="hidden" @change="uploadAttachment" />
+          <input type="file" class="sr-only" @change="uploadAttachment" />
         </label>
-        <div class="mt-4 text-right">
-          <button class="btn-secondary" @click="attachmentPanel.visible = false">关闭</button>
-        </div>
       </div>
     </div>
 
@@ -170,12 +146,14 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { tablesApi } from '../api/tables'
 import { errorMessage } from '../api/client'
 import { useTableStore } from '../store/table'
 import { useUiStore } from '../store/ui'
+import DataTable from '../components/DataTable.vue'
+import RowDrawer from '../components/RowDrawer.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ConflictDialog from '../components/ConflictDialog.vue'
 
@@ -185,11 +163,13 @@ const router = useRouter()
 const store = useTableStore()
 const ui = useUiStore()
 const filterInputs = reactive({})
+const loadError = ref('')
+const moreOpen = ref(false)
 
 const editor = reactive({
   visible: false,
   row: null,
-  values: {},
+  saving: false,
 })
 
 const attachmentPanel = reactive({
@@ -217,14 +197,21 @@ const searchableFields = computed(() =>
     ['text', 'textarea', 'select'].includes(field.field_type)
   )
 )
+const permissionLabel = computed(() => ({
+  view: '只读',
+  edit: '可编辑',
+  manage: '可管理',
+}[store.meta?.permission] || ''))
 
 // 加载元数据与第一页
 async function load() {
+  loadError.value = ''
   try {
     await store.loadMeta(props.tableId)
     await store.loadRows(props.tableId)
   } catch (error) {
-    ui.toast(errorMessage(error, '加载资料表失败'), 'error')
+    loadError.value = errorMessage(error, '加载资料表失败')
+    ui.toast(loadError.value, 'error')
   }
 }
 
@@ -256,34 +243,20 @@ function clearFilters() {
 // 打开行编辑器
 function openEditor(row = null) {
   editor.row = row
-  editor.values = row
-    ? Object.fromEntries(
-        editableFields.value.map((field) => [field.name, row[field.name]])
-      )
-    : {}
   editor.visible = true
 }
 
-// 输入框类型映射
-function inputType(fieldType) {
-  return {
-    int: 'number',
-    decimal: 'number',
-    date: 'date',
-    datetime: 'datetime-local',
-  }[fieldType] || 'text'
-}
-
 // 保存行（新增或更新）
-async function saveRow() {
+async function saveRow(values) {
+  editor.saving = true
   try {
     if (editor.row) {
       await tablesApi.updateRow(props.tableId, editor.row.id, {
-        values: editor.values,
+        values,
         version: editor.row._version,
       })
     } else {
-      await tablesApi.createRow(props.tableId, editor.values)
+      await tablesApi.createRow(props.tableId, values)
     }
     editor.visible = false
     await store.loadRows(props.tableId)
@@ -291,10 +264,12 @@ async function saveRow() {
     if (error.response?.status === 409) {
       conflict.visible = true
       conflict.message = errorMessage(error, '记录已被他人修改')
-      conflict.values = { ...editor.values }
+      conflict.values = { ...values }
       return
     }
     ui.toast(errorMessage(error, '保存失败'), 'error')
+  } finally {
+    editor.saving = false
   }
 }
 
@@ -339,12 +314,16 @@ async function removeRow(row) {
 }
 
 // 打开附件面板
-async function openAttachments(row, field) {
-  const response = await tablesApi.attachments(props.tableId, row.id)
-  attachmentPanel.row = row
-  attachmentPanel.field = field
-  attachmentPanel.items = response.data.attachments[field.id] || []
-  attachmentPanel.visible = true
+async function openAttachments({ row, field }) {
+  try {
+    const response = await tablesApi.attachments(props.tableId, row.id)
+    attachmentPanel.row = row
+    attachmentPanel.field = field
+    attachmentPanel.items = response.data.attachments[field.id] || []
+    attachmentPanel.visible = true
+  } catch (error) {
+    ui.toast(errorMessage(error, '加载附件失败'), 'error')
+  }
 }
 
 // 上传附件
@@ -358,7 +337,7 @@ async function uploadAttachment(event) {
       attachmentPanel.field.id,
       file
     )
-    await openAttachments(attachmentPanel.row, attachmentPanel.field)
+    await openAttachments(attachmentPanel)
   } catch (error) {
     ui.toast(errorMessage(error, '上传失败'), 'error')
   }
@@ -367,12 +346,8 @@ async function uploadAttachment(event) {
 // 删除附件
 async function removeAttachment(item) {
   try {
-    await tablesApi.deleteAttachment(
-      props.tableId,
-      attachmentPanel.row.id,
-      item.id
-    )
-    await openAttachments(attachmentPanel.row, attachmentPanel.field)
+    await tablesApi.deleteAttachment(props.tableId, attachmentPanel.row.id, item.id)
+    await openAttachments(attachmentPanel)
   } catch (error) {
     ui.toast(errorMessage(error), 'error')
   }
@@ -419,28 +394,316 @@ function goDesigner() {
   router.push({ name: 'tableDesigner', params: { tableId: props.tableId } })
 }
 
-onMounted(load)
+// 菜单动作统一关闭菜单
+function run(action) {
+  moreOpen.value = false
+  action()
+}
+
+// 点击空白处关闭更多菜单
+function onDocumentClick(event) {
+  if (!event.target.closest('.table-view__actions')) {
+    moreOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  load()
+})
+onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 </script>
 
 <style scoped>
-.input {
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 13px;
+.table-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.table-view__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.table-view__title-group {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.table-view__title {
+  overflow: hidden;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-view__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.table-view__badge {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-body);
+  color: var(--ink-soft);
+}
+
+.table-view__actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.button {
+  display: inline-flex;
+  height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.button--primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(47, 124, 246, 0.24);
+}
+
+.button--primary:hover {
+  background: var(--accent-strong);
+}
+
+.button--ghost {
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink-soft);
+}
+
+.button--ghost:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.table-view__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  width: 160px;
+  flex-direction: column;
+  padding: 5px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(18px);
+}
+
+.table-view__menu button,
+.table-view__menu-upload {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.table-view__menu button:hover,
+.table-view__menu-upload:hover {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.table-view__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.table-view__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.table-view__input {
+  width: 160px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.82);
+  font-size: var(--text-sm);
   outline: none;
 }
-.btn-primary {
-  padding: 6px 14px;
-  border-radius: 6px;
-  background: #2563eb;
-  color: #fff;
-  font-size: 13px;
+
+.table-view__input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(47, 124, 246, 0.1);
 }
-.btn-secondary {
-  padding: 6px 14px;
-  border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  font-size: 13px;
+
+.table-view__filter-btn {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.table-view__filter-btn:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.table-view__warning {
+  font-size: var(--text-xs);
+  color: #b45309;
+}
+
+.table-view__pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.table-view__page-btn {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.table-view__page-btn:disabled {
+  opacity: 0.4;
+}
+
+.table-view__page-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.attachment-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(11, 27, 51, 0.22);
+  backdrop-filter: blur(2px);
+}
+
+.attachment-panel {
+  width: min(440px, 100%);
+  padding: var(--space-5);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-3);
+  backdrop-filter: blur(24px);
+}
+
+.attachment-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.attachment-panel__head h2 {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.attachment-panel__close {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+}
+
+.attachment-panel__close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.attachment-panel__list {
+  margin-top: var(--space-3);
+}
+
+.attachment-panel__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.attachment-panel__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-panel__size {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.attachment-panel__remove {
+  font-size: var(--text-xs);
+  color: var(--danger);
+}
+
+.attachment-panel__empty {
+  padding: var(--space-4) 0;
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+
+.attachment-panel__upload {
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  margin-top: var(--space-4);
+  padding: 0 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--accent);
+  cursor: pointer;
 }
 </style>
