@@ -245,7 +245,7 @@ git commit -m "feat(frontend): 阶段八 Task1 建立 Arctic Glass 设计令牌"
 - Create: `frontend/src/components/Breadcrumb.vue`
 - Modify: `frontend/src/App.vue`
 
-- [ ] **Step 1: 重做顶栏**
+- [x] **Step 1: 重做顶栏**
 
 要求：
 
@@ -255,7 +255,7 @@ git commit -m "feat(frontend): 阶段八 Task1 建立 Arctic Glass 设计令牌"
 - 通知铃铛、用户菜单统一 44px 点击区；
 - 用户菜单改为可键盘操作的弹层，不用 hover-only。
 
-- [ ] **Step 2: 重做侧栏**
+- [x] **Step 2: 重做侧栏**
 
 要求：
 
@@ -265,11 +265,11 @@ git commit -m "feat(frontend): 阶段八 Task1 建立 Arctic Glass 设计令牌"
 - 支持折叠为 72px 图标栏；
 - 移动端改为抽屉，遮罩可点击关闭。
 
-- [ ] **Step 3: 增加面包屑**
+- [x] **Step 3: 增加面包屑**
 
 `Breadcrumb.vue` 显示“全部资料 / 示例知识库 / 制度与规范”，最后一级加粗；移动端只显示最后两级。
 
-- [ ] **Step 4: 验证**
+- [x] **Step 4: 验证**
 
 ```powershell
 cd frontend
@@ -278,7 +278,7 @@ npm run build
 
 Chrome 截图检查 1440px 与 390px 两档。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```powershell
 git add frontend/src/layouts/AppLayout.vue frontend/src/components/TopBar.vue frontend/src/components/SideTree.vue frontend/src/components/TreeNode.vue frontend/src/components/Breadcrumb.vue frontend/src/App.vue
