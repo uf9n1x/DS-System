@@ -205,6 +205,22 @@ def test_export_endpoint_streams_file(client, login, make_user):
     assert 'attachment' in response.headers['Content-Disposition']
 
 
+def test_export_endpoint_header_is_ascii_safe(client, login, make_user):
+    """中文表名导出时响应头必须可被 latin-1 编码，避免 WSGI 写响应失败。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    category = _create_category(client, headers, '项目')
+    table = _create_table(client, headers, category['id'], name='人员信息表')
+
+    response = client.get(
+        f"/api/tables/{table['id']}/export?format=xlsx", headers=headers
+    )
+
+    disposition = response.headers['Content-Disposition']
+    assert disposition.encode('latin-1')
+    assert "filename*=UTF-8''" in disposition
+
+
 def test_attachment_upload_and_delete(client, login, make_user, db_session):
     """附件上传后可列出并删除。"""
     admin = make_user('admin', role='admin')

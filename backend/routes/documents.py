@@ -1,7 +1,6 @@
 """文档接口。"""
 
 import os
-from urllib.parse import quote
 
 from flask import Blueprint, Response, jsonify, request, send_file
 from flask_jwt_extended import jwt_required
@@ -27,6 +26,7 @@ from ..services.documents import (
 )
 from ..services.nodes import get_node, soft_delete_subtree
 from ..utils.auth import get_current_user
+from ..utils.http import content_disposition
 
 bp = Blueprint('documents', __name__, url_prefix='/api/documents')
 
@@ -37,12 +37,6 @@ def _read_upload():
     if upload is None or not upload.filename:
         raise ApiError('请选择要上传的文件')
     return upload, upload.filename
-
-
-def _content_disposition(filename, inline=False):
-    """生成兼容中文文件名的 Content-Disposition。"""
-    mode = 'inline' if inline else 'attachment'
-    return f"{mode}; filename*=UTF-8''{quote(filename)}"
 
 
 @bp.route('', methods=['POST'], strict_slashes=False)
@@ -210,7 +204,7 @@ def preview_version(document_id, version_id):
             version.content_text or '',
             mimetype='text/plain; charset=utf-8',
             headers={
-                'Content-Disposition': _content_disposition(version.filename, True)
+                'Content-Disposition': content_disposition(version.filename, True)
             },
         )
     if extension in ('jpg', 'jpeg', 'png'):

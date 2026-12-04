@@ -27,6 +27,7 @@ from ..services.table_rows import (
     list_rows,
     update_row,
 )
+from ..utils.http import content_disposition
 from ..services.tables import (
     active_fields,
     create_table,
@@ -334,7 +335,7 @@ def export_endpoint(table_id):
     return Response(
         content,
         mimetype=mime,
-        headers={'Content-Disposition': f'attachment; filename="{filename}"'},
+        headers={'Content-Disposition': content_disposition(filename)},
     )
 
 
