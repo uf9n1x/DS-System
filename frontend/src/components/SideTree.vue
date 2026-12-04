@@ -12,7 +12,11 @@
     :style="{ width: collapsed ? '72px' : 'var(--sidebar-width)' }"
     aria-label="资料分类"
   >
-    <div class="flex h-12 items-center justify-between gap-2 px-3">
+    <div
+      class="flex h-12 items-center gap-2 px-3"
+      :class="collapsed ? 'justify-center' : 'justify-between'"
+      data-test="rail-header"
+    >
       <span
         v-if="!collapsed"
         class="font-display text-[13px] font-semibold tracking-[0.08em] text-[var(--ink-soft)]"
@@ -35,7 +39,12 @@
           @click="collapsed = !collapsed"
         >
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h16" />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              :d="collapsed ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'"
+            />
           </svg>
         </button>
       </div>
@@ -43,7 +52,7 @@
 
     <div class="glass-divider mx-3" />
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+    <div class="min-h-0 flex-1 overflow-y-auto py-2" :class="collapsed ? 'px-1.5' : 'px-2'">
       <div v-if="treeStore.loading" class="space-y-2 p-2">
         <div v-for="index in 4" :key="index" class="h-9 animate-pulse rounded-lg bg-white/60" />
       </div>
