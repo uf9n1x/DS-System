@@ -9,6 +9,7 @@
         <button type="button" class="button pressable button--primary" @click="downloadCurrent">下载</button>
         <button type="button" class="button pressable button--ghost" @click="uploadVersion">新版本</button>
         <button
+          v-if="hasMoreActions"
           type="button"
           class="button pressable button--ghost"
           :aria-expanded="moreOpen"
@@ -93,6 +94,8 @@ const canEdit = computed(() =>
   ['edit', 'manage'].includes(store.document?.permission)
 )
 const canManage = computed(() => store.document?.permission === 'manage')
+// 只读用户没有菜单动作时不渲染“更多”，避免点开空菜单
+const hasMoreActions = computed(() => canEdit.value || canManage.value)
 const permissionLabel = computed(() => ({
   view: '只读',
   edit: '可编辑',

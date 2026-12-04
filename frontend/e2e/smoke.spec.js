@@ -126,6 +126,16 @@ test.beforeAll(async ({ request }) => {
   expect(user.ok()).toBeTruthy()
   state.userId = (await user.json()).user.id
   state.userName = `e2euser${suffix}`
+
+  const grant = await request.post(`/api/nodes/${state.rootId}/acl`, {
+    headers,
+    data: {
+      principal_type: 'user',
+      principal_id: state.userId,
+      permission: 'view',
+    },
+  })
+  expect(grant.ok()).toBeTruthy()
 })
 
 test.afterAll(async ({ request }) => {
@@ -266,6 +276,20 @@ test('普通用户看不到受保护分类', async ({ page }) => {
   await login(page, state.userName, E2E_USER_PASSWORD)
   await expect(page).toHaveURL(/\/category\/root/)
   await expect(page.getByText(state.protectedName)).toHaveCount(0)
+})
+
+test('只读用户的文档不出现空更多菜单', async ({ page }) => {
+  await login(page, state.userName, E2E_USER_PASSWORD)
+
+  await page.goto(`/table/${state.tableId}`)
+  await expect(page.getByText(state.tableName).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: '新增行' })).toHaveCount(0)
+  await page.getByRole('button', { name: '更多' }).click()
+  await expect(page.locator('[role="menu"]')).toContainText('导出含附件')
+
+  await page.goto(`/document/${state.documentId}`)
+  await expect(page.getByText(state.documentName).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: '更多' })).toHaveCount(0)
 })
 
 test('回收站页面可打开', async ({ page }) => {

@@ -58,8 +58,33 @@ export function errorMessage(error, fallback = '操作失败') {
  */
 export async function fetchBlob(url, params) {
   const path = url.replace(/^\/api/, '')
-  const response = await client.get(path, { params, responseType: 'blob' })
-  return response.data
+  try {
+    const response = await client.get(path, { params, responseType: 'blob' })
+    return response.data
+  } catch (error) {
+    await attachBlobError(error)
+    throw error
+  }
+}
+
+/**
+ * 把 Blob 形式的错误响应还原为 JSON，便于展示后端真实原因。
+ *
+ * 二进制请求失败时 axios 仍按 Blob 解析响应体，直接读 data.error
+ * 会拿到 undefined，界面只能显示兜底文案。
+ *
+ * @param {object} error axios 错误对象
+ * @returns {Promise<void>}
+ */
+async function attachBlobError(error) {
+  const data = error?.response?.data
+  if (!(data instanceof Blob)) return
+  try {
+    const text = await data.text()
+    error.response.data = JSON.parse(text)
+  } catch {
+    // 非 JSON 错误体保持原样，由调用方使用兜底文案
+  }
 }
 
 /**
