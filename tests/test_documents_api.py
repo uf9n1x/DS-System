@@ -334,6 +334,50 @@ def test_edit_user_cannot_rename_category_or_table(client, login, make_user):
     assert table_rename.status_code == 403
 
 
+def test_chinese_document_download_ascii_fallback_not_empty(
+    client, login, make_user
+):
+    """中文名文档下载的 ASCII 回退名不能为空主体。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    response = client.post('/api/documents', data={
+        'parent_id': str(category['id']),
+        'title': '中文说明',
+        'file': (BytesIO(b'hello'), '中文说明.txt'),
+    }, headers=headers, content_type='multipart/form-data')
+    document = response.get_json()['document']
+    version = document['versions'][0]
+
+    download = client.get(
+        f"/api/documents/{document['id']}/versions/{version['id']}/download",
+        headers=headers,
+    )
+
+    disposition = download.headers['Content-Disposition']
+    fallback = disposition.split('filename="', 1)[1].split('"', 1)[0]
+    assert fallback
+    assert fallback != '.txt'
+    assert fallback.endswith('.txt')
+
+
+def test_text_preview_content_type_single_charset(client, login, make_user):
+    """txt 预览的 Content-Type 只允许一个 charset。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    document = _document(client, headers, category['id'])
+    version = document['versions'][0]
+
+    preview = client.get(
+        f"/api/documents/{document['id']}/versions/{version['id']}/preview",
+        headers=headers,
+    )
+
+    assert preview.status_code == 200
+    assert preview.headers['Content-Type'].count('charset=') == 1
+
+
 def test_purge_document_removes_versions_and_files(
     client, login, make_user, db_session
 ):

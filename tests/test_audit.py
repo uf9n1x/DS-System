@@ -57,3 +57,16 @@ def test_audit_logs_filters_by_action(client, login, make_user, db_session):
     payload = response.get_json()
     assert payload['total'] == 1
     assert payload['items'][0]['action'] == 'node.create'
+
+
+def test_audit_invalid_page_returns_400(client, login, make_user):
+    """审计日志非法 page 返回 400。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+
+    response = client.get(
+        '/api/admin/audit-logs?page=abc', headers=headers
+    )
+
+    assert response.status_code == 400
+    assert 'page' in response.get_json()['error']

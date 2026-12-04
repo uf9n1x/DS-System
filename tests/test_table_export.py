@@ -179,3 +179,17 @@ def test_int_zero_and_one_export_as_numeric_cells(
 
     assert column[-3:] == [0, 1, 2]
     assert types[-3:] == ['n', 'n', 'n']
+
+
+def test_csv_export_content_type_single_charset(
+    client, login, make_user, table
+):
+    """CSV 导出的 Content-Type 只允许一个 charset。"""
+    admin = make_user('admin', role='admin')
+    response = client.get(
+        f'/api/tables/{table.id}/export?format=csv',
+        headers=login(admin),
+    )
+
+    assert response.status_code == 200
+    assert response.headers['Content-Type'].count('charset=') == 1

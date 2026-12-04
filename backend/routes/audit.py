@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
 from ..services.audit import parse_datetime, query_audit_logs
+from ..utils.params import parse_positive_int
 from ..utils.auth import get_current_user
 
 bp = Blueprint('audit', __name__, url_prefix='/api/admin/audit-logs')
@@ -17,9 +18,13 @@ def list_audit_logs():
     if user.role != 'admin':
         return jsonify({'error': '只有管理员可以查看审计日志'}), 403
 
+    page = parse_positive_int(request.args.get('page'), 'page')
+    page_size = parse_positive_int(
+        request.args.get('page_size'), 'page_size', 20, 100
+    )
     items, total = query_audit_logs(
-        page=request.args.get('page', 1),
-        page_size=request.args.get('page_size', 20),
+        page=page,
+        page_size=page_size,
         action=request.args.get('action'),
         target_type=request.args.get('target_type'),
         user_id=request.args.get('user_id'),
@@ -28,8 +33,8 @@ def list_audit_logs():
     )
     return jsonify({
         'total': total,
-        'page': int(request.args.get('page', 1)),
-        'page_size': int(request.args.get('page_size', 20)),
+        'page': page,
+        'page_size': page_size,
         'items': [{
             'id': item.id,
             'user_id': item.user_id,

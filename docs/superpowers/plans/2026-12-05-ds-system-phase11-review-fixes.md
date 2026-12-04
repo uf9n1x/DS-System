@@ -296,14 +296,14 @@
 
 **bite-sized 步骤:**
 
-- [ ] 新增 `backend/utils/params.py:parse_positive_int` 并写单测。
-- [ ] rows/notifications/recycle/audit 全部改走统一解析。
-- [ ] 写中文下载回退名测试，补 `_ascii_fallback` 空主体回退。
-- [ ] 文档与附件下载改用 `content_disposition`。
-- [ ] 写 Content-Type 单 charset 测试并修 mime。
-- [ ] 写 500 request_id 与日志测试，注册兜底与请求上下文。
-- [ ] 写 405 中文测试并加状态码映射。
-- [ ] 跑全量 pytest。
+- [x] 新增 `backend/utils/params.py:parse_positive_int` 并写单测。
+- [x] rows/notifications/recycle/audit 全部改走统一解析。
+- [x] 写中文下载回退名测试，补 `_ascii_fallback` 空主体回退。
+- [x] 文档与附件下载改用 `content_disposition`。
+- [x] 写 Content-Type 单 charset 测试并修 mime。
+- [x] 写 500 request_id 与日志测试，注册兜底与请求上下文。
+- [x] 写 405 中文测试并加状态码映射。
+- [x] 跑全量 pytest。
 
 ---
 

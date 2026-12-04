@@ -28,6 +28,7 @@ from ..services.table_rows import (
     update_row,
 )
 from ..utils.http import content_disposition
+from ..utils.params import parse_positive_int
 from ..services.tables import (
     active_fields,
     create_table,
@@ -186,8 +187,10 @@ def list_rows_endpoint(table_id):
     """分页、排序、搜索行数据。"""
     user = get_current_user()
     meta = get_table_meta(table_id, user, 'view')
-    page = int(request.args.get('page', 1))
-    page_size = int(request.args.get('page_size', 50))
+    page = parse_positive_int(request.args.get('page'), 'page')
+    page_size = parse_positive_int(
+        request.args.get('page_size'), 'page_size', 50, 200
+    )
     items, total = list_rows(
         meta,
         page=page,
@@ -425,9 +428,13 @@ def download_attachment_endpoint(table_id, row_id, attachment_id):
         user=user,
     )
     db.session.commit()
-    return send_file(
+    response = send_file(
         path,
         mimetype=attachment.mime or 'application/octet-stream',
         as_attachment=True,
         download_name=attachment.filename,
     )
+    response.headers['Content-Disposition'] = content_disposition(
+        attachment.filename
+    )
+    return response

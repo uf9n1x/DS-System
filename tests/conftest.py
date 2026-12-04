@@ -59,6 +59,7 @@ def app(prepare_databases):
         'SQLALCHEMY_BINDS': {DATASHARE_DB_BIND: _mysql_uri(TEST_DATA_DB)},
         'JWT_SECRET_KEY': 'pytest-only-jwt-secret-key-with-at-least-32-bytes',
         'JWT_ACCESS_TOKEN_EXPIRES': 3600,
+        'ENABLE_TEST_ERROR_ROUTE': True,
     })
     with application.app_context():
         import backend.models  # noqa: F401  确保模型已注册

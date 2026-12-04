@@ -202,7 +202,7 @@ def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
         )
     else:
         content = _to_csv(headers, matrix)
-        mime = 'text/csv; charset=utf-8'
+        mime = 'text/csv'
 
     base_name = export_filename(meta, fmt)
     if not include_attachments:

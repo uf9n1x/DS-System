@@ -9,6 +9,7 @@ from ..extensions import db
 from ..models.acl import NodeAcl
 from ..models.node import Node
 from .acl import assert_node_visible, effective_permission, permission_at_least
+from ..utils.params import parse_positive_int
 
 PURGE_HANDLERS = {}
 PLACEHOLDER_NODE_TYPES = set()
@@ -134,8 +135,8 @@ def list_recycle_batches(user, page=1, page_size=20):
     Returns:
         tuple[list[dict], int]: 批次列表与总数。
     """
-    page = max(int(page or 1), 1)
-    page_size = min(max(int(page_size or 20), 1), 100)
+    page = parse_positive_int(page, 'page')
+    page_size = parse_positive_int(page_size, 'page_size', 20, 100)
     rows = (
         db.session.query(
             Node.delete_batch_id,

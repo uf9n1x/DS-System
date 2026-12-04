@@ -206,3 +206,27 @@ def test_download_attachment_endpoint_returns_file(
 
     assert response.status_code == 200
     assert response.data == b'hello'
+
+
+def test_chinese_attachment_download_ascii_fallback_not_empty(
+    client, login, db_session, table
+):
+    """中文名附件下载的 ASCII 回退名不能为空主体。"""
+    meta, row, admin = table
+    field = next(item for item in meta.fields if item.field_type == 'attachment')
+    attachment = save_attachment(
+        meta, field, row['id'], admin, b'hello', '中文附件.txt'
+    )
+    db_session.commit()
+
+    response = client.get(
+        f'/api/tables/{meta.id}/rows/{row["id"]}/attachments/'
+        f'{attachment.id}/download',
+        headers=login(admin),
+    )
+
+    disposition = response.headers['Content-Disposition']
+    fallback = disposition.split('filename="', 1)[1].split('"', 1)[0]
+    assert fallback
+    assert fallback != '.txt'
+    assert fallback.endswith('.txt')

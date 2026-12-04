@@ -3,6 +3,7 @@
 from ..errors import ApiError
 from ..extensions import db
 from ..models.notification import Notification
+from ..utils.params import parse_positive_int
 
 
 def notify(user_id, type, title, content, link=None):
@@ -68,8 +69,8 @@ def list_notifications(user, unread_only=False, page=1, page_size=20):
     Returns:
         tuple[list[Notification], int, int]: 通知、总数、未读数。
     """
-    page = max(int(page or 1), 1)
-    page_size = min(max(int(page_size or 20), 1), 100)
+    page = parse_positive_int(page, 'page')
+    page_size = parse_positive_int(page_size, 'page_size', 20, 100)
     query = Notification.query.filter_by(user_id=user.id)
     if unread_only:
         query = query.filter_by(is_read=False)

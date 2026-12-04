@@ -166,3 +166,14 @@ def test_delete_parent_keeps_existing_child_batch(db_session, make_user):
 
     batches, total = list_recycle_batches(admin)
     assert total == 2
+
+
+def test_recycle_invalid_page_returns_400(client, login, make_user):
+    """回收站非法 page 返回 400。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+
+    response = client.get('/api/recycle-bin?page=abc', headers=headers)
+
+    assert response.status_code == 400
+    assert 'page' in response.get_json()['error']

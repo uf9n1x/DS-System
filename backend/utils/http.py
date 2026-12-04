@@ -16,7 +16,14 @@ def _ascii_fallback(filename):
     """
     cleaned = re.sub(r'[^\x20-\x7e]', '_', filename)
     cleaned = cleaned.replace('"', '').replace('\\', '')
-    return cleaned or 'download'
+    if not cleaned:
+        return 'download'
+    if cleaned.strip('._- ') == '':
+        _, dot, extension = cleaned.rpartition('.')
+        if dot and extension:
+            return f'download.{extension}'
+        return 'download'
+    return cleaned
 
 
 def content_disposition(filename, inline=False):

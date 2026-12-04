@@ -13,6 +13,7 @@ from .acl import (
     is_hidden_by_confidential,
     permission_at_least,
 )
+from ..utils.params import parse_positive_int
 
 
 def submit_request(user, node_id, reason):
@@ -83,8 +84,8 @@ def list_pending(user, page=1, page_size=20):
     Returns:
         tuple[list[AccessRequest], int]: 申请与总数。
     """
-    page = max(int(page or 1), 1)
-    page_size = min(max(int(page_size or 20), 1), 100)
+    page = parse_positive_int(page, 'page')
+    page_size = parse_positive_int(page_size, 'page_size', 20, 100)
     query = AccessRequest.query.filter_by(status='pending')
     manageable = _manageable_nodes(user)
     if manageable is not None:

@@ -149,3 +149,14 @@ def test_notifications_api(client, login, make_user, db_session):
     marked = client.post(f"/api/notifications/{item.id}/read", headers=headers)
     assert marked.status_code == 200
     assert marked.get_json()['notification']['is_read'] is True
+
+
+def test_notifications_invalid_page_returns_400(client, login, make_user):
+    """非法 page 返回 400，而不是 500。"""
+    user = make_user('bob')
+    headers = login(user)
+
+    response = client.get('/api/notifications?page=abc', headers=headers)
+
+    assert response.status_code == 400
+    assert 'page' in response.get_json()['error']

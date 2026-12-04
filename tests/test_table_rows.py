@@ -246,3 +246,16 @@ def test_bool_field_still_serializes_boolean(db_session, make_user, table):
     rows, _ = list_rows(table, page_size=10)
 
     assert rows[0]['f_5'] is True
+
+
+def test_rows_invalid_page_returns_400(client, login, make_user, table):
+    """非法 page 返回 400 中文错误，而不是 500。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+
+    response = client.get(
+        f'/api/tables/{table.id}/rows?page=abc', headers=headers
+    )
+
+    assert response.status_code == 400
+    assert 'page' in response.get_json()['error']

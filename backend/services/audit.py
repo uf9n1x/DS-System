@@ -6,6 +6,7 @@ from flask import current_app, has_request_context, request
 
 from ..extensions import db
 from ..models.audit import AuditLog
+from ..utils.params import parse_positive_int
 
 
 def _request_ip():
@@ -71,8 +72,8 @@ def query_audit_logs(page=1, page_size=20, action=None, target_type=None,
     Returns:
         tuple[list[AuditLog], int]: 当前页数据与总条数。
     """
-    page = max(int(page or 1), 1)
-    page_size = min(max(int(page_size or 20), 1), 100)
+    page = parse_positive_int(page, 'page')
+    page_size = parse_positive_int(page_size, 'page_size', 20, 100)
     query = AuditLog.query
     if action:
         query = query.filter(AuditLog.action == action)

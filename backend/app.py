@@ -1,6 +1,8 @@
 """应用工厂：创建并配置 Flask 应用实例。"""
 
 import os
+import time
+import uuid
 from datetime import timedelta
 
 from flask import Flask, g, jsonify, request, send_file, send_from_directory
@@ -53,9 +55,11 @@ def create_app(config_overrides=None):
     configure_logging()
     _init_extensions(app)
     _register_jwt_hooks(app)
+    _register_request_context(app)
     _register_password_change_guard(app)
     _register_blueprints(app)
     _register_static_routes(app)
+    _register_test_routes(app)
     register_error_handlers(app)
     _register_row_hooks()
     from .services.scheduler import start_scheduler
@@ -64,11 +68,37 @@ def create_app(config_overrides=None):
     return app
 
 
+def _register_request_context(app):
+    """为每个请求生成请求 ID 并记录起始时间。"""
+
+    @app.before_request
+    def attach_request_context():
+        """写入 g.request_id 与 g.request_started，供错误处理使用。"""
+        g.request_id = request.headers.get('X-Request-Id') or uuid.uuid4().hex
+        g.request_started = time.perf_counter()
+
+
 def _register_row_hooks():
     """注册资料表行删除后的附件清理钩子。"""
     from .services.attachments import register_hooks
 
     register_hooks()
+
+
+def _register_test_routes(app):
+    """仅在开启测试异常开关时注册 500 测试路由。"""
+    if not app.config.get('ENABLE_TEST_ERROR_ROUTE'):
+        return
+
+    @app.route('/api/_test_boom')
+    def _test_boom():
+        """测试专用：抛未捕获异常。"""
+        raise RuntimeError('boom')
+
+    @app.route('/api/_test_log_boom')
+    def _test_log_boom():
+        """测试专用：抛未捕获异常并记录日志。"""
+        raise RuntimeError('log boom')
 
 
 def _register_password_change_guard(app):

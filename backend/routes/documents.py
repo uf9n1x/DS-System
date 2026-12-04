@@ -167,12 +167,14 @@ def download_version(document_id, version_id):
         user=user,
     )
     db.session.commit()
-    return send_file(
+    response = send_file(
         version_path(version),
         mimetype=version.mime or 'application/octet-stream',
         as_attachment=True,
         download_name=version.filename,
     )
+    response.headers['Content-Disposition'] = content_disposition(version.filename)
+    return response
 
 
 @bp.route(
@@ -202,7 +204,7 @@ def preview_version(document_id, version_id):
     if extension in ('txt', 'md'):
         return Response(
             version.content_text or '',
-            mimetype='text/plain; charset=utf-8',
+            mimetype='text/plain',
             headers={
                 'Content-Disposition': content_disposition(version.filename, True)
             },
