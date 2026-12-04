@@ -115,6 +115,14 @@
             回收站
           </router-link>
           <router-link
+            to="/my-requests"
+            class="block rounded-lg px-3 py-2 text-sm text-[var(--ink)] transition-colors hover:bg-white/80"
+            role="menuitem"
+            @click="menuOpen = false"
+          >
+            我的申请
+          </router-link>
+          <router-link
             to="/change-password"
             class="block rounded-lg px-3 py-2 text-sm text-[var(--ink)] transition-colors hover:bg-white/80"
             role="menuitem"

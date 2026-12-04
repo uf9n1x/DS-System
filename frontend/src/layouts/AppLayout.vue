@@ -75,6 +75,8 @@ const breadcrumb = computed(() => {
     items.push({ id: 'audit', name: '审计日志' })
   } else if (route.name === 'accessRequests') {
     items.push({ id: 'access-requests', name: '访问申请' })
+  } else if (route.name === 'myRequests') {
+    items.push({ id: 'my-requests', name: '我的申请' })
   } else if (route.name === 'notifications') {
     items.push({ id: 'notifications', name: '通知中心' })
   } else if (route.name === 'changePassword') {

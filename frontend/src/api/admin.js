@@ -20,6 +20,8 @@ export const adminApi = {
   // 待审申请
   pendingRequests: (params) =>
     client.get('/admin/access-requests', { params }),
+  // 我的申请
+  myRequests: () => client.get('/access-requests/mine'),
   // 审批
   reviewRequest: (id, payload) =>
     client.post(`/admin/access-requests/${id}/review`, payload),

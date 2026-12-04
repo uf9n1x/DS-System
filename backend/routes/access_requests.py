@@ -47,9 +47,13 @@ def create_request(node_id):
 def my_requests():
     """查看我提交的申请。"""
     user = get_current_user()
-    return jsonify({
-        'requests': [item.to_dict() for item in list_my_requests(user)]
-    }), 200
+    payload = []
+    for item in list_my_requests(user):
+        node = db.session.get(Node, item.node_id)
+        data = item.to_dict()
+        data['node_name'] = node.name if node else None
+        payload.append(data)
+    return jsonify({'requests': payload}), 200
 
 
 @bp.route('/admin/access-requests', methods=['GET'], strict_slashes=False)
