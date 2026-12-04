@@ -22,29 +22,77 @@ def _to_text(value, limit):
     return text
 
 
+# MySQL BIGINT 有符号范围；超出后写库会抛 1264 Out of range（最终变成 500）
+BIGINT_MIN = -(2 ** 63)
+BIGINT_MAX = 2 ** 63 - 1
+
+
 def _to_int(value):
-    """把值转为整数，拒绝小数与非法文本。"""
+    """
+    把值转为整数，拒绝小数与非法文本。
+
+    必须在此处校验 BIGINT 范围：否则 `Decimal` 能解析的超大整数会一路走到
+    写库，被 MySQL 以 1264 拒绝，最终呈现为「服务器内部错误」
+    （阶段十二 Task9，用户报告的导入 500）。
+
+    Args:
+        value: 原始值。
+
+    Returns:
+        int: 合法整数。
+
+    Raises:
+        FieldValueError: 非整数或超出 BIGINT 范围。
+    """
     if isinstance(value, bool):
         return 1 if value else 0
     if isinstance(value, int):
-        return value
-    text = str(value).strip()
-    try:
-        number = Decimal(text)
-    except InvalidOperation:
-        raise FieldValueError('必须是整数')
-    if number != number.to_integral_value():
-        raise FieldValueError('必须是整数')
-    return int(number)
+        number = value
+    else:
+        text = str(value).strip()
+        try:
+            parsed = Decimal(text)
+        except InvalidOperation:
+            raise FieldValueError('必须是整数')
+        if parsed != parsed.to_integral_value():
+            raise FieldValueError('必须是整数')
+        number = int(parsed)
+    if number < BIGINT_MIN or number > BIGINT_MAX:
+        raise FieldValueError(
+            f'整数超出范围（{BIGINT_MIN} ~ {BIGINT_MAX}）'
+        )
+    return number
+
+
+# DECIMAL(18,4)：总 18 位、小数 4 位 → 整数部分最多 14 位
+DECIMAL_MAX_INTEGER = Decimal('9' * 14)
 
 
 def _to_decimal(value):
-    """把值转为 4 位小数。"""
+    """
+    把值转为 4 位小数，并校验 DECIMAL(18,4) 范围。
+
+    同 `_to_int`：超范围必须在校验期拦下，不能交给 MySQL 报 1264。
+
+    Args:
+        value: 原始值。
+
+    Returns:
+        Decimal: 4 位小数。
+
+    Raises:
+        FieldValueError: 非数字或超出 DECIMAL(18,4) 范围。
+    """
     try:
         number = Decimal(str(value).strip())
     except (InvalidOperation, AttributeError):
         raise FieldValueError('必须是数字')
-    return number.quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
+    quantized = number.quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
+    if abs(quantized) > DECIMAL_MAX_INTEGER + Decimal('0.9999'):
+        raise FieldValueError(
+            '数值超出范围（整数最多 14 位、小数最多 4 位）'
+        )
+    return quantized
 
 
 def _to_date(value):

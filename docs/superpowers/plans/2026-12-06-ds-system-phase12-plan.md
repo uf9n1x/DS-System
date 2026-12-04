@@ -598,3 +598,51 @@ Task1 与 Task2 互不依赖，可并行开短分支，但**必须先于其余�
 | Task 6 的 500 守卫会让历史被掩盖的 500 批量暴露 | 视为收益：逐个修因；禁止滥用 `allow_500` 标记 |
 | Task 5 新增 E2E 引入 flaky | 只用几何量与 `activeElement` 断言；两轮连跑作为验收 |
 | 整阶段回滚 | 每 Task 独立提交；`git checkout v0.10-phase12 -- backend/` 可精准捞回；前一里程碑 `v0.9-phase11` 可整体回退 |
+
+---
+
+## 八、补充 Task 9：导入模板与越界值 500（阶段交付后由用户反馈引入）
+
+**类别:** 修 bug（主流程阻塞）+ 体验补强
+
+**来源:** 项目所有者实测：「数据导入 → 服务器内部错误」；并建议「先下载当前表的模板」。
+
+**根因（两条，均实测复现）:**
+1. `field_types._to_int` / `_to_decimal` 不校验物理范围（`BIGINT` / `DECIMAL(18,4)`），
+   越界值一路写库 → MySQL `1264 Out of range` → 未捕获 → 500；
+2. 校验失败只回「导入校验失败，整批未写入」，前端只 toast 顶层文案，
+   `detail.errors` 里的「第 N 行「列」原因」从未展示 → 用户零信息量。
+
+**改动范围:**
+1. `field_types.py`：`_to_int` 加 `BIGINT` 范围、`_to_decimal` 加 `DECIMAL(18,4)` 范围，超限抛 `FieldValueError`；
+2. `table_import.py`：新增 `_summarize_errors()`（顶层 error 带行/列/原因摘要）；
+   新增 `DataError` / `IntegrityError` → 400 兜底（程序 bug 仍走 500）；
+3. `table_export.py` + `routes/tables.py`：新增 `GET /api/tables/{id}/template?format=xlsx|csv&sample=1`（`edit` 权限），
+   响应头 `X-Template-Note` 提示附件列与日期格式；
+4. 前端：`TableView` 更多菜单加**下载导入模板**；导入失败展示后端摘要 + 400 时附「可先下载模板」指引；`finally` 清空 input；
+5. 权限矩阵探针补 `tables.template` 行（Task6 的覆盖守卫立刻抓到了漏网，属预期行为）。
+
+**关键取舍:**
+- 模板**默认不带示例行**（示例被忘记删除会变脏数据）；前端请求 `sample=1` 便于用户看懂格式；
+- 示例行必须能被同一张表导入成功（闭环断言，避免"示例自己都不合法"）；
+- 提示语**不写进文件内容**（多一行会被当数据导入），改用响应头 + toast。
+
+**验收标准:**
+1. 越界 `int` / `decimal` → 400 中文原因 + 行号列名，不再是 500；
+2. 前导零整数、`DECIMAL` 边界值正常导入（避免误杀）；
+3. 下载的 xlsx 模板表头与字段显示名逐字一致且无数据行；CSV 带 BOM；
+4. 模板示例行可直接导入成功；浏览器端能真的下载到文件。
+
+**实测结果:** 全量 pytest **395 passed**（384 → 395，+11）；Vitest 37 passed；
+E2E **23 passed / 0 skipped**（21 → 23）；`npm run build` 1.23s；路由覆盖 65 路由 / 零引用 0。
+
+**交付文档:** `docs/superpowers/reviews/2026-12-06-task9-import-500.md`（含遗留项：GBK CSV、xlsx 公式单元格、多 sheet）
+
+**bite-sized 步骤:**
+- [x] 复现并定位两条根因（越界值 500 / 信息量为零）
+- [x] 写 5 个失败测试（越界 400、行列表定位、边界值、前导零）
+- [x] 改 `field_types` 范围校验 + `table_import` 摘要与兜底
+- [x] 写 6 个模板下载测试 + 实现 `build_template` 与路由
+- [x] 前端按钮与失败提示 + 2 条 E2E
+- [x] 补权限矩阵探针覆盖
+- [x] 提交 `fix(table): Task9 导入越界值不再 500 并新增按表模板下载`

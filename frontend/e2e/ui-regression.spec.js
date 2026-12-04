@@ -205,3 +205,108 @@ test.describe('390px 移动端布局', () => {
     expect(byValue.select?.disabled).toBe(true)
   })
 })
+
+test.describe('导入模板', () => {
+  test('下载模板后按表头导入成功（用户报 500 的回归）', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const adminLogin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await adminLogin.json()).access_token}` }
+    const parent = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E模板根-${suffix}` },
+    })
+    expect(parent.ok()).toBeTruthy()
+    const parentId = (await parent.json()).node.id
+    const table = await request.post('/api/tables', {
+      headers,
+      data: {
+        parent_id: parentId,
+        display_name: `E2E模板表-${suffix}`,
+        fields: [
+          { display_name: '姓名', field_type: 'text' },
+          { display_name: '数量', field_type: 'int' },
+        ],
+      },
+    })
+    expect(table.ok()).toBeTruthy()
+    const tableId = (await table.json()).table.id
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/table/${tableId}`)
+
+    // 点击「更多」→「下载导入模板」，断言浏览器真的收到了文件
+    await page.getByRole('button', { name: '更多' }).click()
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: '下载导入模板' }).click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toContain('导入模板')
+    await expect(page.getByText('模板已下载，按表头填写后再导入')).toBeVisible()
+
+    // 页面登录会轮换单点登录标识，之前的 API token 已失效 → 重新取一次
+    const relogin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const freshHeaders = {
+      Authorization: `Bearer ${(await relogin.json()).access_token}`,
+    }
+
+    // 用带示例行的模板直接导入，必须成功（证明模板与表头自洽）
+    const template = await request.get(
+      `/api/tables/${tableId}/template?format=xlsx&sample=1`,
+      { headers: freshHeaders },
+    )
+    expect(template.status(), await template.text()).toBe(200)
+    const imported = await request.post(`/api/tables/${tableId}/rows/import`, {
+      headers: freshHeaders,
+      multipart: {
+        file: {
+          name: 'template.xlsx',
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          buffer: await template.body(),
+        },
+      },
+    })
+    expect(imported.status()).toBe(200)
+    expect((await imported.json()).imported).toBe(1)
+  })
+
+  test('导入越界数字给出可读原因而不是服务器内部错误', async ({ request }) => {
+    const suffix = Date.now().toString(36)
+    const adminLogin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await adminLogin.json()).access_token}` }
+    const parent = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E越界根-${suffix}` },
+    })
+    const parentId = (await parent.json()).node.id
+    const table = await request.post('/api/tables', {
+      headers,
+      data: {
+        parent_id: parentId,
+        display_name: `E2E越界表-${suffix}`,
+        fields: [{ display_name: '数量', field_type: 'int' }],
+      },
+    })
+    const tableId = (await table.json()).table.id
+
+    const response = await request.post(`/api/tables/${tableId}/rows/import`, {
+      headers,
+      multipart: {
+        file: {
+          name: 'overflow.csv',
+          mimeType: 'text/csv',
+          buffer: Buffer.from('数量\n99999999999999999999\n', 'utf-8'),
+        },
+      },
+    })
+
+    expect(response.status()).toBe(400)
+    const body = await response.json()
+    expect(body.error).not.toContain('服务器内部错误')
+    expect(body.error).toContain('整数')
+  })
+})

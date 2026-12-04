@@ -171,6 +171,86 @@ def _with_attachments(meta, rows, excel_bytes, excel_name):
     return buffer.getvalue()
 
 
+# 导入模板里各类型的示例值，同时也是「这一列怎么填」的最短说明
+TEMPLATE_SAMPLES = {
+    'text': '示例文本',
+    'textarea': '示例多行文本',
+    'int': 1,
+    'decimal': 12.5,
+    'date': '2026-01-01',
+    'datetime': '2026-01-01 09:00:00',
+    'bool': '是',
+    'select': None,          # 用该字段的第一个选项
+    'attachment': '',        # 附件不能靠导入上传，留空
+}
+
+
+def build_template(meta, fmt='xlsx', sample=False):
+    """
+    生成「按当前表字段」的导入模板（表头与字段显示名完全一致）。
+
+    为什么要模板（阶段十二 Task9）：用户导入时报「服务器内部错误」，
+    根因之一是拿别的文件直接导入，表头对不上。提供模板把"该填什么列"
+    变成可下载的事实，比文案提示更可靠。
+
+    Args:
+        meta: 表元数据。
+        fmt: xlsx 或 csv。
+        sample: 是否附带一行示例值。
+
+    Returns:
+        tuple[bytes, str, str]: 内容、文件名与 MIME。
+
+    Raises:
+        ApiError: 导出格式不支持时返回 400。
+    """
+    fmt = (fmt or 'xlsx').lower()
+    if fmt not in EXPORT_FORMATS:
+        raise ApiError('仅支持 xlsx 与 csv 模板')
+
+    fields = active_fields(meta)
+    if not fields:
+        raise ApiError('该表没有可用字段，无法生成模板')
+    headers = [field['display_name'] for field in fields]
+    matrix = []
+    if sample:
+        matrix.append([
+            _template_sample(field) for field in fields
+        ])
+
+    if fmt == 'xlsx':
+        content = _to_xlsx(headers, matrix)
+        mime = (
+            'application/vnd.openxmlformats-officedocument.'
+            'spreadsheetml.sheet'
+        )
+    else:
+        content = _to_csv(headers, matrix)
+        mime = 'text/csv; charset=utf-8'
+    node_name = meta.node.name if getattr(meta, 'node', None) else str(meta.id)
+    unsafe = set(r'\/:*?"<>|')
+    safe = ''.join(char for char in node_name if char not in unsafe).strip()
+    filename = f'{safe or f"table_{meta.id}"}_导入模板.{fmt}'
+    return content, filename, mime
+
+
+def _template_sample(field):
+    """
+    按字段类型给出示例值。
+
+    Args:
+        field: 字段定义字典。
+
+    Returns:
+        object: 可直接写入单元格的示例值。
+    """
+    field_type = field['field_type']
+    if field_type == 'select':
+        options = field.get('options') or []
+        return options[0] if options else ''
+    return TEMPLATE_SAMPLES.get(field_type, '')
+
+
 def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
                  sort_dir='asc', include_attachments=False):
     """

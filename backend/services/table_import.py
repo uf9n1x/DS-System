@@ -7,6 +7,7 @@ import csv
 import pandas as pd
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import PatternFill
+from sqlalchemy.exc import DataError, IntegrityError
 
 from ..errors import ApiError
 from ..extensions import db
@@ -48,6 +49,21 @@ def _raw_headers(file_bytes, filename):
     else:
         raise ApiError('仅支持 .xlsx 与 .csv 文件')
     return headers
+
+
+def _db_reason(exc):
+    """
+    从 SQLAlchemy 异常里提取一句简短原因，便于用户理解。
+
+    Args:
+        exc: SQLAlchemy 异常。
+
+    Returns:
+        str: 精简后的原因文案（最长 120 字符）。
+    """
+    original = getattr(exc, 'orig', None) or exc
+    text = str(original).splitlines()[0].strip() if str(original) else ''
+    return text[:120] or '未知原因'
 
 
 def _read_frame(file_bytes, filename):
@@ -257,6 +273,31 @@ def _validate_frame(meta, frame):
     return rows, errors, fields
 
 
+def _summarize_errors(errors, limit=3):
+    """
+    生成可直接塞进 toast 的错误摘要。
+
+    只给"整批未写入"而不给原因，用户只能看到一句无信息量的话
+    （阶段十二 Task9：用户报告导入只显示"服务器内部错误"）。
+    这里把前几条错误拼进顶层 message，完整列表仍在 detail.errors。
+
+    Args:
+        errors: 校验错误列表。
+        limit: 摘要最多引用几条。
+
+    Returns:
+        str: 中文摘要。
+    """
+    parts = []
+    for item in errors[:limit]:
+        parts.append(
+            f"第 {item['row']} 行「{item['column']}」{item['reason']}"
+        )
+    more = len(errors) - limit
+    suffix = f' 等共 {len(errors)} 处错误' if more > 0 else ''
+    return f"导入校验失败，整批未写入：{'；'.join(parts)}{suffix}"
+
+
 def import_rows(meta, user, file_bytes, filename, allow_duplicates=False,
                 commit=True):
     """
@@ -280,7 +321,7 @@ def import_rows(meta, user, file_bytes, filename, allow_duplicates=False,
     rows, errors, fields = _validate_frame(meta, frame)
     if errors:
         raise ApiError(
-            '导入校验失败，整批未写入',
+            _summarize_errors(errors),
             400,
             detail={
                 'errors': errors,
@@ -312,6 +353,14 @@ def import_rows(meta, user, file_bytes, filename, allow_duplicates=False,
         create_rows_bulk(meta, user, rows)
         if commit:
             db.session.commit()
+    except DataError as exc:
+        # 精确校验之外的最后一道网：数据层拒绝（如列长度/精度）按 400 返回，
+        # 不再呈现为「服务器内部错误」。真正的编程错误仍走 500 并被测试守卫捕获。
+        db.session.rollback()
+        raise ApiError(f'导入失败：数据超出字段允许范围（{_db_reason(exc)}）', 400)
+    except IntegrityError as exc:
+        db.session.rollback()
+        raise ApiError(f'导入失败：数据违反数据库约束（{_db_reason(exc)}）', 400)
     except Exception:
         db.session.rollback()
         raise

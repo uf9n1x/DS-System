@@ -15,7 +15,7 @@ from ..services.attachments import (
 )
 from ..services.audit import record_audit
 from ..services.nodes import get_node, soft_delete_subtree
-from ..services.table_export import export_table
+from ..services.table_export import build_template, export_table
 from ..services.table_import import (
     import_into_new_table,
     import_rows,
@@ -304,6 +304,29 @@ def _encode_report(content):
     import base64
 
     return base64.b64encode(content).decode('ascii')
+
+
+@bp.route('/<int:table_id>/template', methods=['GET'], strict_slashes=False)
+@jwt_required()
+def download_template_endpoint(table_id):
+    """下载当前表的导入模板（表头与字段显示名一致）。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'edit')
+    fmt = request.args.get('format', 'xlsx')
+    sample = request.args.get('sample') == '1'
+    content, filename, mime = build_template(meta, fmt=fmt, sample=sample)
+
+    fields = active_fields(meta)
+    notes = []
+    if any(field['field_type'] == 'attachment' for field in fields):
+        notes.append('附件列无法通过导入上传，请在页面单独上传')
+    if any(field['field_type'] in ('date', 'datetime') for field in fields):
+        notes.append('日期请填 YYYY-MM-DD，日期时间填 YYYY-MM-DD HH:MM:SS')
+    headers = {'Content-Disposition': content_disposition(filename)}
+    if notes:
+        headers['X-Template-Note'] = '；'.join(notes)
+
+    return Response(content, mimetype=mime, headers=headers)
 
 
 @bp.route('/<int:table_id>/export', methods=['GET'], strict_slashes=False)

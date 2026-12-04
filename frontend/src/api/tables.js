@@ -41,6 +41,9 @@ export const tablesApi = {
   },
   // 带鉴权导出
   exportBlob: (id, params) => fetchBlob(`/api/tables/${id}/export`, params),
+  // 导入模板（表头与字段一致）
+  templateBlob: (id, params) =>
+    fetchBlob(`/api/tables/${id}/template`, params),
   // 行附件列表
   attachments: (id, rowId) =>
     client.get(`/tables/${id}/rows/${rowId}/attachments`),

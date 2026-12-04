@@ -132,6 +132,8 @@ ENDPOINTS = [
     ('rows.import', 'POST', '/api/tables/{table_id}/rows/import', {'data': {
         'file': ('probe.xlsx', b'not-a-real-xlsx', 'application/octet-stream'),
     }}),
+    ('tables.template', 'GET',
+     '/api/tables/{table_id}/template?format=xlsx&sample=1'),
     ('tables.export', 'GET', '/api/tables/{table_id}/export?format=xlsx'),
     ('attachments.list', 'GET',
      '/api/tables/{table_id}/rows/{row_id}/attachments'),

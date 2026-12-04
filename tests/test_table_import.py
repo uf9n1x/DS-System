@@ -262,3 +262,242 @@ def test_import_table_missing_text_column_still_fails(
     assert exc.value.status_code == 400
     assert '缺少列' in exc.value.message
     assert '附件' not in exc.value.message
+
+
+# ── Task9：导入越界值不再 500（用户报「数据导入 → 服务器内部错误」）──────────────
+
+def _make_table(client, admin_headers, name, fields):
+    """建一个资料表，返回表 ID。"""
+    node = client.post('/api/nodes', json={
+        'parent_id': None, 'node_type': 'category', 'name': f'{name}-根',
+    }, headers=admin_headers)
+    assert node.status_code == 201, node.get_json()
+    table = client.post('/api/tables', json={
+        'parent_id': node.get_json()['node']['id'],
+        'display_name': name,
+        'fields': fields,
+    }, headers=admin_headers)
+    assert table.status_code == 201, table.get_json()
+    return table.get_json()['table']['id']
+
+
+def _import_csv(client, headers, table_id, text):
+    """以 CSV 导入指定文本。"""
+    return client.post(
+        f'/api/tables/{table_id}/rows/import',
+        data={'file': (BytesIO(text.encode('utf-8-sig')), 'data.csv')},
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+
+
+def test_import_int_beyond_bigint_returns_400(client, login, make_user):
+    """整数超出 BIGINT 范围 → 400 中文提示，而不是 500。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '越界整数', [
+        {'display_name': '数量', 'field_type': 'int'},
+    ])
+
+    response = _import_csv(
+        client, headers, table_id, '数量\n99999999999999999999\n'
+    )
+
+    assert response.status_code == 400
+    message = response.get_json()['error']
+    assert '整数' in message and '范围' in message
+
+
+def test_import_int_beyond_bigint_reports_row_and_column(client, login,
+                                                         make_user):
+    """越界整数的错误必须定位到行与列，便于用户改文件。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '越界整数定位', [
+        {'display_name': '数量', 'field_type': 'int'},
+    ])
+
+    response = _import_csv(
+        client, headers, table_id, '数量\n1\n99999999999999999999\n'
+    )
+
+    assert response.status_code == 400
+    errors = response.get_json()['detail']['errors']
+    assert len(errors) == 1
+    assert errors[0]['row'] == 3
+    assert errors[0]['column'] == '数量'
+    assert '范围' in errors[0]['reason']
+
+
+def test_import_decimal_beyond_range_returns_400(client, login, make_user):
+    """小数超出 DECIMAL(18,4) 范围 → 400，而不是 500。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '越界小数', [
+        {'display_name': '金额', 'field_type': 'decimal'},
+    ])
+
+    response = _import_csv(
+        client, headers, table_id, '金额\n1234567890123456789\n'
+    )
+
+    assert response.status_code == 400
+    assert '数值' in response.get_json()['error']
+
+
+def test_import_zero_padded_int_is_accepted(client, login, make_user):
+    """带前导零的整数（Excel 常见）必须正常导入，不误判越界。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '前导零', [
+        {'display_name': '编号', 'field_type': 'int'},
+    ])
+
+    response = _import_csv(client, headers, table_id, '编号\n000123\n')
+
+    assert response.status_code == 200
+    assert response.get_json()['imported'] == 1
+
+
+def test_import_large_decimal_at_boundary_is_accepted(client, login,
+                                                      make_user):
+    """刚好落在 DECIMAL(18,4) 边界内的值必须能导入。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '边界小数', [
+        {'display_name': '金额', 'field_type': 'decimal'},
+    ])
+
+    response = _import_csv(
+        client, headers, table_id, '金额\n99999999999999.9999\n'
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()['imported'] == 1
+
+
+# ── Task9：导入模板下载（用户要求「先下载当前表的模板，带表头」）────────────────
+
+def test_download_template_xlsx_has_exact_headers(client, login, make_user):
+    """xlsx 模板的表头必须与当前表字段完全一致，且无数据行。"""
+    from io import BytesIO as _BytesIO
+
+    from openpyxl import load_workbook
+
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '模板表', [
+        {'display_name': '姓名', 'field_type': 'text'},
+        {'display_name': '数量', 'field_type': 'int'},
+        {'display_name': '日期', 'field_type': 'date'},
+    ])
+
+    response = client.get(f'/api/tables/{table_id}/template?format=xlsx',
+                          headers=headers)
+
+    assert response.status_code == 200
+    assert 'spreadsheetml' in response.headers['Content-Type']
+    workbook = load_workbook(_BytesIO(response.data))
+    sheet = workbook.worksheets[0]
+    first_row = [cell.value for cell in next(sheet.iter_rows(max_row=1))]
+    assert first_row == ['姓名', '数量', '日期']
+    assert sheet.max_row == 1, '默认模板不应含数据行'
+
+
+def test_download_template_csv_has_bom_for_excel(client, login, make_user):
+    """CSV 模板带 UTF-8 BOM，双击用 Excel 打开中文不乱码。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '模板CSV', [
+        {'display_name': '姓名', 'field_type': 'text'},
+    ])
+
+    response = client.get(f'/api/tables/{table_id}/template?format=csv',
+                          headers=headers)
+
+    assert response.status_code == 200
+    assert response.data.startswith(b'\xef\xbb\xbf')
+    assert '姓名' in response.data.decode('utf-8-sig')
+
+
+def test_download_template_with_sample_row(client, login, make_user):
+    """带示例行时，示例值必须能被同一张表导入成功（自证模板可用）。"""
+    from io import BytesIO as _BytesIO
+
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '模板示例', [
+        {'display_name': '姓名', 'field_type': 'text'},
+        {'display_name': '数量', 'field_type': 'int'},
+        {'display_name': '日期', 'field_type': 'date'},
+        {'display_name': '是否启用', 'field_type': 'bool'},
+    ])
+
+    template = client.get(
+        f'/api/tables/{table_id}/template?format=xlsx&sample=1',
+        headers=headers,
+    )
+    assert template.status_code == 200
+
+    imported = client.post(
+        f'/api/tables/{table_id}/rows/import',
+        data={'file': (_BytesIO(template.data), 'template.xlsx')},
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+
+    assert imported.status_code == 200, imported.get_json()
+    assert imported.get_json()['imported'] == 1
+
+
+def test_download_template_marks_attachment_column(client, login, make_user):
+    """
+    附件列保留表头（导入时忽略该列），但必须通过响应头给出可读提示。
+
+    不能把提示写进文件内容：CSV 里多一行会被当成数据行导入，
+    Excel 里多加一行同样会污染数据。因此用 `X-Template-Note` 传递。
+    """
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '模板附件', [
+        {'display_name': '名称', 'field_type': 'text'},
+        {'display_name': '附件', 'field_type': 'attachment'},
+    ])
+
+    response = client.get(f'/api/tables/{table_id}/template?format=csv',
+                          headers=headers)
+
+    assert response.status_code == 200
+    text = response.data.decode('utf-8-sig')
+    assert '名称' in text and '附件' in text
+    note = response.headers.get('X-Template-Note', '')
+    assert '附件' in note and '页面单独上传' in note
+
+
+def test_download_template_requires_edit(client, login, make_user):
+    """只读用户不能下载模板（模板是导出入参，与导入同级）。"""
+    admin = make_user('admin', role='admin')
+    admin_headers = login(admin)
+    viewer = make_user('viewer')
+    table_id = _make_table(client, admin_headers, '模板权限', [
+        {'display_name': '姓名', 'field_type': 'text'},
+    ])
+    node_id = client.get(f'/api/tables/{table_id}', headers=admin_headers
+                         ).get_json()['table']['node_id']
+    client.post(f'/api/nodes/{node_id}/acl', json={
+        'principal_type': 'user', 'principal_id': viewer.id,
+        'permission': 'view',
+    }, headers=admin_headers)
+
+    response = client.get(f'/api/tables/{table_id}/template',
+                          headers=login(viewer))
+
+    assert response.status_code == 403
+
+
+def test_download_template_unknown_table_returns_404(client, login, make_user):
+    """不存在的表 → 404。"""
+    admin = make_user('admin', role='admin')
+    response = client.get('/api/tables/999999/template',
+                          headers=login(admin))
+    assert response.status_code == 404

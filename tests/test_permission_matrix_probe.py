@@ -69,6 +69,7 @@ def test_probe_covers_every_api_route():
         'rows.update': 'tables.update_row_endpoint',
         'rows.delete': 'tables.delete_row_endpoint',
         'rows.import': 'tables.import_rows_endpoint',
+        'tables.template': 'tables.download_template_endpoint',
         'tables.export': 'tables.export_endpoint',
         'attachments.list': 'tables.list_attachments_endpoint',
         'attachments.upload': 'tables.upload_attachment_endpoint',

@@ -29,6 +29,14 @@
         <div v-if="moreOpen" class="table-view__menu" role="menu">
           <button v-if="canManage" type="button" role="menuitem" @click="run(goDesigner)">字段设计</button>
           <button type="button" role="menuitem" @click="run(() => exportData(true))">导出含附件</button>
+          <button
+            v-if="canEdit"
+            type="button"
+            role="menuitem"
+            @click="run(downloadTemplate)"
+          >
+            下载导入模板
+          </button>
           <label v-if="canEdit" class="table-view__menu-upload">
             导入数据
             <input type="file" accept=".xlsx,.csv" class="sr-only" @change="onImport" />
@@ -385,6 +393,22 @@ async function downloadAttachment(item) {
   }
 }
 
+// 下载当前表的导入模板（表头与字段显示名一致，避免"表头对不上"）
+async function downloadTemplate() {
+  if (!canEdit.value) return
+  try {
+    const blob = await tablesApi.templateBlob(props.tableId, {
+      format: 'xlsx',
+      sample: 1,
+    })
+    const name = `${store.meta?.display_name || '资料表'}_导入模板.xlsx`
+    saveBlob(blob, name)
+    ui.toast('模板已下载，按表头填写后再导入', 'success')
+  } catch (error) {
+    ui.toast(errorMessage(error, '模板下载失败'), 'error')
+  }
+}
+
 // 导入数据
 async function onImport(event) {
   const file = event.target.files?.[0]
@@ -407,7 +431,15 @@ async function onImport(event) {
         return
       }
     }
-    ui.toast(errorMessage(error, '导入失败'), 'error')
+    // 校验失败时后端会在 error 里给出「第 N 行「列」原因」摘要；
+    // 若只有笼统文案，则补一句指引，避免用户只看到"导入失败"。
+    const message = errorMessage(error, '导入失败')
+    const hint = error.response?.status === 400
+      ? '（可先点「下载导入模板」按表头填写）'
+      : ''
+    ui.toast(`${message}${hint}`, 'error')
+  } finally {
+    event.target.value = ''
   }
 }
 
