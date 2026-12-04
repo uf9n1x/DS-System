@@ -34,7 +34,14 @@
           <span class="notification__title">{{ item.title }}</span>
           <span class="notification__content">{{ item.content }}</span>
         </span>
-        <span class="notification__time">{{ formatTime(item.created_at) }}</span>
+        <span class="notification__time">
+          {{ formatTime(item.created_at) }}
+          <span
+            v-if="item.read_at"
+            class="notification__read-at"
+            :title="`已读于 ${formatTime(item.read_at)}`"
+          >已读 {{ formatTime(item.read_at) }}</span>
+        </span>
       </button>
     </div>
 
@@ -185,6 +192,16 @@ function goPage(page) {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--ink-faint);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.notification__read-at {
+  font-size: 10px;
+  color: var(--ink-faint);
+  opacity: 0.75;
 }
 
 .notifications__pager {

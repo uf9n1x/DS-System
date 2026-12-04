@@ -1,9 +1,21 @@
 """站内通知写入与读取。"""
 
+from datetime import datetime, timedelta
+
 from ..errors import ApiError
 from ..extensions import db
 from ..models.notification import Notification
 from ..utils.params import parse_positive_int
+
+
+def _now_seconds():
+    """
+    返回截断到秒的当前时间，与 MySQL DATETIME 精度对齐。
+
+    Returns:
+        datetime: 无微秒的当前时间。
+    """
+    return datetime.now().replace(microsecond=0)
 
 
 def notify(user_id, type, title, content, link=None):
@@ -26,6 +38,8 @@ def notify(user_id, type, title, content, link=None):
         title=title[:200],
         content=content,
         link=link,
+        is_read=False,
+        read_at=None,
     )
     db.session.add(item)
     db.session.flush()
@@ -103,6 +117,11 @@ def mark_read(user, notification_id):
     item = db.session.get(Notification, int(notification_id))
     if item is None or item.user_id != user.id:
         raise ApiError('通知不存在', 404)
+    # 幂等：已经读过就不覆盖首次阅读时间（二期 B2 契约 2.2）。
+    # 截断微秒：MySQL DATETIME 默认秒精度会把 .78s 四舍五入成下一秒，
+    # 导致"内存值与库里值不一致"，重复标记时误判为新时间。
+    if item.read_at is None:
+        item.read_at = _now_seconds()
     item.is_read = True
     db.session.flush()
     return item
@@ -118,8 +137,50 @@ def mark_all_read(user):
     Returns:
         int: 更新条数。
     """
+    moment = _now_seconds()
     updated = Notification.query.filter_by(
         user_id=user.id, is_read=False
-    ).update({'is_read': True}, synchronize_session=False)
+    ).update(
+        {'is_read': True, 'read_at': moment},
+        synchronize_session=False,
+    )
     db.session.flush()
     return updated
+
+
+def read_stats(user, days=30):
+    """
+    统计当前用户的已读时效（二期 B2 契约 2.3）。
+
+    Args:
+        user: 当前用户。
+        days: 统计窗口天数（按 created_at 过滤）。
+
+    Returns:
+        dict: total / read / avg_read_seconds / p90_read_seconds。
+    """
+    cutoff = datetime.now() - timedelta(days=int(days))
+    rows = Notification.query.filter(
+        Notification.user_id == user.id,
+        Notification.created_at >= cutoff,
+    ).all()
+    durations = sorted(
+        (row.read_at - row.created_at).total_seconds()
+        for row in rows
+        if row.read_at is not None and row.read_at >= row.created_at
+    )
+    if not durations:
+        return {
+            'total': len(rows),
+            'read': 0,
+            'avg_read_seconds': None,
+            'p90_read_seconds': None,
+        }
+    average = round(sum(durations) / len(durations), 1)
+    position = max(int(len(durations) * 0.9) - 1, 0)
+    return {
+        'total': len(rows),
+        'read': len(durations),
+        'avg_read_seconds': average,
+        'p90_read_seconds': round(durations[position], 1),
+    }

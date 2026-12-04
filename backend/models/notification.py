@@ -33,7 +33,14 @@ class Notification(db.Model):
     title = Column(String(200), nullable=False, comment='通知标题')
     content = Column(Text, nullable=True, comment='通知正文')
     link = Column(String(255), nullable=True, comment='前端跳转链接')
-    is_read = Column(Boolean, nullable=False, default=False, comment='是否已读')
+    is_read = Column(
+        Boolean, nullable=False, default=False,
+        comment='是否已读（派生布尔，始终与 read_at 一致）',
+    )
+    read_at = Column(
+        DateTime, nullable=True,
+        comment='首次标记已读的时间；未读为 NULL',
+    )
     created_at = Column(DateTime, default=datetime.now, nullable=False, comment='创建时间')
 
     __table_args__ = (
@@ -49,6 +56,7 @@ class Notification(db.Model):
             'title': self.title,
             'content': self.content,
             'link': self.link,
-            'is_read': self.is_read,
+            'is_read': bool(self.is_read),
+            'read_at': self.read_at.isoformat() if self.read_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }
