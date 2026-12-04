@@ -145,7 +145,14 @@
 - 节点字段 `is_confidential`，默认 `false`，仅 `manage` 权限者可修改；
 - 开启后，无 `view` 权限的用户**完全不可见**：不出现在树、搜索结果、访问申请入口；
 - 判定口径（阶段十二 D-1 定稿，2026-12-06）：保密节点按**有效权限**判定，即沿用 4.2 规则 1「只增不减继承」——用户对该保密节点或其任一祖先拥有 `view` 即可见；只有整条祖先链上都没有 `view` 时，才对用户按不存在处理（404）。禁止退化为“只看该保密节点的直接授权”。
-- 口径撤销条件：若将来改为“保密必须直接授权”，必须**同时**修改 `backend/services/acl.py:confidential_visible_ancestors`、`backend/services/nodes.py:build_tree`、`backend/services/acl_view.py:restricted_nodes`、`backend/services/access_requests.py:submit_request` 四处，并同步本节；不允许只改一处（阶段十一曾因两处口径不一致导致“树里可见、点开 404”）。
+- 口径撤销条件：若将来改为“保密必须直接授权”，必须**同时**修改以下 6 处，并同步本节；不允许只改一处（阶段十一曾因两处口径不一致导致“树里可见、点开 404”）：
+  1. `backend/services/acl.py:confidential_visible_ancestors`
+  2. `backend/services/nodes.py:confidential_ancestor_ids`（树、`/children`、搜索共用）
+  3. `backend/services/nodes.py:build_tree`
+  4. `backend/services/acl_view.py:restricted_nodes`
+  5. `backend/services/access_requests.py:submit_request`
+  6. `backend/services/search.py:_visible_nodes`
+- **口径单一入口（2026-12-06 修订）**：保密可见性只有两个判定函数 —— `confidential_visible_ancestors`（单节点，供 `assert_node_visible`）与 `confidential_ancestor_ids`（批量，供树/子节点/搜索）。两者都必须按有效权限判定，且批量版本必须接受 `user` 参数；`user=None` 的保守退化仅限无用户上下文的内部调用。
 - 保密状态变更写入审计日志。
 
 ### 4.4 访问申请

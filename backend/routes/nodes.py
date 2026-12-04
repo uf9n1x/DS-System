@@ -208,7 +208,8 @@ def node_children(node_id):
     """返回直接子节点，按权限裁剪。"""
     user = get_current_user()
     parent = g.current_node
-    if user.role != 'admin' and parent.id in confidential_ancestor_ids([parent]):
+    if (user.role != 'admin'
+            and parent.id in confidential_ancestor_ids([parent], user)):
         raise ApiError('节点不存在', 404)
     children = (
         Node.query.filter(
@@ -219,7 +220,7 @@ def node_children(node_id):
         .all()
     )
     permissions = effective_permission_map(user, children)
-    hidden_ids = confidential_ancestor_ids(children)
+    hidden_ids = confidential_ancestor_ids(children, user)
     items = []
     for child in children:
         permission = permissions.get(child.id)

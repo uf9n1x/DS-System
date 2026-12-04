@@ -394,3 +394,91 @@ def test_confidential_ancestor_without_any_permission_still_404(
     assert document.status_code == 404
     assert document.get_json()['error'] == '文档不存在'
     assert access_request.status_code == 404
+
+
+def test_children_endpoint_visible_when_view_inherited(client, login,
+                                                       make_user):
+    """继承 view 的用户打开保密分类的 children 必须 200（Task1 遗漏点）。"""
+    admin = make_user('admin', role='admin')
+    user = make_user('bob')
+    admin_headers = login(admin)
+    tree = _create_nested_secure_tree(client, admin_headers, name='子节点继承')
+    headers = login(user)
+    grant = client.post(
+        f"/api/nodes/{tree['outer']['id']}/acl",
+        json={
+            'principal_type': 'user',
+            'principal_id': user.id,
+            'permission': 'view',
+        },
+        headers=admin_headers,
+    )
+    assert grant.status_code == 201
+
+    response = client.get(
+        f"/api/nodes/{tree['inner']['id']}/children", headers=headers
+    )
+
+    assert response.status_code == 200, response.get_json()
+    names = [item['name'] for item in response.get_json()['children']]
+    assert tree['table']['display_name'] in names or tree['document']['title'] in names
+
+
+def test_children_endpoint_404_without_any_grant(client, login, make_user):
+    """整条祖先链都无 view 时 children 仍 404（不泄露存在性）。"""
+    admin = make_user('admin', role='admin')
+    outsider = make_user('outsider')
+    tree = _create_nested_secure_tree(client, login(admin), name='子节点保密')
+
+    response = client.get(
+        f"/api/nodes/{tree['inner']['id']}/children",
+        headers=login(outsider),
+    )
+
+    assert response.status_code == 404
+
+
+def test_search_finds_nodes_under_confidential_with_inherited_view(
+        client, login, make_user):
+    """继承 view 的用户能搜到保密子树里的内容（Task1 遗漏点）。"""
+    admin = make_user('admin', role='admin')
+    user = make_user('bob')
+    admin_headers = login(admin)
+    tree = _create_nested_secure_tree(client, admin_headers, name='搜索继承')
+    client.post(
+        f"/api/nodes/{tree['outer']['id']}/acl",
+        json={
+            'principal_type': 'user',
+            'principal_id': user.id,
+            'permission': 'view',
+        },
+        headers=admin_headers,
+    )
+
+    response = client.get(
+        f"/api/search?q={tree['table']['display_name']}", headers=login(user)
+    )
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    # 搜索结果的表项统一用 title 字段承载显示名
+    titles = [item['title'] for item in payload.get('tables', [])]
+    assert tree['table']['display_name'] in titles
+
+
+def test_search_hides_confidential_without_grant(client, login, make_user):
+    """无授权用户搜不到保密子树内容。"""
+    admin = make_user('admin', role='admin')
+    outsider = make_user('outsider')
+    tree = _create_nested_secure_tree(client, login(admin), name='搜索保密')
+
+    response = client.get(
+        f"/api/search?q={tree['table']['display_name']}", headers=login(outsider)
+    )
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    titles = [item['title'] for item in payload.get('categories', [])]
+    titles += [item['title'] for item in payload.get('tables', [])]
+    titles += [item['title'] for item in payload.get('documents', [])]
+    assert tree['table']['display_name'] not in titles

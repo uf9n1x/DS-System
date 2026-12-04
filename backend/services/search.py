@@ -63,7 +63,7 @@ def _visible_nodes(user, node_types):
 
     from .nodes import confidential_ancestor_ids
 
-    hidden_ids = confidential_ancestor_ids(visible)
+    hidden_ids = confidential_ancestor_ids(visible, user)
     return [node for node in visible if node.id not in hidden_ids], permissions
 
 

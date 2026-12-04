@@ -312,24 +312,39 @@ def _detail_ids(nodes):
     return table_map, document_map
 
 
-def confidential_ancestor_ids(nodes):
+def confidential_ancestor_ids(nodes, user=None):
     """
-    批量找出节点集合中处于保密祖先链下的节点 ID。
+    批量找出节点集合中「保密祖先不可见」的节点 ID。
 
-    口径：任一祖先为保密节点时，无 view 权限用户看不到该祖先的整棵
-    子树，即使被单独授权了孙节点也不放行。
+    口径（阶段十二 D-1 定稿，2026-12-06）：保密节点按**有效权限**判定 ——
+    用户对某个保密祖先或其任一上层祖先拥有 view，即可看穿该保密节点；
+    只有整条祖先链都没有 view 时，才把这个保密祖先视为不可见，进而
+    其子树全部隐藏。
+
+    传入 `user=None` 时退化为保守判定（任一保密祖先即隐藏），仅供
+    没有用户上下文的内部调用使用。
 
     Args:
         nodes: 需要判断的 Node 列表。
+        user: 当前用户；给出时按有效权限判定。
 
     Returns:
-        set[int]: 祖先链（含自身）存在保密节点的节点 ID 集合。
+        set[int]: 祖先链（含自身）存在不可见保密节点的节点 ID 集合。
     """
-    from .acl import ancestor_ids_from_path
+    from .acl import (
+        ancestor_ids_from_path,
+        direct_permission_map,
+        group_ids_for,
+        max_permission,
+        permission_at_least,
+    )
 
     lookup = set()
+    chains = {}
     for item in nodes:
-        lookup.update(ancestor_ids_from_path(item.path))
+        ids = ancestor_ids_from_path(item.path)
+        chains[item.id] = ids
+        lookup.update(ids)
     if not lookup:
         return set()
 
@@ -342,9 +357,38 @@ def confidential_ancestor_ids(nodes):
     if not confidential:
         return set()
 
+    if user is None:
+        hidden = set()
+        for item in nodes:
+            if confidential.intersection(chains[item.id]):
+                hidden.add(item.id)
+        return hidden
+
+    # 一次性读取祖先链上的直接授权，避免逐节点 N+1
+    direct = direct_permission_map(
+        user.id, group_ids_for(user.id), sorted(lookup)
+    )
+    # 逐保密祖先算一次有效权限，缓存复用
+    visible_secret = {}
+    for secret_id in confidential:
+        ids = chains.get(secret_id)
+        if ids is None:
+            ids = next(
+                (chain for chain in chains.values() if secret_id in chain), None
+            )
+        if not ids:
+            visible_secret[secret_id] = False
+            continue
+        position = ids.index(secret_id)
+        permission = max_permission(
+            *(direct.get(item) for item in ids[:position + 1])
+        )
+        visible_secret[secret_id] = permission_at_least(permission, 'view')
+
     hidden = set()
     for item in nodes:
-        if confidential.intersection(ancestor_ids_from_path(item.path)):
+        secret_ancestors = confidential.intersection(chains[item.id])
+        if any(not visible_secret.get(sid, False) for sid in secret_ancestors):
             hidden.add(item.id)
     return hidden
 
@@ -369,7 +413,7 @@ def build_tree(user, root_id=None):
         Node.depth.asc(), Node.sort_order.asc(), Node.id.asc()
     ).all()
     permissions = effective_permission_map(user, nodes)
-    hidden_ids = confidential_ancestor_ids(nodes)
+    hidden_ids = confidential_ancestor_ids(nodes, user)
     table_map, document_map = _detail_ids(nodes)
 
     by_parent = {}
