@@ -25,7 +25,7 @@
       </span>
       <div class="flex items-center gap-1">
         <button
-          v-if="!collapsed"
+          v-if="!collapsed && isAdmin"
           type="button"
           class="rounded-md px-2 py-1 text-xs font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
           @click="$emit('create-root')"
@@ -77,6 +77,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useTreeStore } from '../store/tree'
+import { useAuthStore } from '../store/auth'
 import TreeNode from './TreeNode.vue'
 import EmptyState from './EmptyState.vue'
 
@@ -87,7 +88,9 @@ defineProps({
 })
 defineEmits(['open', 'request', 'create-root', 'close'])
 const treeStore = useTreeStore()
+const auth = useAuthStore()
 const collapsed = ref(false)
+const isAdmin = auth.user?.role === 'admin'
 </script>
 
 <style scoped>

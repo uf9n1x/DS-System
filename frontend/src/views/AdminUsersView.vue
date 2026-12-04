@@ -279,4 +279,56 @@ onMounted(load)
     animation: none;
   }
 }
+
+@media (max-width: 767px) {
+  .user-row {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'avatar name status'
+      'avatar email actions';
+    gap: 4px var(--space-3);
+    min-height: 72px;
+    padding: var(--space-3) var(--space-4);
+    align-items: center;
+  }
+
+  .user-row__avatar {
+    grid-area: avatar;
+  }
+
+  .user-row__main {
+    display: contents;
+  }
+
+  .user-row__name {
+    grid-area: name;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .user-row__email {
+    grid-area: email;
+    min-width: 0;
+  }
+
+  .user-row__role {
+    display: none;
+  }
+
+  .user-row :deep(.status-pill) {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .user-row__actions {
+    grid-area: actions;
+    min-width: 0;
+    opacity: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
 </style>

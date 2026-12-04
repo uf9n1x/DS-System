@@ -9,7 +9,7 @@
       </div>
 
       <div class="category__actions">
-        <template v-if="isRoot">
+        <template v-if="isRoot && isAdmin">
           <button type="button" class="button pressable button--primary" @click="createRootCategory">
             新建分类
           </button>
@@ -23,15 +23,20 @@
             class="button pressable button--ghost"
             :aria-expanded="moreOpen"
             aria-haspopup="menu"
-            @click="moreOpen = !moreOpen"
+            @click="toggleMore"
           >
             更多
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="M6 9l6 6 6-6" />
             </svg>
           </button>
-          <div v-if="moreOpen" class="category__menu" role="menu">
-            <button type="button" role="menuitem" @click="run(createSubCategory)">新建子分类</button>
+          <div
+            v-if="moreOpen"
+            class="category__menu"
+            role="menu"
+            @keydown.esc="closeMore"
+          >
+            <button ref="firstMenuItem" type="button" role="menuitem" @click="run(createSubCategory)">新建子分类</button>
             <button type="button" role="menuitem" @click="run(uploadDocument)">上传文档</button>
             <button type="button" role="menuitem" @click="run(openAcl)">授权</button>
             <button type="button" role="menuitem" @click="run(renameNode)">重命名</button>
@@ -90,7 +95,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { nodesApi } from '../api/nodes'
 import { tablesApi } from '../api/tables'
@@ -98,6 +103,7 @@ import { documentsApi } from '../api/documents'
 import { errorMessage } from '../api/client'
 import { useTreeStore } from '../store/tree'
 import { useUiStore } from '../store/ui'
+import { useAuthStore } from '../store/auth'
 import ContentCard from '../components/ContentCard.vue'
 import EmptyState from '../components/EmptyState.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
@@ -109,16 +115,19 @@ const route = useRoute()
 const router = useRouter()
 const treeStore = useTreeStore()
 const ui = useUiStore()
+const auth = useAuthStore()
 const node = ref(null)
 const loading = ref(false)
 const filter = ref('all')
 const aclVisible = ref(false)
 const moreOpen = ref(false)
+const firstMenuItem = ref(null)
 const wizardVisible = ref(false)
 const wizardSaving = ref(false)
 const wizardPreview = ref([])
 
 const isRoot = computed(() => route.params.nodeId === 'root')
+const isAdmin = computed(() => auth.user?.role === 'admin')
 const canManage = computed(() => !isRoot.value && node.value?.permission === 'manage')
 
 const children = computed(() => node.value?.children || [])
@@ -155,7 +164,9 @@ const emptyText = computed(() => (
   filter.value === 'all' ? '这里还没有内容' : '该类型下暂无内容'
 ))
 const emptyActionLabel = computed(() => {
-  if (!canManage.value) return isRoot.value ? '新建分类' : ''
+  if (!canManage.value) {
+    return isRoot.value && isAdmin.value ? '新建分类' : ''
+  }
   return filter.value === 'document' ? '上传文档' : '新建资料表'
 })
 
@@ -169,7 +180,7 @@ async function load() {
         id: null,
         name: '全部资料',
         node_type: 'category',
-        permission: 'manage',
+        permission: null,
         children: treeStore.tree,
       }
     } else {
@@ -386,8 +397,25 @@ async function removeChild(child) {
 
 // 菜单动作统一关闭菜单
 function run(action) {
-  moreOpen.value = false
+  closeMore()
   action()
+}
+
+// 打开更多菜单后聚焦首项，便于键盘操作
+async function toggleMore() {
+  moreOpen.value = !moreOpen.value
+  if (moreOpen.value) {
+    await nextTick()
+    firstMenuItem.value?.focus()
+  }
+}
+
+// 关闭更多菜单并把焦点还给“更多”按钮
+function closeMore() {
+  moreOpen.value = false
+  nextTick(() => {
+    document.querySelector('.category__actions .button--ghost')?.focus()
+  })
 }
 
 // 空状态主操作
@@ -404,7 +432,7 @@ function onEmptyAction() {
 // 点击空白处关闭更多菜单
 function onDocumentClick(event) {
   if (!event.target.closest('.category__actions')) {
-    moreOpen.value = false
+    closeMore()
   }
 }
 

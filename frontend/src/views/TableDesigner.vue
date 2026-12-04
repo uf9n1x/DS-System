@@ -55,13 +55,19 @@
           id="field-type"
           v-model="activeField.field_type"
           class="designer__control"
-          :disabled="Boolean(activeField.id)"
         >
-          <option v-for="type in fieldTypes" :key="type.value" :value="type.value">
+          <option
+            v-for="type in typeOptions"
+            :key="type.value"
+            :value="type.value"
+            :disabled="type.disabled"
+          >
             {{ type.label }}
           </option>
         </select>
-        <p v-if="activeField.id" class="designer__hint">已有字段的类型不可修改</p>
+        <p v-if="activeField.id" class="designer__hint">
+          仅支持无损转换；有损目标请新建字段后迁移
+        </p>
 
         <label v-if="activeField.field_type === 'select'" class="designer__label" for="field-options">
           选项
@@ -117,7 +123,29 @@ const fieldTypes = [
   { value: 'attachment', label: '附件' },
 ]
 
+// 与后端 SAFE_TRANSITIONS 保持一致的无损转换白名单
+const SAFE_TRANSITIONS = {
+  text: ['textarea'],
+  int: ['decimal', 'text'],
+  decimal: ['text'],
+  bool: ['text'],
+  date: ['datetime'],
+}
+
 const activeField = computed(() => fields.value[activeIndex.value] || null)
+
+// 已有字段只允许选择自身与无损目标；有损目标置灰并给出提示
+const typeOptions = computed(() => (
+  fieldTypes.map((type) => {
+    if (!activeField.value?.id) return type
+    const current = activeField.value.original_type || activeField.value.field_type
+    const safe = SAFE_TRANSITIONS[current] || []
+    return {
+      ...type,
+      disabled: type.value !== current && !safe.includes(type.value),
+    }
+  })
+))
 
 // 类型中文名
 function typeLabel(value) {
@@ -134,6 +162,7 @@ async function load() {
   }
   fields.value = store.meta.fields.map((field) => ({
     ...field,
+    original_type: field.field_type,
     optionsText: (field.options || []).join(','),
   }))
   activeIndex.value = 0
@@ -176,6 +205,7 @@ async function save() {
       change_fields: existing.map((field) => ({
         id: field.id,
         display_name: field.display_name,
+        field_type: field.field_type,
         is_required: field.is_required,
         options: field.field_type === 'select'
           ? field.optionsText.split(/[,，]/).map((item) => item.trim()).filter(Boolean)

@@ -152,6 +152,7 @@ onMounted(load)
   background: var(--accent-soft);
   font-size: var(--text-xs);
   color: var(--accent-strong);
+  white-space: nowrap;
 }
 
 .batch-card__purge {
@@ -161,9 +162,22 @@ onMounted(load)
   border: 1px solid rgba(229, 72, 77, 0.24);
   font-size: var(--text-xs);
   color: var(--danger);
+  white-space: nowrap;
 }
 
 .batch-card__purge:hover {
   background: rgba(229, 72, 77, 0.06);
+}
+
+@media (max-width: 767px) {
+  .batch-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  .batch-card__actions {
+    justify-content: flex-end;
+  }
 }
 </style>

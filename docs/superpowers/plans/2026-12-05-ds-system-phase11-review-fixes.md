@@ -396,13 +396,13 @@
 
 **bite-sized 步骤:**
 
-- [ ] 根页改用 auth store 角色判断，侧栏同步。
-- [ ] 分类菜单加 ESC、首项聚焦、焦点归还。
-- [ ] 文档“新版本”加 `v-if="canEdit"`。
-- [ ] 设计页类型选项按无损转换生成，有损置灰。
-- [ ] 用户管理行加 767px 两行网格。
-- [ ] 回收站按钮 `white-space: nowrap`，窄屏纵向排列。
-- [ ] 补前端 Vitest，跑 `npm run test:unit`。
+- [x] 根页改用 auth store 角色判断，侧栏同步。
+- [x] 分类菜单加 ESC、首项聚焦、焦点归还。
+- [x] 文档“新版本”加 `v-if="canEdit"`。
+- [x] 设计页类型选项按无损转换生成，有损置灰。
+- [x] 用户管理行加 767px 两行网格。
+- [x] 回收站按钮 `white-space: nowrap`，窄屏纵向排列。
+- [x] 补前端 Vitest，跑 `npm run test:unit`。
 
 ---
 

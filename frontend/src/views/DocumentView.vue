@@ -7,7 +7,14 @@
       </div>
       <div class="document__actions">
         <button type="button" class="button pressable button--primary" @click="downloadCurrent">下载</button>
-        <button type="button" class="button pressable button--ghost" @click="uploadVersion">新版本</button>
+        <button
+          v-if="canEdit && !store.document?.is_pdf"
+          type="button"
+          class="button pressable button--ghost"
+          @click="uploadVersion"
+        >
+          新版本
+        </button>
         <button
           v-if="hasMoreActions"
           type="button"
