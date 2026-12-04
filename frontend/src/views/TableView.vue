@@ -124,48 +124,15 @@
       @submit="saveRow"
     />
 
-    <div v-if="attachmentPanel.visible" class="attachment-overlay" @click.self="attachmentPanel.visible = false">
-      <div
-        ref="attachmentDialog"
-        class="attachment-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-label="附件"
-        tabindex="-1"
-      >
-        <header class="attachment-panel__head">
-          <h2>附件</h2>
-          <button
-            type="button"
-            class="attachment-panel__close"
-            aria-label="关闭"
-            data-autofocus
-            @click="attachmentPanel.visible = false"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-        </header>
-        <div class="attachment-panel__list">
-          <div v-for="item in attachmentPanel.items" :key="item.id" class="attachment-panel__item">
-            <span class="attachment-panel__name">{{ item.filename }}</span>
-            <span class="attachment-panel__size">{{ Math.round(item.size / 1024) }} KB</span>
-            <button type="button" class="attachment-panel__download" @click="downloadAttachment(item)">
-              下载
-            </button>
-            <button type="button" class="attachment-panel__remove" @click="removeAttachment(item)">
-              删除
-            </button>
-          </div>
-          <p v-if="!attachmentPanel.items.length" class="attachment-panel__empty">暂无附件</p>
-        </div>
-        <label class="attachment-panel__upload">
-          上传附件
-          <input type="file" class="sr-only" @change="uploadAttachment" />
-        </label>
-      </div>
-    </div>
+    <AttachmentPanel
+      :visible="attachmentPanel.visible"
+      :items="attachmentPanel.items"
+      :can-edit="canEdit"
+      @close="attachmentPanel.visible = false"
+      @download="downloadAttachment"
+      @remove="removeAttachment"
+      @upload="uploadAttachment"
+    />
 
     <ConflictDialog
       :visible="conflict.visible"
@@ -187,7 +154,7 @@ import DataTable from '../components/DataTable.vue'
 import RowDrawer from '../components/RowDrawer.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ConflictDialog from '../components/ConflictDialog.vue'
-import { useFocusTrap } from '../composables/useFocusTrap'
+import AttachmentPanel from '../components/AttachmentPanel.vue'
 
 // 表数据页：分页、排序、筛选、行编辑、附件与导入导出
 const props = defineProps({ tableId: { type: String, required: true } })
@@ -197,7 +164,6 @@ const ui = useUiStore()
 const filterInputs = reactive({})
 const loadError = ref('')
 const moreOpen = ref(false)
-const attachmentDialog = ref(null)
 
 const editor = reactive({
   visible: false,
@@ -211,13 +177,6 @@ const attachmentPanel = reactive({
   field: null,
   items: [],
 })
-
-// 附件面板焦点管理：ESC 关闭并归还焦点
-useFocusTrap(
-  attachmentDialog,
-  computed(() => attachmentPanel.visible),
-  () => { attachmentPanel.visible = false },
-)
 
 const conflict = reactive({
   visible: false,
@@ -757,104 +716,4 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
   color: var(--ink-faint);
 }
 
-.attachment-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 110;
-  display: grid;
-  place-items: center;
-  padding: var(--space-4);
-  background: rgba(11, 27, 51, 0.22);
-  backdrop-filter: blur(2px);
-}
-
-.attachment-panel {
-  width: min(440px, 100%);
-  padding: var(--space-5);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-lg);
-  background: var(--glass-strong);
-  box-shadow: var(--shadow-3);
-  backdrop-filter: blur(24px);
-}
-
-.attachment-panel__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.attachment-panel__head h2 {
-  font-size: var(--text-lg);
-  font-weight: 700;
-}
-
-.attachment-panel__close {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  color: var(--ink-soft);
-}
-
-.attachment-panel__close svg {
-  width: 16px;
-  height: 16px;
-}
-
-.attachment-panel__list {
-  margin-top: var(--space-3);
-}
-
-.attachment-panel__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: var(--text-sm);
-}
-
-.attachment-panel__name {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.attachment-panel__size {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-faint);
-}
-
-.attachment-panel__remove {
-  font-size: var(--text-xs);
-  color: var(--danger);
-}
-
-.attachment-panel__download {
-  font-size: var(--text-xs);
-  color: var(--accent);
-}
-
-.attachment-panel__empty {
-  padding: var(--space-4) 0;
-  font-size: var(--text-sm);
-  color: var(--ink-faint);
-}
-
-.attachment-panel__upload {
-  display: inline-flex;
-  height: 36px;
-  align-items: center;
-  margin-top: var(--space-4);
-  padding: 0 14px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  color: var(--accent);
-  cursor: pointer;
-}
 </style>

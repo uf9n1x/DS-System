@@ -162,6 +162,32 @@ def acl_panel(user, node):
     }
 
 
+def grant_principals(user, node):
+    """
+    返回可授权主体精简列表，供 manage 用户在授权面板选择。
+
+    Args:
+        user: 当前用户。
+        node: 目标节点。
+
+    Returns:
+        dict: users 与 groups，均只含 id 与 name。
+    """
+    assert_node_visible(user, node, 'manage')
+    users = User.query.order_by(User.id.asc()).all()
+    groups = UserGroup.query.order_by(UserGroup.id.asc()).all()
+    return {
+        'users': [
+            {'id': item.id, 'name': item.username}
+            for item in users
+        ],
+        'groups': [
+            {'id': item.id, 'name': item.name}
+            for item in groups
+        ],
+    }
+
+
 def restricted_nodes(user):
     """
     列出当前用户无权限、非保密的节点。

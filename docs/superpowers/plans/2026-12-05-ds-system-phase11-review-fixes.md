@@ -231,15 +231,15 @@
 
 **bite-sized 步骤:**
 
-- [ ] 先写 `edit` 改名文档 200、改分类/表 403 测试。
-- [ ] 拆分 `rename_node` 的权限校验与纯改名逻辑，文档调用纯改名。
-- [ ] 先写只读附件面板无写入口测试。
-- [ ] TableView 附件面板按 `canEdit` 渲染上传/删除。
-- [ ] 先写 principals 接口 manage 200 / view 403 测试。
-- [ ] 实现 principals 接口与前端 API，AclPanel 改调用。
-- [ ] 先写设计页非 manage 重定向测试。
-- [ ] TableDesigner 加载后校验权限并重定向。
-- [ ] 跑后端全量 pytest、前端 Vitest。
+- [x] 先写 `edit` 改名文档 200、改分类/表 403 测试。
+- [x] 拆分 `rename_node` 的权限校验与纯改名逻辑，文档调用纯改名。
+- [x] 先写只读附件面板无写入口测试。
+- [x] TableView 附件面板按 `canEdit` 渲染上传/删除。
+- [x] 先写 principals 接口 manage 200 / view 403 测试。
+- [x] 实现 principals 接口与前端 API，AclPanel 改调用。
+- [x] 先写设计页非 manage 重定向测试。
+- [x] TableDesigner 加载后校验权限并重定向。
+- [x] 跑后端全量 pytest、前端 Vitest。
 
 ---
 

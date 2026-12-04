@@ -279,6 +279,61 @@ def test_delete_document_requires_manage(client, login, make_user):
     assert '权限' in response.get_json()['error']
 
 
+def test_edit_user_can_rename_document(client, login, make_user):
+    """edit 用户按规格可以重命名文档。"""
+    admin = make_user('admin', role='admin')
+    user = make_user('bob')
+    admin_headers = login(admin)
+    category = _category(client, admin_headers)
+    document = _document(client, admin_headers, category['id'])
+    client.post(f"/api/nodes/{category['id']}/acl", json={
+        'principal_type': 'user',
+        'principal_id': user.id,
+        'permission': 'edit',
+    }, headers=admin_headers)
+
+    headers = login(user)
+    renamed = client.put(
+        f"/api/documents/{document['id']}",
+        json={'title': '编辑者改名'},
+        headers=headers,
+    )
+
+    assert renamed.status_code == 200, renamed.get_json()
+    assert renamed.get_json()['document']['title'] == '编辑者改名'
+
+
+def test_edit_user_cannot_rename_category_or_table(client, login, make_user):
+    """edit 用户仍不能改分类名或表显示名。"""
+    admin = make_user('admin', role='admin')
+    user = make_user('bob')
+    admin_headers = login(admin)
+    category = _category(client, admin_headers)
+    table = client.post('/api/tables', json={
+        'parent_id': category['id'],
+        'display_name': '编辑权限表',
+        'fields': [{'display_name': '姓名', 'field_type': 'text'}],
+    }, headers=admin_headers).get_json()['table']
+    client.post(f"/api/nodes/{category['id']}/acl", json={
+        'principal_type': 'user',
+        'principal_id': user.id,
+        'permission': 'edit',
+    }, headers=admin_headers)
+
+    headers = login(user)
+    category_rename = client.put(
+        f"/api/nodes/{category['id']}", json={'name': '越权改名'}, headers=headers
+    )
+    table_rename = client.put(
+        f"/api/tables/{table['id']}",
+        json={'version': table['version'], 'display_name': '越权表名'},
+        headers=headers,
+    )
+
+    assert category_rename.status_code == 403
+    assert table_rename.status_code == 403
+
+
 def test_purge_document_removes_versions_and_files(
     client, login, make_user, db_session
 ):

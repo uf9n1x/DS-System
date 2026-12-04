@@ -127,6 +127,11 @@ function typeLabel(value) {
 // 加载字段
 async function load() {
   await store.loadMeta(props.tableId)
+  if (store.meta.permission !== 'manage') {
+    ui.toast('只有可管理用户才能修改字段设计', 'error')
+    router.replace({ name: 'table', params: { tableId: props.tableId } })
+    return
+  }
   fields.value = store.meta.fields.map((field) => ({
     ...field,
     optionsText: (field.options || []).join(','),

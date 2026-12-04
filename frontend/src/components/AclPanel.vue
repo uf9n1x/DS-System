@@ -74,7 +74,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { nodesApi } from '../api/nodes'
-import { adminApi } from '../api/admin'
 import { errorMessage } from '../api/client'
 import { useUiStore } from '../store/ui'
 
@@ -89,7 +88,7 @@ const draft = reactive({ principal_type: 'user', principal_id: null, permission:
 
 const principals = computed(() =>
   draft.principal_type === 'user'
-    ? users.value.map((item) => ({ id: item.id, name: item.username }))
+    ? users.value.map((item) => ({ id: item.id, name: item.name }))
     : groups.value.map((item) => ({ id: item.id, name: item.name }))
 )
 
@@ -98,12 +97,9 @@ async function load() {
   try {
     const response = await nodesApi.aclPanel(props.nodeId)
     panel.value = response.data.panel
-    const [userResponse, groupResponse] = await Promise.all([
-      adminApi.users(),
-      adminApi.groups(),
-    ])
-    users.value = userResponse.data.users
-    groups.value = groupResponse.data.groups
+    const principalsResponse = await nodesApi.aclPrincipals(props.nodeId)
+    users.value = principalsResponse.data.users
+    groups.value = principalsResponse.data.groups
   } catch (error) {
     ui.toast(errorMessage(error, '加载授权面板失败'), 'error')
   }

@@ -148,6 +148,21 @@ def rename_node(user, node, name):
     """
     if not permission_at_least(effective_permission(user, node), 'manage'):
         raise ApiError('没有重命名该节点的权限', 403)
+    return apply_node_name(user, node, name)
+
+
+def apply_node_name(user, node, name):
+    """
+    在调用方已完成权限校验后，按同级重名规则直接更新节点名称。
+
+    Args:
+        user: 操作人。
+        node: 目标节点。
+        name: 新名称。
+
+    Returns:
+        str: 旧名称，供审计记录。
+    """
     name = _normalize_name(name)
     _check_name_conflict(node.parent_id, node.node_type, name, exclude_id=node.id)
     old_name = node.name

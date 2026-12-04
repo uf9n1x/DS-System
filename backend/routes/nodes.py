@@ -17,7 +17,12 @@ from ..services.acl import (
     effective_permission_map,
     permission_at_least,
 )
-from ..services.acl_view import acl_panel, explain_permission, restricted_nodes
+from ..services.acl_view import (
+    acl_panel,
+    explain_permission,
+    grant_principals,
+    restricted_nodes,
+)
 from ..services.audit import record_audit
 from ..services.nodes import (
     build_tree,
@@ -69,6 +74,17 @@ def acl_panel_endpoint(node_id):
     node = get_node(node_id)
     assert_node_visible(user, node, 'manage')
     return jsonify({'panel': acl_panel(user, node)}), 200
+
+
+@bp.route(
+    '/<int:node_id>/acl/principals', methods=['GET'], strict_slashes=False
+)
+@jwt_required()
+def acl_principals_endpoint(node_id):
+    """返回 manage 用户可选择的授权主体。"""
+    user = get_current_user()
+    node = get_node(node_id)
+    return jsonify(grant_principals(user, node)), 200
 
 
 @bp.route('/<int:node_id>', methods=['GET'], strict_slashes=False)

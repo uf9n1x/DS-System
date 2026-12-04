@@ -23,6 +23,8 @@ export const nodesApi = {
   explain: (id) => client.get(`/nodes/${id}/acl/explain`),
   // 授权面板
   aclPanel: (id) => client.get(`/nodes/${id}/acl/panel`),
+  // 可授权主体（manage 校验）
+  aclPrincipals: (id) => client.get(`/nodes/${id}/acl/principals`),
   // 受限节点
   restricted: () => client.get('/nodes/restricted'),
   // 申请访问

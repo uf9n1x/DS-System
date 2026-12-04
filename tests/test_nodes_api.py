@@ -310,3 +310,55 @@ def test_confidential_ancestor_blocks_granted_grandchild_api(
 
     assert detail.status_code == 404
     assert children.status_code == 404
+
+
+def test_manage_user_can_list_grant_principals(client, login, make_user):
+    """普通 manage 用户可以列出可授权主体，但只返回精简字段。"""
+    admin = make_user('admin', role='admin')
+    manager = make_user('manager')
+    target = make_user('target')
+    admin_headers = login(admin)
+    root = _create_category(client, admin_headers, '授权主体根')
+    client.post(f"/api/nodes/{root['id']}/acl", json={
+        'principal_type': 'user',
+        'principal_id': manager.id,
+        'permission': 'manage',
+    }, headers=admin_headers)
+    group = client.post('/api/admin/groups', json={
+        'name': '授权主体组',
+    }, headers=admin_headers)
+    assert group.status_code == 201
+
+    headers = login(manager)
+    response = client.get(
+        f"/api/nodes/{root['id']}/acl/principals", headers=headers
+    )
+
+    assert response.status_code == 200, response.get_json()
+    payload = response.get_json()
+    user_names = {item['name'] for item in payload['users']}
+    group_names = {item['name'] for item in payload['groups']}
+    assert target.username in user_names
+    assert '授权主体组' in group_names
+    assert all(set(item) == {'id', 'name'} for item in payload['users'])
+
+
+def test_acl_panel_principals_requires_manage(client, login, make_user):
+    """view 用户不能调用可授权主体接口。"""
+    admin = make_user('admin', role='admin')
+    user = make_user('bob')
+    admin_headers = login(admin)
+    root = _create_category(client, admin_headers, '授权主体受限根')
+    client.post(f"/api/nodes/{root['id']}/acl", json={
+        'principal_type': 'user',
+        'principal_id': user.id,
+        'permission': 'view',
+    }, headers=admin_headers)
+
+    headers = login(user)
+    response = client.get(
+        f"/api/nodes/{root['id']}/acl/principals", headers=headers
+    )
+
+    assert response.status_code == 403
+    assert '权限' in response.get_json()['error']

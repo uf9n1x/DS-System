@@ -18,7 +18,7 @@ from .document_files import (
     version_path,
 )
 from .extractors import extract_text
-from .nodes import create_node, rename_node
+from .nodes import apply_node_name, create_node
 
 MAX_VERSIONS = 10
 
@@ -252,7 +252,7 @@ def rename_document(user, document, title):
         str: 旧标题。
     """
     node, _ = _require(document, user, 'edit')
-    return rename_node(user, node, title)
+    return apply_node_name(user, node, title)
 
 
 def document_payload(document, user):
