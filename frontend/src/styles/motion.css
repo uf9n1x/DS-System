@@ -78,13 +78,13 @@
 }
 
 .row-hover:hover {
-  background: rgba(47, 124, 246, 0.03);
+  background: rgba(156, 59, 46, 0.04);
 }
 
 /* 输入框：聚焦外圈 */
 .focus-ring:focus-visible {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(47, 124, 246, 0.14);
+  box-shadow: 0 0 0 3px var(--accent-soft);
   outline: none;
 }
 

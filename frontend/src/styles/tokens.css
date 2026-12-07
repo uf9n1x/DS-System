@@ -1,41 +1,78 @@
-/* Arctic Glass 设计令牌：颜色、字体、字阶、间距、圆角、阴影与动效 */
+/* Archive 档案馆设计令牌：暖纸、墨色、朱砂、衬线标题与发丝分隔线 */
 :root {
-  --bg-base: #f2f8ff;
-  --bg-ice: #e4f1ff;
-  --bg-warm: #ffffff;
-  --ink: #0b1b33;
-  --ink-soft: #5b7290;
-  --ink-faint: #8ba0ba;
-  --accent: #2f7cf6;
-  --accent-strong: #1f62d6;
-  --accent-soft: #e8f1ff;
-  --edge: #38d6c4;
-  --danger: #e5484d;
-  --success: #0f9d76;
-  --glass: rgba(255, 255, 255, 0.68);
-  --glass-strong: rgba(255, 255, 255, 0.86);
-  --glass-border: rgba(255, 255, 255, 0.78);
-  --line: rgba(11, 27, 51, 0.08);
-  --line-strong: rgba(11, 27, 51, 0.14);
+  /* 纸面 */
+  --paper: #f4f0e8;
+  --paper-raised: #fbf8f1;
+  --paper-sunken: #ede7db;
 
-  --font-display: 'Manrope', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  --font-body: 'Microsoft YaHei', 'PingFang SC', 'Manrope', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  /* 墨色 */
+  --ink: #1c1917;
+  --ink-soft: #57504a;
+  --ink-faint: #8a8177;
 
+  /* 分隔线 */
+  --rule: rgba(28, 25, 23, 0.1);
+  --rule-strong: rgba(28, 25, 23, 0.18);
+
+  /* 朱砂强调色：仅用于主操作、选中、焦点与关键数字 */
+  --accent: #9c3b2e;
+  --accent-strong: #7c2b21;
+  --accent-soft: rgba(156, 59, 46, 0.08);
+
+  /* 状态色 */
+  --success: #2e6b4f;
+  --warning: #94651c;
+  --danger: #a32b2b;
+  --info: #33587a;
+
+  /* 类型辅助色：只用于图标描边与 2px 左标，不用于正文 */
+  --type-category: #2e6b4f;
+  --type-table: #33587a;
+  --type-text: #57504a;
+  --type-pdf: #9c3b2e;
+  --type-word: #2f4f7a;
+  --type-excel: #2e6b4f;
+  --type-image: #6b4e7a;
+  --type-ppt: #94651c;
+  --type-archive: #7a5a1e;
+
+  /* 旧令牌别名：保证阶段十五及以前组件平滑迁移，后续组件替换后逐项移除 */
+  --bg-base: var(--paper);
+  --bg-ice: var(--paper-sunken);
+  --bg-warm: var(--paper-raised);
+  --edge: var(--accent);
+  --glass: var(--paper-raised);
+  --glass-strong: var(--paper-raised);
+  --glass-border: var(--rule);
+  --line: var(--rule);
+  --line-strong: var(--rule-strong);
+  --surface-sunken: var(--paper-sunken);
+
+  /* 字体 */
+  --font-serif: 'Noto Serif SC', 'Source Serif 4', serif;
+  --font-display: var(--font-serif);
+  --font-body: 'Noto Sans SC', 'Manrope', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+
+  /* 字阶 */
+  --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-base: 15px;
-  --text-lg: 18px;
-  --text-xl: 24px;
-  --text-2xl: 32px;
+  --text-lg: 17px;
+  --text-xl: 22px;
+  --text-2xl: 30px;
   --text-3xl: 44px;
-  --text-4xl: 64px;
+  --text-4xl: 60px;
 
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
+  /* 形状 */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
   --radius-pill: 999px;
 
+  /* 间距：4px 基准 */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -45,22 +82,33 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  --shadow-1: 0 2px 8px rgba(31, 98, 214, 0.06);
-  --shadow-2: 0 8px 28px rgba(31, 98, 214, 0.10);
-  --shadow-3: 0 24px 64px rgba(11, 27, 51, 0.16);
+  /* 阴影：仅用于下拉、抽屉、对话框 */
+  --shadow-1: 0 1px 2px rgba(28, 25, 23, 0.06);
+  --shadow-2: 0 8px 24px rgba(28, 25, 23, 0.1);
+  --shadow-3: 0 24px 64px rgba(28, 25, 23, 0.18);
 
+  /* 动效 */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-fast: 160ms;
-  --dur-base: 320ms;
-  --dur-slow: 640ms;
+  --dur-base: 240ms;
+  --dur-slow: 320ms;
 
-  --shell-max: 1440px;
-  --sidebar-width: 280px;
-  --topbar-height: 64px;
+  /* 布局 */
+  --shell-max: 1280px;
+  --sidebar-width: 300px;
+  --topbar-height: 60px;
 }
 
 @media (min-width: 1024px) and (max-width: 1439px) {
   :root {
-    --sidebar-width: 240px;
+    --sidebar-width: 260px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
   }
 }

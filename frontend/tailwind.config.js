@@ -106,7 +106,7 @@ export default {
       },
       fontFamily: {
         sans: ['Noto Sans SC', 'Manrope', 'sans-serif'],
-        display: ['Manrope', 'Noto Sans SC', 'sans-serif'],
+        display: ['Noto Serif SC', 'Source Serif 4', 'serif'],
         mono: ['JetBrains Mono', 'monospace'],
       },
       boxShadow: {

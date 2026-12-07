@@ -16,10 +16,10 @@ body {
 body {
   font-family: var(--font-body);
   font-size: var(--text-base);
-  background-color: var(--bg-base);
+  background-color: var(--paper);
   color: var(--ink);
-  line-height: 1.7;
-  letter-spacing: 0.02em;
+  line-height: 1.75;
+  letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -35,8 +35,9 @@ h2,
 h3,
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
 }
 
 .font-mono,
@@ -47,7 +48,7 @@ kbd {
 }
 
 ::selection {
-  background: rgba(47, 124, 246, 0.18);
+  background: rgba(156, 59, 46, 0.16);
   color: var(--ink);
 }
 
@@ -62,14 +63,14 @@ kbd {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(91, 114, 144, 0.28);
+  background: rgba(87, 80, 74, 0.28);
   border: 3px solid transparent;
-  border-radius: var(--radius-pill);
+  border-radius: 6px;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(91, 114, 144, 0.45);
+  background: rgba(87, 80, 74, 0.45);
   background-clip: content-box;
 }
 

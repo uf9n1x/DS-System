@@ -10,12 +10,12 @@
 
 ### Task1 设计令牌与基础层
 
-- [ ] 安装 `@fontsource/noto-serif-sc`、`@fontsource/source-serif-4`（提交 lock）
-- [ ] 重写 `frontend/src/styles/tokens.css`：纸面/墨色/朱砂 + 新字阶/圆角/阴影/动效
-- [ ] `style.css`：新 body 字体、焦点环、滚动条、selection
-- [ ] `AtmosphereBackdrop.vue`：去蓝/青光雾与 blur，改暖纸 + 径向 + 2.5% 噪点
-- [ ] `main.js` 引入新字体（只引 600/700）
-- [ ] 提交 `feat(frontend): Task1 Archive 设计令牌与基础层`
+- [x] 安装 `@fontsource/noto-serif-sc`、`@fontsource/source-serif-4`（提交 lock）
+- [x] 重写 `frontend/src/styles/tokens.css`：纸面/墨色/朱砂 + 新字阶/圆角/阴影/动效
+- [x] `style.css`：新 body 字体、焦点环、滚动条、selection
+- [x] `AtmosphereBackdrop.vue`：去蓝/青光雾与 blur，改暖纸 + 径向 + 2.5% 噪点
+- [x] `main.js` 引入新字体（只引 600/700）
+- [x] 提交 `feat(frontend): Task1 Archive 设计令牌与基础层`
 
 **验收**：页面底色/字色/焦点环变化；无 `backdrop-filter` 常规表面；build 通过。
 
