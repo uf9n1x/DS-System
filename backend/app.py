@@ -153,7 +153,14 @@ def _init_extensions(app):
         app,
         origins="*",
         supports_credentials=True,
-        expose_headers=["Authorization", "X-Request-Id"],
+        expose_headers=[
+            "Authorization",
+            "X-Request-Id",
+            "X-Template-Note",
+            "X-Template-Note-Encoded",
+            "X-Export-Hint",
+            "X-Export-Hint-Encoded",
+        ],
     )
     jwt.init_app(app)
     db.init_app(app)

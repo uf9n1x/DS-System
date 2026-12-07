@@ -1,6 +1,7 @@
 """导出 xlsx、csv 与含附件 zip 测试。"""
 
 from io import BytesIO
+from urllib.parse import unquote
 from zipfile import ZipFile
 
 import pytest
@@ -343,4 +344,8 @@ def test_export_large_table_marks_slow_hint(client, login, make_user,
                           headers=headers)
 
     assert response.status_code == 200
-    assert response.headers.get('X-Export-Hint')
+    hint = response.headers.get('X-Export-Hint', '')
+    hint.encode('latin-1')
+    assert response.headers.get('X-Export-Hint-Encoded') == '1'
+    decoded = unquote(hint)
+    assert '3 行' in decoded and '数据量较大' in decoded

@@ -1,6 +1,7 @@
 """Excel/CSV 导入、类型推断与错误报告测试。"""
 
 from io import BytesIO
+from urllib.parse import unquote
 
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -471,7 +472,10 @@ def test_download_template_marks_attachment_column(client, login, make_user):
     text = response.data.decode('utf-8-sig')
     assert '名称' in text and '附件' in text
     note = response.headers.get('X-Template-Note', '')
-    assert '附件' in note and '页面单独上传' in note
+    note.encode('latin-1')
+    assert response.headers.get('X-Template-Note-Encoded') == '1'
+    decoded = unquote(note)
+    assert '附件' in decoded and '页面单独上传' in decoded
 
 
 def test_download_template_requires_edit(client, login, make_user):

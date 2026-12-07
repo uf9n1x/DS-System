@@ -44,9 +44,9 @@ export const tablesApi = {
   // 带响应头的导出（用于显示总行数与大数据量提示）
   exportBlobWithMeta: (id, params) =>
     fetchBlobWithMeta(`/api/tables/${id}/export`, params),
-  // 导入模板（表头与字段一致）
+  // 导入模板（表头与字段一致，响应头含附件/日期填写提示）
   templateBlob: (id, params) =>
-    fetchBlob(`/api/tables/${id}/template`, params),
+    fetchBlobWithMeta(`/api/tables/${id}/template`, params),
   // 行附件列表
   attachments: (id, rowId) =>
     client.get(`/tables/${id}/rows/${rowId}/attachments`),

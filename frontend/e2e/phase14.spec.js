@@ -5,6 +5,7 @@
  * 全部断言基于真实浏览器状态，不复用 jsdom 中不可信的假绿。
  */
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 const ADMIN_PASSWORD = process.env.DS_ADMIN_PASSWORD
 
@@ -510,3 +511,69 @@ test.describe('P14-04 多字段资料表', () => {
     })
   })
 })
+
+/**
+ * 通过 API 造一张同时含附件与日期字段的资料表。
+ *
+ * @param {import('@playwright/test').APIRequestContext} request 请求上下文
+ * @returns {Promise<{tableId: number, tableName: string}>} 表 ID 与表名
+ */
+async function createAttachmentDateTable(request) {
+  const suffix = Date.now().toString(36)
+  const headers = await apiHeaders(request)
+  const categoryResponse = await request.post('/api/nodes', {
+    headers,
+    data: {
+      parent_id: null,
+      node_type: 'category',
+      name: `E2E下载模板根-${suffix}`,
+    },
+  })
+  expect(categoryResponse.ok()).toBeTruthy()
+  const categoryId = (await categoryResponse.json()).node.id
+  const tableName = `E2E下载模板表-${suffix}`
+  const tableResponse = await request.post('/api/tables', {
+    headers,
+    data: {
+      parent_id: categoryId,
+      display_name: tableName,
+      fields: [
+        { display_name: '名称', field_type: 'text' },
+        { display_name: '附件', field_type: 'attachment' },
+        { display_name: '日期', field_type: 'date' },
+      ],
+    },
+  })
+  expect(tableResponse.ok()).toBeTruthy()
+  const tableId = (await tableResponse.json()).table.id
+  const rowResponse = await request.post(`/api/tables/${tableId}/rows`, {
+    headers,
+    data: { values: { f_1: 'E2E导出样例' } },
+  })
+  expect(rowResponse.ok()).toBeTruthy()
+  return { tableId, tableName }
+}
+
+test.describe('P14-05 下载导入模板响应头', () => {
+  test('含附件与日期字段时模板可下载并显示中文提示', async ({ page, request }) => {
+    const { tableId, tableName } = await createAttachmentDateTable(request)
+    await login(page)
+    await page.goto(`/table/${tableId}`)
+    await expect(page.getByRole('heading', { name: tableName })).toBeVisible()
+
+    await page.getByRole('button', { name: '更多' }).click()
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('menuitem', { name: '下载导入模板' }).click(),
+    ])
+    expect(download.suggestedFilename()).toMatch(/\.xlsx$/)
+    const savedPath = test.info().outputPath('p14-05-template.xlsx')
+    await download.saveAs(savedPath)
+    const content = await readFile(savedPath)
+    expect(content.length).toBeGreaterThan(0)
+
+    // 提示由 percent-encoded 响应头解码而来，不得因 latin-1 编码问题丢失
+    await expect(page.getByText(/页面单独上传|日期请填/)).toBeVisible()
+  })
+})
+

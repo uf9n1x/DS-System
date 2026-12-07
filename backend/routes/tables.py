@@ -1,5 +1,7 @@
 """资料表接口：建表、结构、行、导入导出、附件。"""
 
+from urllib.parse import quote
+
 from flask import Blueprint, Response, jsonify, request, send_file
 from flask_jwt_extended import jwt_required
 
@@ -333,7 +335,8 @@ def download_template_endpoint(table_id):
         notes.append('日期请填 YYYY-MM-DD，日期时间填 YYYY-MM-DD HH:MM:SS')
     headers = {'Content-Disposition': content_disposition(filename)}
     if notes:
-        headers['X-Template-Note'] = '；'.join(notes)
+        headers['X-Template-Note'] = quote('；'.join(notes), safe='')
+        headers['X-Template-Note-Encoded'] = '1'
 
     return Response(content, mimetype=mime, headers=headers)
 
@@ -376,9 +379,11 @@ def export_endpoint(table_id):
     }
     hint_threshold = export_hint_rows()
     if hint_threshold and total > hint_threshold:
-        headers['X-Export-Hint'] = (
-            f'共 {total} 行，数据量较大，导出期间请勿关闭页面'
+        headers['X-Export-Hint'] = quote(
+            f'共 {total} 行，数据量较大，导出期间请勿关闭页面',
+            safe='',
         )
+        headers['X-Export-Hint-Encoded'] = '1'
     return Response(content, mimetype=mime, headers=headers)
 
 

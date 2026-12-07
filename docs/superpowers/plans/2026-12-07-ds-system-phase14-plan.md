@@ -54,12 +54,12 @@
 
 ### Task5 P14-05 自定义中文响应头（P1）
 
-- [ ] `X-Template-Note` / `X-Export-Hint` percent-encode，并加 `*-Encoded: 1`
-- [ ] CORS `expose_headers` 增加四个头
-- [ ] 前端模板下载改带响应头，解码后 info toast；导出提示解码
-- [ ] pytest：头可 latin-1 编码且解码正确；`X-Export-Hint` 用 monkeypatch 阈值触发
-- [ ] E2E：含 attachment/date 字段的表模板下载成功
-- [ ] 提交 `fix(table): Task5 中文响应头编码与模板下载`
+- [x] `X-Template-Note` / `X-Export-Hint` percent-encode，并加 `*-Encoded: 1`
+- [x] CORS `expose_headers` 增加四个头
+- [x] 前端模板下载改带响应头，解码后 info toast；导出提示解码
+- [x] pytest：头可 latin-1 编码且解码正确；`X-Export-Hint` 用 monkeypatch 阈值触发
+- [x] E2E：含 attachment/date 字段的表模板下载成功
+- [x] 提交 `fix(table): Task5 中文响应头编码与模板下载`
 
 **验收**：模板下载不再 500；提示文案正确；大表导出提示不再 500。
 

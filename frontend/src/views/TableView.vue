@@ -547,15 +547,37 @@ async function downloadAttachment(item) {
 async function downloadTemplate() {
   if (!canEdit.value) return
   try {
-    const blob = await tablesApi.templateBlob(props.tableId, {
+    const { blob, headers } = await tablesApi.templateBlob(props.tableId, {
       format: 'xlsx',
       sample: 1,
     })
     const name = `${store.meta?.display_name || '资料表'}_导入模板.xlsx`
     saveBlob(blob, name)
     ui.toast('模板已下载，按表头填写后再导入', 'success')
+    const note = decodeHeaderValue(headers, 'x-template-note')
+    if (note) ui.toast(note, 'info')
   } catch (error) {
     ui.toast(errorMessage(error, '模板下载失败'), 'error')
+  }
+}
+
+/**
+ * 解码后端 percent-encoded 的自定义响应头。
+ *
+ * HTTP 头只能是 latin-1，后端把中文提示编码为 ASCII；解码失败时静默返回空串，
+ * 不能因为提示异常影响文件下载。
+ *
+ * @param {object} headers axios 响应头
+ * @param {string} name 响应头名称（小写）
+ * @returns {string} 解码后的提示；无提示或解码失败时为空串
+ */
+function decodeHeaderValue(headers, name) {
+  const raw = headers?.[name]
+  if (!raw) return ''
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return ''
   }
 }
 
@@ -678,7 +700,7 @@ async function exportData(includeAttachments) {
       props.tableId, params,
     )
     const rows = headers['x-export-rows']
-    const hint = headers['x-export-hint']
+    const hint = decodeHeaderValue(headers, 'x-export-hint')
     const name = `${store.meta?.display_name || '资料表'}.xlsx`
     saveBlob(blob, name)
     // 大数据量时后端会给出提示，这里一并展示，避免用户以为导出"没反应"
