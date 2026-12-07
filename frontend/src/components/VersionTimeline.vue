@@ -83,16 +83,20 @@ function formatSize(size) {
 
 <style scoped>
 .timeline {
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.55);
+  position: sticky;
+  top: 0;
+  padding: 16px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
 }
 
 .timeline__title {
-  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  font-size: 10px;
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   color: var(--ink-faint);
 }
 
@@ -100,7 +104,9 @@ function formatSize(size) {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: var(--space-3);
+  margin-top: 12px;
+  padding-left: 14px;
+  border-left: 1px solid var(--rule);
   list-style: none;
 }
 
@@ -109,16 +115,16 @@ function formatSize(size) {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
   transition: background-color var(--dur-fast) ease;
 }
 
 .timeline__item:hover {
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--paper-sunken);
 }
 
 .timeline__item.is-selected {
-  background: rgba(47, 124, 246, 0.06);
+  background: var(--accent-soft);
 }
 
 .timeline__main {
@@ -127,21 +133,25 @@ function formatSize(size) {
   align-items: flex-start;
   gap: 10px;
   min-width: 0;
-  padding: 10px 8px;
+  padding: 9px 6px;
   text-align: left;
 }
 
 .timeline__dot {
+  position: absolute;
+  left: -18px;
+  top: 15px;
   width: 7px;
   height: 7px;
-  margin-top: 6px;
   border-radius: 50%;
-  background: var(--line-strong);
+  border: 1.5px solid var(--rule-strong);
+  background: var(--paper-raised);
 }
 
 .timeline__item.is-current .timeline__dot {
+  border-color: var(--accent);
   background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(47, 124, 246, 0.16);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .timeline__body {
@@ -165,7 +175,8 @@ function formatSize(size) {
 
 .timeline__tag {
   padding: 1px 6px;
-  border-radius: var(--radius-pill);
+  border: 1px solid rgba(156, 59, 46, 0.16);
+  border-radius: var(--radius-xs);
   background: var(--accent-soft);
   font-size: 10px;
   color: var(--accent-strong);
@@ -177,7 +188,7 @@ function formatSize(size) {
 }
 
 .timeline__status.is-failed {
-  color: #b45309;
+  color: var(--warning);
 }
 
 .timeline__meta {

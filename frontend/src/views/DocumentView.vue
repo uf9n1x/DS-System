@@ -415,8 +415,8 @@ defineExpose({ sameExtension, onVersionDrop })
 .document__title {
   overflow: hidden;
   font-size: var(--text-2xl);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -424,7 +424,8 @@ defineExpose({ sameExtension, onVersionDrop })
 .document__badge {
   padding: 2px 9px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
+  background: var(--paper-sunken);
   font-size: 11px;
   color: var(--ink-soft);
 }
@@ -454,19 +455,18 @@ defineExpose({ sameExtension, onVersionDrop })
 
 .button--primary {
   background: var(--accent);
-  color: #fff;
-  box-shadow: 0 8px 18px rgba(47, 124, 246, 0.24);
+  color: var(--paper-raised);
 }
 
 .button--ghost {
   border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.6);
-  color: var(--ink-soft);
+  background: transparent;
+  color: var(--ink);
 }
 
 .button--ghost:hover {
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--paper-sunken);
 }
 
 .document__menu {
@@ -478,11 +478,10 @@ defineExpose({ sameExtension, onVersionDrop })
   width: 140px;
   flex-direction: column;
   padding: 5px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-md);
-  background: var(--glass-strong);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   box-shadow: var(--shadow-2);
-  backdrop-filter: blur(18px);
 }
 
 .document__menu button {
@@ -494,7 +493,7 @@ defineExpose({ sameExtension, onVersionDrop })
 }
 
 .document__menu button:hover {
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--accent-soft);
 }
 
 .document__menu button.is-danger {
@@ -503,14 +502,14 @@ defineExpose({ sameExtension, onVersionDrop })
 
 .document__warning {
   font-size: var(--text-xs);
-  color: #b45309;
+  color: var(--warning);
 }
 
 .document__body {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(240px, 3fr);
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) clamp(240px, 20vw, 300px);
+  gap: var(--space-5);
   align-items: start;
 }
 
@@ -526,8 +525,8 @@ defineExpose({ sameExtension, onVersionDrop })
   z-index: 5;
   padding: 8px 16px;
   border: 1px dashed var(--accent);
-  border-radius: var(--radius-pill);
-  background: var(--glass-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   box-shadow: var(--shadow-2);
   font-size: var(--text-sm);
   color: var(--accent-strong);
@@ -537,18 +536,18 @@ defineExpose({ sameExtension, onVersionDrop })
 
 .document__loading {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(240px, 3fr);
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) clamp(240px, 20vw, 300px);
+  gap: var(--space-5);
 }
 
 .document__skeleton {
   height: 520px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.35),
-    rgba(255, 255, 255, 0.8),
-    rgba(255, 255, 255, 0.35)
+    var(--paper-sunken),
+    var(--paper-raised),
+    var(--paper-sunken)
   );
   background-size: 200% 100%;
   animation: document-shimmer 1.4s linear infinite;

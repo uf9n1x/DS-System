@@ -263,9 +263,9 @@ watch(draft, (value) => {
   display: flex;
   flex-direction: column;
   min-height: 520px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   overflow: hidden;
 }
 
@@ -273,8 +273,9 @@ watch(draft, (value) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px var(--space-5);
-  border-bottom: 1px solid var(--line);
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper-raised);
 }
 
 .reader__file {
@@ -284,7 +285,7 @@ watch(draft, (value) => {
 }
 
 .reader__edit {
-  height: 30px;
+  height: 32px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
@@ -302,7 +303,7 @@ watch(draft, (value) => {
   flex: 1;
   place-items: center;
   padding: var(--space-4);
-  background: rgba(242, 248, 255, 0.6);
+  background: var(--paper-sunken);
 }
 
 .reader__media img {
@@ -312,13 +313,17 @@ watch(draft, (value) => {
 }
 
 .reader__docx {
-  padding: var(--space-5);
+  display: block;
+  padding: 40px;
   overflow: auto;
 }
 
 .reader__docx-body {
-  font-size: 14px;
-  line-height: 1.75;
+  max-width: 1080px;
+  font-family: var(--font-serif);
+  font-size: 16.5px;
+  line-height: 1.9;
+  letter-spacing: 0.01em;
   color: var(--ink);
 }
 
@@ -326,8 +331,9 @@ watch(draft, (value) => {
 .reader__docx-body :deep(h2),
 .reader__docx-body :deep(h3) {
   font-family: var(--font-display);
+  font-weight: 600;
   margin: 1.1em 0 0.5em;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .reader__docx-body :deep(table) {
@@ -351,7 +357,7 @@ watch(draft, (value) => {
 .reader__pdf {
   padding: var(--space-4);
   overflow: auto;
-  background: var(--surface-sunken, #f4f5f7);
+  background: var(--paper-sunken);
 }
 
 .reader__pdf-pages {
@@ -364,7 +370,7 @@ watch(draft, (value) => {
 .reader__pdf-pages :deep(canvas.pdf-page) {
   max-width: 100%;
   height: auto !important;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-1);
   background: #fff;
 }
 
@@ -392,12 +398,14 @@ watch(draft, (value) => {
 }
 
 .reader__prose {
-  max-width: 78ch;
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-5);
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.8;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0;
+  padding: 40px 40px 56px;
+  font-family: var(--font-serif);
+  font-size: 16.5px;
+  line-height: 1.9;
+  letter-spacing: 0.01em;
   color: var(--ink);
   white-space: pre-wrap;
   word-break: break-word;
@@ -415,9 +423,9 @@ watch(draft, (value) => {
 .reader__markdown :deep(h6) {
   margin: 1.4em 0 0.6em;
   font-family: var(--font-display);
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 .reader__markdown :deep(h1) {
@@ -454,26 +462,27 @@ watch(draft, (value) => {
 
 .reader__markdown :deep(blockquote) {
   margin: 1em 0;
-  padding: 0.2em 1em;
-  border-left: 3px solid var(--line-strong);
+  padding: 0.2em 1.1em;
+  border-left: 2px solid var(--rule-strong);
   color: var(--ink-soft);
 }
 
 .reader__markdown :deep(pre) {
   margin: 1em 0;
   padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunken, #f4f5f7);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  background: var(--paper-sunken);
   overflow-x: auto;
 }
 
 .reader__markdown :deep(code) {
   padding: 0.12em 0.35em;
-  border-radius: 4px;
-  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  background: var(--paper-sunken);
   font-family: var(--font-mono);
-  font-size: 0.9em;
+  font-size: 0.84em;
 }
 
 .reader__markdown :deep(pre code) {
@@ -496,7 +505,7 @@ watch(draft, (value) => {
 }
 
 .reader__markdown :deep(th) {
-  background: rgba(15, 23, 42, 0.04);
+  background: var(--paper-sunken);
   font-weight: 600;
 }
 
@@ -522,9 +531,9 @@ watch(draft, (value) => {
   display: block;
   width: 100%;
   min-height: 60vh;
-  padding: var(--space-5);
+  padding: 32px 40px;
   border: 0;
-  background: transparent;
+  background: var(--paper-raised);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   line-height: 1.8;
@@ -539,7 +548,7 @@ watch(draft, (value) => {
   justify-content: space-between;
   padding: 10px var(--space-5);
   border-top: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--paper-sunken);
 }
 
 .reader__count {
@@ -553,7 +562,7 @@ watch(draft, (value) => {
   padding: 0 18px;
   border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #fff;
+  color: var(--paper-raised);
   font-size: var(--text-sm);
   font-weight: 500;
 }
@@ -571,5 +580,17 @@ watch(draft, (value) => {
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   color: var(--ink-soft);
+}
+
+@media (max-width: 767px) {
+  .reader__head {
+    padding: 10px 16px;
+  }
+
+  .reader__docx,
+  .reader__prose,
+  .reader__textarea {
+    padding: 24px 20px 36px;
+  }
 }
 </style>

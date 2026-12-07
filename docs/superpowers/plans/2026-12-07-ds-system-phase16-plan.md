@@ -61,10 +61,10 @@
 
 ### Task6 文档页与阅读器
 
-- [ ] `DocumentView.vue`：标题衬线、版本时间线新样式
-- [ ] `DocumentReader.vue`：纸面阅读器；Markdown 正文衬线 16.5/1.9、68ch
-- [ ] `VersionTimeline.vue`：1px 竖线 + 圆点，当前版朱砂实心
-- [ ] 提交 `feat(frontend): Task6 文档阅读器`
+- [x] `DocumentView.vue`：标题衬线、版本时间线新样式
+- [x] `DocumentReader.vue`：纸面阅读器；Markdown 正文衬线 16.5/1.9、主列铺满（行宽上限 1080px）
+- [x] `VersionTimeline.vue`：1px 竖线 + 圆点，当前版朱砂实心
+- [x] 提交 `feat(frontend): Task6 文档阅读器`
 
 **验收**：阅读区长文可读性提升；Markdown/PDF/DOCX 预览表面统一。
 
