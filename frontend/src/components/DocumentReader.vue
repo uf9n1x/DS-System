@@ -64,7 +64,9 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useUiStore } from '../store/ui'
 import EmptyState from './EmptyState.vue'
+import { DIRTY_MESSAGE, useDirtyGuard } from '../utils/dirty'
 import {
   PDF_MAX_PAGES,
   isDocx,
@@ -84,6 +86,7 @@ const emit = defineEmits(['update:modelValue', 'save', 'download'])
 
 const editing = ref(false)
 const draft = ref('')
+const dirtyGuard = useDirtyGuard('document-reader')
 
 const isImage = computed(() => /\.(jpe?g|png)$/i.test(props.version?.filename || ''))
 const isDocxPreview = computed(() => isDocx(props.version?.filename))
@@ -162,12 +165,13 @@ async function renderPreview() {
   }
 }
 
-// 切换版本时退出编辑并同步正文；预览内容随版本/URL 变化重渲染
+// 切换版本或保存成功时同步正文：真正离开编辑态即注销脏标记
 watch(
   () => [props.version?.id, props.modelValue],
   () => {
     editing.value = false
     draft.value = props.modelValue
+    dirtyGuard.unregister()
   },
   { immediate: true }
 )
@@ -182,6 +186,7 @@ watch(
 
 onBeforeUnmount(() => {
   renderToken += 1
+  dirtyGuard.unregister()
   releasePdf()
 })
 
@@ -189,12 +194,14 @@ onBeforeUnmount(() => {
 function startEdit() {
   draft.value = props.modelValue
   editing.value = true
+  dirtyGuard.register()
 }
 
 // 放弃修改
 function cancel() {
   draft.value = props.modelValue
   editing.value = false
+  dirtyGuard.unregister()
 }
 
 // 保存正文
@@ -202,6 +209,38 @@ function save() {
   emit('update:modelValue', draft.value)
   emit('save', draft.value)
 }
+
+/**
+ * 版本切换前置检查：编辑态且内容有改动时弹确认。
+ *
+ * 取消时保持 editing=true 与当前草稿，父组件不得切换版本。
+ *
+ * @param {number|string} versionId 目标版本 ID
+ * @returns {Promise<boolean>} 是否允许切换
+ */
+async function requestVersionChange(versionId) {
+  if (!editing.value || !dirtyGuard.isDirty()) return true
+  if (String(versionId) === String(props.version?.id)) return true
+  return useUiStore().confirm({
+    title: '未保存的修改',
+    message: DIRTY_MESSAGE,
+    confirmText: '放弃修改离开',
+    cancelText: '留在本页',
+  })
+}
+
+// 向父组件暴露版本切换前的脏检查
+defineExpose({ requestVersionChange })
+
+// 内容变化时更新脏标记：与最后保存的正文不同即为脏
+watch(draft, (value) => {
+  if (!editing.value) return
+  if (value === props.modelValue) {
+    dirtyGuard.markClean()
+  } else {
+    dirtyGuard.markDirty()
+  }
+})
 </script>
 
 <style scoped>

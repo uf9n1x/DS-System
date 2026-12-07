@@ -53,7 +53,8 @@
     </div>
     <div v-else class="document__body">
       <DocumentReader
-        v-model="store.content"
+        ref="readerRef"
+        :model-value="store.content"
         :document="store.document"
         :version="currentVersion"
         :preview-url="previewUrl"
@@ -65,7 +66,7 @@
         :current-id="store.document?.current_version?.id"
         :selected-id="store.selectedVersionId"
         :can-manage="canManage"
-        @select="store.selectVersion"
+        @select="selectVersion"
         @rollback="rollback"
         @download="downloadVersion"
       />
@@ -110,6 +111,8 @@ const permissionLabel = computed(() => ({
 }[store.document?.permission] || ''))
 const previewUrl = ref('')
 let previewObjectUrl = ''
+// 文档阅读器暴露的脏状态与版本切换确认能力
+const readerRef = ref(null)
 
 // 加载文档
 async function load() {
@@ -209,6 +212,15 @@ async function rollback(version) {
   } catch (error) {
     ui.toast(errorMessage(error, '回滚失败'), 'error')
   }
+}
+
+// 切换版本前先询问阅读器：编辑态有未保存内容时由阅读器弹确认
+async function selectVersion(versionId) {
+  if (readerRef.value?.requestVersionChange) {
+    const allowed = await readerRef.value.requestVersionChange(versionId)
+    if (!allowed) return
+  }
+  store.selectVersion(versionId)
 }
 
 // 重命名

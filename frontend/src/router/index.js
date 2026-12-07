@@ -14,6 +14,7 @@ import AdminUsersView from '../views/AdminUsersView.vue'
 import AdminGroupsView from '../views/AdminGroupsView.vue'
 import AccessRequestsView from '../views/AccessRequestsView.vue'
 import MyRequestsView from '../views/MyRequestsView.vue'
+import { DIRTY_MESSAGE, isAnyDirty } from '../utils/dirty'
 
 // 路由表：登录注册独立，其余全部挂到主框架
 const routes = [
@@ -107,7 +108,18 @@ router.beforeEach((to) => {
       return { name: 'category', params: { nodeId: 'root' } }
     }
   }
+  // 离开有未保存内容的页面时二次确认；守卫可能早于 Pinia 安装，禁止用 store
+  if (isAnyDirty() && !window.confirm(DIRTY_MESSAGE)) {
+    return false
+  }
   return true
+})
+
+// 关闭标签页或刷新时由浏览器做通用拦截（文案不可自定义）
+window.addEventListener('beforeunload', (event) => {
+  if (!isAnyDirty()) return
+  event.preventDefault()
+  event.returnValue = ''
 })
 
 export default router

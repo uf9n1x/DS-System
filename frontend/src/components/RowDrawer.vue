@@ -93,8 +93,10 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useFocusTrap } from '../composables/useFocusTrap'
+import { useUiStore } from '../store/ui'
+import { DIRTY_MESSAGE, useDirtyGuard } from '../utils/dirty'
 
 // 行编辑抽屉：必填即时校验，提交前不改动数据类型
 const props = defineProps({
@@ -108,6 +110,9 @@ const emit = defineEmits(['close', 'submit'])
 const values = reactive({})
 const errors = reactive({})
 const drawer = ref(null)
+const dirtyGuard = useDirtyGuard('row-drawer')
+// 打开时的 values 快照，用于判断是否有未提交修改
+let snapshot = ''
 
 // 焦点陷阱：打开聚焦首个字段，ESC 关闭并归还焦点
 useFocusTrap(drawer, computed(() => props.visible), close)
@@ -122,8 +127,31 @@ watch(
     props.fields.forEach((field) => {
       values[field.name] = props.row ? props.row[field.name] ?? '' : ''
     })
+    snapshot = JSON.stringify(values)
+    dirtyGuard.register()
   },
   { immediate: true }
+)
+
+// 抽屉关闭时注销脏标记；打开期间任何字段变化都同步到全局脏状态
+watch(
+  () => props.visible,
+  (visible) => {
+    if (!visible) dirtyGuard.unregister()
+  }
+)
+
+watch(
+  values,
+  () => {
+    if (!props.visible) return
+    if (JSON.stringify(values) !== snapshot) {
+      dirtyGuard.markDirty()
+    } else if (dirtyGuard.isDirty()) {
+      dirtyGuard.markClean()
+    }
+  },
+  { deep: true }
 )
 
 // 输入类型映射
@@ -149,16 +177,30 @@ function validate() {
   return Object.keys(errors).length === 0
 }
 
-// 提交草稿
+// 提交草稿：提交本身即保存，不需要“放弃修改”确认；父组件成功后关闭抽屉
 function submit() {
   if (!validate()) return
   emit('submit', { ...values })
 }
 
-// 关闭抽屉
-function close() {
+// 关闭抽屉：保存中禁止关闭；有改动时先确认，取消则留在抽屉
+async function close() {
+  if (props.saving) return
+  if (JSON.stringify(values) !== snapshot) {
+    const confirmed = await useUiStore().confirm({
+      title: '未保存的修改',
+      message: DIRTY_MESSAGE,
+      confirmText: '放弃修改离开',
+      cancelText: '留在本页',
+    })
+    if (!confirmed) return
+  }
+  dirtyGuard.unregister()
   emit('close')
 }
+
+// 组件卸载时确保不残留全局脏标记
+onBeforeUnmount(() => dirtyGuard.unregister())
 </script>
 
 <style scoped>

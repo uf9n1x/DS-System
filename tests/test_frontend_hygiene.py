@@ -62,9 +62,15 @@ def test_deleted_modules_are_not_referenced():
 
 def test_no_native_browser_dialogs():
     """交互反馈统一走 toast / 弹层，不能再用原生 alert/confirm/prompt。"""
+    # 例外：路由守卫在 Pinia 安装前执行，无法调用 ui.confirm()。
+    # 阶段十三 Task2/评审 C-3 明确要求离开拦截在守卫里用同步的
+    # window.confirm()，故只放行 router/index.js 这一处。
+    allowed = {Path('router') / 'index.js'}
     offenders = []
     for path in SRC.rglob('*'):
         if path.suffix not in {'.js', '.vue'}:
+            continue
+        if path.relative_to(SRC) in allowed:
             continue
         text = path.read_text(encoding='utf-8')
         if re.search(r'window\.(alert|confirm|prompt)', text):

@@ -28,19 +28,19 @@
 
 ### Task2 G1 未保存提示（最高优先，会丢数据）
 
-- [ ] 先写失败 E2E：编辑 md → 点侧栏 → 期望弹窗（当前无弹窗，必红）
-- [ ] 新增 `frontend/src/utils/dirty.js`：**模块级单例**（`ref(new Set())`），不依赖 Pinia
+- [x] 先写失败 E2E：编辑 md → 点侧栏 → 期望弹窗（当前无弹窗，必红）
+- [x] 新增 `frontend/src/utils/dirty.js`：**模块级单例**（`ref(new Set())`），不依赖 Pinia
       （评审 C-3：`router.beforeEach` 在 Pinia 安装前执行，用 `useUiStore()` 会抛
       `getActivePinia() was called but there was no active Pinia`）
-- [ ] `DocumentReader.vue` 编辑态接入：内容变更 → `markDirty`，保存成功 → `markClean`
-- [ ] 路由守卫：`router.beforeEach` 检查脏标记，脏则 `window.confirm()`（守卫内不能用 Pinia）
-- [ ] **第三条拦截路径**（评审 C-2）：`DocumentReader.vue` 的
+- [x] `DocumentReader.vue` 编辑态接入：内容变更 → `markDirty`，保存成功 → `markClean`
+- [x] 路由守卫：`router.beforeEach` 检查脏标记，脏则 `window.confirm()`（守卫内不能用 Pinia）
+- [x] **第三条拦截路径**（评审 C-2）：`DocumentReader.vue` 的
       `watch(() => props.version?.id)` 里先判脏，脏则 `ui.confirm`，取消则不切换版本
-- [ ] `beforeunload` 兜底（标签页关闭/刷新）；**注意浏览器不允许自定义文案**（评审 S-4）
-- [ ] 行编辑抽屉（`RowDrawer.vue`）：打开时对 `values` 做 `JSON.stringify` 快照，
+- [x] `beforeunload` 兜底（标签页关闭/刷新）；**注意浏览器不允许自定义文案**（评审 S-4）
+- [x] 行编辑抽屉（`RowDrawer.vue`）：打开时对 `values` 做 `JSON.stringify` 快照，
       `submit`/`close` 时比较（评审 S-2）
-- [ ] 补 E2E 三条：留在本页 / 放弃离开 / 保存后不拦截
-- [ ] 提交 `feat(frontend): Task2 编辑未保存离开提示`
+- [x] 补 E2E 三条：留在本页 / 放弃离开 / 保存后不拦截（实做 4 条）
+- [x] 提交 `feat(frontend): Task2 编辑未保存离开提示`
 
 **验收**：三条 E2E 全绿；保存成功后跳转不弹窗（防误拦）。
 
