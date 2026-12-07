@@ -80,12 +80,12 @@
 
 ### Task8 无障碍、响应式与视觉验收
 
-- [ ] 侧栏键盘导航与筛选（吸收阶段十五 S15-03/05）
-- [ ] 全站 `:focus-visible` 2px accent + 2px offset 抽查
-- [ ] 375 / 768 / 1440px 三档截图；无溢出、无遮挡
-- [ ] 对比度脚本校验（正文/次级/徽章 ≥ 4.5:1）
-- [ ] `prefers-reduced-motion` 下无动画
-- [ ] 提交 `feat(frontend): Task8 无障碍与响应式收口`
+- [x] 侧栏键盘导航与筛选（吸收阶段十五 S15-03/05）
+- [x] 全站 `:focus-visible` 2px accent + 2px offset 抽查
+- [x] 375 / 768 / 1440px 三档截图；无溢出、无遮挡
+- [x] 对比度脚本校验（正文/次级/徽章 ≥ 4.5:1）
+- [x] `prefers-reduced-motion` 下无动画
+- [x] 提交 `feat(frontend): Task8 无障碍与响应式收口`
 
 **验收**：三档截图通过；键盘可完成侧栏浏览与打开。
 

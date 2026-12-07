@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import SideTree from '../src/components/SideTree.vue'
 import TreeNode from '../src/components/TreeNode.vue'
+import { useTreeStore } from '../src/store/tree'
 
 const node = {
   id: 1,
@@ -124,5 +125,45 @@ describe('sidebar tree', () => {
     })
 
     expect(wrapper.text()).toContain('FILE')
+  })
+
+  it('filters the tree by type badge and clears back to full tree', async () => {
+    const store = useTreeStore()
+    store.tree = [
+      {
+        id: 30,
+        node_type: 'category',
+        name: '制度库',
+        children: [
+          {
+            id: 31,
+            node_type: 'document',
+            name: '制度.pdf',
+            extension: 'pdf',
+            children: [],
+          },
+          {
+            id: 32,
+            node_type: 'document',
+            name: '说明.md',
+            extension: 'md',
+            children: [],
+          },
+        ],
+      },
+    ]
+    store.expanded = [30]
+    const wrapper = mount(SideTree)
+    await wrapper.get('[data-test="tree-filter"]').setValue('pdf')
+
+    expect(wrapper.text()).toContain('制度.pdf')
+    expect(wrapper.text()).not.toContain('说明.md')
+
+    await wrapper.get('[data-test="tree-filter"]').setValue('不存在')
+    expect(wrapper.text()).toContain('没有匹配的内容')
+
+    await wrapper.get('[data-test="tree-filter"]').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.text()).toContain('制度.pdf')
+    expect(wrapper.text()).toContain('说明.md')
   })
 })

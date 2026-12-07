@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:unit": "vitest run",
+    "test:contrast": "node scripts/check-contrast.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
