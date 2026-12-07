@@ -1,4 +1,4 @@
-import client, { fetchBlob } from './client'
+import client, { fetchBlob, fetchBlobWithMeta } from './client'
 
 export const tablesApi = {
   // 字段设计器建表
@@ -41,6 +41,9 @@ export const tablesApi = {
   },
   // 带鉴权导出
   exportBlob: (id, params) => fetchBlob(`/api/tables/${id}/export`, params),
+  // 带响应头的导出（用于显示总行数与大数据量提示）
+  exportBlobWithMeta: (id, params) =>
+    fetchBlobWithMeta(`/api/tables/${id}/export`, params),
   // 导入模板（表头与字段一致）
   templateBlob: (id, params) =>
     fetchBlob(`/api/tables/${id}/template`, params),

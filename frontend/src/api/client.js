@@ -68,6 +68,27 @@ export async function fetchBlob(url, params) {
 }
 
 /**
+ * 取回二进制资源，同时把响应头一起返回。
+ *
+ * 导出接口会带 `X-Export-Rows`（总行数）与 `X-Export-Hint`（大数据量提示），
+ * 前端需要它们来显示"正在导出 N 行"，因此单独提供一个带头的版本。
+ *
+ * @param {string} url 以 /api 开头的后端地址
+ * @param {object} [params] 查询参数
+ * @returns {Promise<{blob: Blob, headers: object}>} 内容与响应头
+ */
+export async function fetchBlobWithMeta(url, params) {
+  const path = url.replace(/^\/api/, '')
+  try {
+    const response = await client.get(path, { params, responseType: 'blob' })
+    return { blob: response.data, headers: response.headers || {} }
+  } catch (error) {
+    await attachBlobError(error)
+    throw error
+  }
+}
+
+/**
  * 把 Blob 形式的错误响应还原为 JSON，便于展示后端真实原因。
  *
  * 二进制请求失败时 axios 仍按 Blob 解析响应体，直接读 data.error

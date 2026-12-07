@@ -83,3 +83,11 @@ def test_no_hardcoded_credentials_in_drill_script():
     text = _read('deploy/drill_restore.ps1')
 
     assert not re.search(r'password\s*=\s*"[^"$]{12,}"', text, re.IGNORECASE)
+
+
+def test_env_example_documents_export_guards():
+    """导出防呆的两个环境变量必须写进示例。"""
+    text = _read('.env.example')
+
+    assert 'MAX_EXPORT_ROWS=200000' in text
+    assert 'EXPORT_HINT_ROWS=50000' in text

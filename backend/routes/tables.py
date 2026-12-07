@@ -15,7 +15,12 @@ from ..services.attachments import (
 )
 from ..services.audit import record_audit
 from ..services.nodes import get_node, soft_delete_subtree
-from ..services.table_export import build_template, export_table
+from ..services.table_export import (
+    build_template,
+    count_export_rows,
+    export_hint_rows,
+    export_table,
+)
 from ..services.table_import import (
     import_into_new_table,
     import_rows,
@@ -341,10 +346,12 @@ def export_endpoint(table_id):
     meta = get_table_meta(table_id, user, 'view')
     fmt = request.args.get('format', 'xlsx')
     include_attachments = request.args.get('include_attachments') == 'true'
+    filters = _row_filters()
+    total = count_export_rows(meta, filters)
     content, filename, mime = export_table(
         meta, user,
         fmt=fmt,
-        filters=_row_filters(),
+        filters=filters,
         sort_by=request.args.get('sort_by'),
         sort_dir=request.args.get('sort_dir', 'asc'),
         include_attachments=include_attachments,
@@ -362,11 +369,17 @@ def export_endpoint(table_id):
         user=user,
     )
     db.session.commit()
-    return Response(
-        content,
-        mimetype=mime,
-        headers={'Content-Disposition': content_disposition(filename)},
-    )
+    headers = {
+        'Content-Disposition': content_disposition(filename),
+        # 前端据此显示"正在导出 N 行"，避免大表导出时页面像卡死（B6）
+        'X-Export-Rows': str(total),
+    }
+    hint_threshold = export_hint_rows()
+    if hint_threshold and total > hint_threshold:
+        headers['X-Export-Hint'] = (
+            f'共 {total} 行，数据量较大，导出期间请勿关闭页面'
+        )
+    return Response(content, mimetype=mime, headers=headers)
 
 
 @bp.route(

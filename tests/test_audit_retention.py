@@ -2,6 +2,7 @@
 
 import gzip
 import os
+import time
 from datetime import datetime, timedelta
 
 import pytest
@@ -217,8 +218,11 @@ def test_health_degraded_when_backup_too_old(app, tmp_path, monkeypatch):
     with app.app_context():
         health = collect_health()
 
+    # 备份过期是运维待办，必须进 warnings，但不能把探活打成 503：
+    # 否则"昨天忘了备份"会让 E2E 前置探测与部署探活直接失败。
     assert 'h' in health['checks']['backup_age']
-    assert health['status'] == 'degraded'
+    assert health['status'] == 'healthy'
+    assert any('backup_age' in item for item in health['warnings'])
 
 
 def test_health_healthy_with_fresh_backup(app, tmp_path, monkeypatch):
@@ -251,7 +255,8 @@ def test_health_disk_threshold_is_configurable(app, tmp_path, monkeypatch):
         health = collect_health()
 
     assert health['checks']['disk_free'] != 'ok'
-    assert health['status'] == 'degraded'
+    assert health['status'] == 'healthy'
+    assert any('disk_free' in item for item in health['warnings'])
 
 
 def test_health_audit_rows_threshold(app, tmp_path, monkeypatch, db_session):
@@ -269,4 +274,33 @@ def test_health_audit_rows_threshold(app, tmp_path, monkeypatch, db_session):
         health = collect_health()
 
     assert health['checks']['audit_rows'] != 'ok'
-    assert health['status'] == 'degraded'
+    assert health['status'] == 'healthy'
+    assert any('audit_rows' in item for item in health['warnings'])
+
+
+def test_health_warnings_never_cause_503(app, tmp_path, monkeypatch):
+    """
+    运维待办（备份过期/磁盘偏紧/审计积压）一律不得让探活返回 503。
+
+    这是 2026-12-07 的真实事故：备份 64 小时未更新 → backup_age 为 stale
+    → 健康检查 503 → E2E 前置探测 180s 超时，看起来像"前端起不来"。
+    运维待办必须只进 warnings，可用性只看服务本身。
+    """
+    from backend.services.health import collect_health
+
+    folder = tmp_path / 'warn-only'
+    folder.mkdir()
+    old_backup = folder / 'ds_backup_20200101_000000.zip'
+    old_backup.write_bytes(b'x')
+    old = time.time() - 60 * 60 * 24 * 30
+    os.utime(old_backup, (old, old))
+    monkeypatch.setitem(app.config, 'BACKUP_FOLDER', str(folder))
+    monkeypatch.setenv('HEALTH_MIN_DISK_GB', str(1024 * 1024))
+
+    with app.app_context():
+        health = collect_health()
+
+    assert health['status'] == 'healthy'
+    # 备份过期 + 磁盘不足 至少两条，且都只进 warnings
+    assert any('backup_age' in item for item in health['warnings'])
+    assert any('disk_free' in item for item in health['warnings'])

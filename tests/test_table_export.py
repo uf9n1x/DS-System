@@ -14,6 +14,15 @@ from backend.services.tables import create_table
 from tests.helpers import create_node
 
 
+def _root_node(client, headers, name='导出根'):
+    """建一个根分类并返回其 ID（导出用例需要分类下挂表）。"""
+    response = client.post('/api/nodes', json={
+        'parent_id': None, 'node_type': 'category', 'name': name,
+    }, headers=headers)
+    assert response.status_code == 201, response.get_json()
+    return response.get_json()['node']['id']
+
+
 @pytest.fixture()
 def table(app, db_session, make_user):
     """构造带数据的导出表。"""
@@ -194,3 +203,144 @@ def test_csv_export_content_type_single_charset(
 
     assert response.status_code == 200
     assert response.headers['Content-Type'].count('charset=') == 1
+
+
+# ── B6：导出防呆上限与行数提示（2026-12-06 拍板：不设用户可见硬拦截）────────────
+
+def test_export_has_no_visible_row_cap(client, login, make_user):
+    """
+    导出必须包含全部行，不因内部批大小 200 而截断。
+
+    这是 B6 的核心回归：`EXPORT_PAGE_SIZE` 是内部翻页批大小，
+    不是用户可见上限。修复前有人误以为导出会被截到 200 行。
+    """
+    from io import BytesIO as _BytesIO
+
+    from openpyxl import load_workbook
+
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table = client.post('/api/tables', json={
+        'parent_id': _root_node(client, headers),
+        'display_name': '导出全量',
+        'fields': [{'display_name': '姓名', 'field_type': 'text'}],
+    }, headers=headers).get_json()['table']
+    for index in range(450):
+        client.post(f"/api/tables/{table['id']}/rows",
+                    json={'values': {'f_1': f'行{index}'}}, headers=headers)
+
+    response = client.get(f"/api/tables/{table['id']}/export?format=xlsx",
+                          headers=headers)
+
+    assert response.status_code == 200
+    sheet = load_workbook(_BytesIO(response.data)).worksheets[0]
+    assert sheet.max_row == 451, '450 行数据 + 1 行表头，不能被截断'
+
+
+def test_export_reports_row_count_header(client, login, make_user):
+    """导出响应必须带 X-Export-Rows，供前端显示进度/总量。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table = client.post('/api/tables', json={
+        'parent_id': _root_node(client, headers),
+        'display_name': '导出行数',
+        'fields': [{'display_name': '姓名', 'field_type': 'text'}],
+    }, headers=headers).get_json()['table']
+    for index in range(5):
+        client.post(f"/api/tables/{table['id']}/rows",
+                    json={'values': {'f_1': f'行{index}'}}, headers=headers)
+
+    response = client.get(f"/api/tables/{table['id']}/export?format=csv",
+                          headers=headers)
+
+    assert response.status_code == 200
+    assert response.headers.get('X-Export-Rows') == '5'
+
+
+def test_export_guard_rejects_over_limit(client, login, make_user,
+                                         monkeypatch):
+    """超过防呆上限时返回 400 并给出可操作提示（默认上限 20 万，测试调小）。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table = client.post('/api/tables', json={
+        'parent_id': _root_node(client, headers),
+        'display_name': '导出上限',
+        'fields': [{'display_name': '姓名', 'field_type': 'text'}],
+    }, headers=headers).get_json()['table']
+    for index in range(3):
+        client.post(f"/api/tables/{table['id']}/rows",
+                    json={'values': {'f_1': f'行{index}'}}, headers=headers)
+    monkeypatch.setenv('MAX_EXPORT_ROWS', '2')
+
+    response = client.get(f"/api/tables/{table['id']}/export?format=xlsx",
+                          headers=headers)
+
+    assert response.status_code == 400
+    message = response.get_json()['error']
+    assert '200000' not in message
+    assert '导出' in message and '上限' in message
+
+
+def test_export_guard_limit_is_configurable(client, login, make_user,
+                                            monkeypatch):
+    """上限可通过 MAX_EXPORT_ROWS 调大，调大后不再拦截。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table = client.post('/api/tables', json={
+        'parent_id': _root_node(client, headers),
+        'display_name': '导出上限可调',
+        'fields': [{'display_name': '姓名', 'field_type': 'text'}],
+    }, headers=headers).get_json()['table']
+    for index in range(3):
+        client.post(f"/api/tables/{table['id']}/rows",
+                    json={'values': {'f_1': f'行{index}'}}, headers=headers)
+    monkeypatch.setenv('MAX_EXPORT_ROWS', '100')
+
+    response = client.get(f"/api/tables/{table['id']}/export?format=xlsx",
+                          headers=headers)
+
+    assert response.status_code == 200
+    assert response.headers.get('X-Export-Rows') == '3'
+
+
+def test_export_guard_zero_means_unlimited(client, login, make_user,
+                                           monkeypatch):
+    """MAX_EXPORT_ROWS=0 表示不设上限（大规模迁移场景）。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table = client.post('/api/tables', json={
+        'parent_id': _root_node(client, headers),
+        'display_name': '导出不限',
+        'fields': [{'display_name': '姓名', 'field_type': 'text'}],
+    }, headers=headers).get_json()['table']
+    for index in range(3):
+        client.post(f"/api/tables/{table['id']}/rows",
+                    json={'values': {'f_1': f'行{index}'}}, headers=headers)
+    monkeypatch.setenv('MAX_EXPORT_ROWS', '0')
+
+    response = client.get(f"/api/tables/{table['id']}/export?format=csv",
+                          headers=headers)
+
+    assert response.status_code == 200
+
+
+def test_export_large_table_marks_slow_hint(client, login, make_user,
+                                            monkeypatch):
+    """超过提示阈值时响应头带 X-Export-Hint，供前端提示"请稍候"。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table = client.post('/api/tables', json={
+        'parent_id': _root_node(client, headers),
+        'display_name': '导出提示',
+        'fields': [{'display_name': '姓名', 'field_type': 'text'}],
+    }, headers=headers).get_json()['table']
+    for index in range(3):
+        client.post(f"/api/tables/{table['id']}/rows",
+                    json={'values': {'f_1': f'行{index}'}}, headers=headers)
+    monkeypatch.setenv('EXPORT_HINT_ROWS', '2')
+
+    response = client.get(f"/api/tables/{table['id']}/export?format=csv",
+                          headers=headers)
+
+    assert response.status_code == 200
+    assert response.headers.get('X-Export-Hint')

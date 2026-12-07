@@ -455,10 +455,21 @@ async function exportData(includeAttachments) {
   if (store.sortBy) params.sort_by = store.sortBy
   params.sort_dir = store.sortDir
   Object.assign(params, store.filters)
+  const label = includeAttachments ? '导出含附件' : '导出'
   try {
-    const blob = await tablesApi.exportBlob(props.tableId, params)
+    const { blob, headers } = await tablesApi.exportBlobWithMeta(
+      props.tableId, params,
+    )
+    const rows = headers['x-export-rows']
+    const hint = headers['x-export-hint']
     const name = `${store.meta?.display_name || '资料表'}.xlsx`
     saveBlob(blob, name)
+    // 大数据量时后端会给出提示，这里一并展示，避免用户以为导出"没反应"
+    if (hint) {
+      ui.toast(`${label}完成：${hint}`, 'success')
+    } else if (rows) {
+      ui.toast(`${label}完成，共 ${rows} 行`, 'success')
+    }
   } catch (error) {
     ui.toast(errorMessage(error, '导出失败'), 'error')
   }

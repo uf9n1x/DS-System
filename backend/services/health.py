@@ -134,6 +134,18 @@ def _check_writable(path):
         return f'error: {exc}'
 
 
+def value_is_fatal(value):
+    """公开版本：供健康检查组装 warnings 时判断某项是否需要提醒。
+
+    Args:
+        value: 单项检查结果字符串。
+
+    Returns:
+        bool: 非 ok 且非 warn: 前缀时为 True。
+    """
+    return _is_fatal(value)
+
+
 def _is_fatal(value):
     """
     判断某项检查是否应把服务打到 degraded。
@@ -182,6 +194,10 @@ def collect_health():
     checks['backup_age'] = _check_backup_age()
     checks['audit_rows'] = _check_audit_rows()
 
+    # 可用性口径（决定 HTTP 200/503）：只包含"服务现在能不能用"。
+    # 备份过期、审计积压、磁盘偏紧都属于运维待办，会在下方进入 warnings，
+    # 但不允许让探活返回 503 —— 否则 E2E 前置探测与部署探活会被
+    # "昨天忘了备份"这类运维事项直接打死（2026-12-07 实测踩到）。
     required_ok = (
         checks['db'] == 'ok'
         and checks['tables'] == 'ok'
@@ -189,12 +205,16 @@ def collect_health():
         and checks['backups'] == 'ok'
         and checks['mysqldump'] == 'ok'
         and not checks['legacy_tables']
-        and not _is_fatal(checks['disk_free'])
-        and not _is_fatal(checks['backup_age'])
-        and not _is_fatal(checks['audit_rows'])
     )
+
+    warnings = [
+        f'{key}: {checks[key]}'
+        for key in ('disk_free', 'backup_age', 'audit_rows')
+        if value_is_fatal(checks[key])
+    ]
     return {
         'service': 'ds-system',
         'status': 'healthy' if required_ok else 'degraded',
         'checks': checks,
+        'warnings': warnings,
     }

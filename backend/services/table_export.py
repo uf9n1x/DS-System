@@ -16,7 +16,48 @@ from .table_rows import list_rows
 from .tables import active_fields
 
 EXPORT_FORMATS = {'xlsx', 'csv'}
+# 内部翻页批大小：**不是**用户可见上限，导出会循环翻页直到取全
 EXPORT_PAGE_SIZE = 200
+
+# 防呆上限（B6，2026-12-06 拍板）：默认 20 万行，0 表示不限制。
+# 目的是挡住误操作（如误点导出百万行表），而不是限制正常使用，
+# 因此提示语必须给出"如何调大"。
+DEFAULT_MAX_EXPORT_ROWS = 200_000
+
+# 超过该行数时在响应头提示前端"请稍候"
+DEFAULT_EXPORT_HINT_ROWS = 50_000
+
+
+def max_export_rows():
+    """
+    返回导出防呆上限。
+
+    Returns:
+        int: 行数上限；0 表示不限制。
+    """
+    raw = os.getenv('MAX_EXPORT_ROWS')
+    if raw is None or str(raw).strip() == '':
+        return DEFAULT_MAX_EXPORT_ROWS
+    try:
+        return max(int(str(raw).strip()), 0)
+    except (TypeError, ValueError):
+        return DEFAULT_MAX_EXPORT_ROWS
+
+
+def export_hint_rows():
+    """
+    返回"提示请稍候"的行数阈值。
+
+    Returns:
+        int: 阈值；0 表示不提示。
+    """
+    raw = os.getenv('EXPORT_HINT_ROWS')
+    if raw is None or str(raw).strip() == '':
+        return DEFAULT_EXPORT_HINT_ROWS
+    try:
+        return max(int(str(raw).strip()), 0)
+    except (TypeError, ValueError):
+        return DEFAULT_EXPORT_HINT_ROWS
 
 
 def export_filename(meta, fmt):
@@ -251,6 +292,21 @@ def _template_sample(field):
     return TEMPLATE_SAMPLES.get(field_type, '')
 
 
+def count_export_rows(meta, filters=None):
+    """
+    统计导出会涉及的行数（用于上限校验与响应头提示）。
+
+    Args:
+        meta: 表元数据。
+        filters: 筛选条件。
+
+    Returns:
+        int: 命中行数。
+    """
+    _, total = list_rows(meta, page=1, page_size=1, filters=filters)
+    return int(total or 0)
+
+
 def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
                  sort_dir='asc', include_attachments=False):
     """
@@ -271,6 +327,16 @@ def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
     fmt = (fmt or 'xlsx').lower()
     if fmt not in EXPORT_FORMATS:
         raise ApiError('仅支持 xlsx 与 csv 导出')
+
+    limit = max_export_rows()
+    if limit:
+        total = count_export_rows(meta, filters)
+        if total > limit:
+            raise ApiError(
+                f'本次导出 {total} 行，超过上限 {limit} 行；'
+                '请先筛选范围，或由管理员调整环境变量 MAX_EXPORT_ROWS'
+                '（设为 0 表示不限制）'
+            )
 
     rows = _collect_rows(meta, filters, sort_by, sort_dir)
     headers, matrix = _export_matrix(meta, rows)
