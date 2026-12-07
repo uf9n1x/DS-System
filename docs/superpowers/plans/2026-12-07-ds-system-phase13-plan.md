@@ -58,17 +58,17 @@
 
 ### Task4 G3 多选批量上传
 
-- [ ] 先写失败 E2E：一次选 3 个文件 → 期望 3 个文档（当前只能 1 个，必红）
-- [ ] **把动态创建 input 改为模板常驻隐藏 input**（评审 C-1）：
+- [x] 先写失败 E2E：一次选 3 个文件 → 期望 3 个文档（当前只能 1 个，必红）
+- [x] **把动态创建 input 改为模板常驻隐藏 input**（评审 C-1）：
       `CategoryView.vue:311` 现为 `document.createElement('input')`，
       Playwright `setInputFiles` 抓不到未挂载的 input，E2E 写不出来。
       改为 `<input ref="fileInput" type="file" multiple class="sr-only" @change="onFilesChosen">`，
       与 `AttachmentPanel.vue:45` 既有写法一致
-- [ ] 串行上传 + 进度 `正在上传 3/10`，结束汇总 `成功 N / 失败 M`
-- [ ] 单个失败不中断其余；**部分成功是预期行为**，汇总文案写明「已成功 N 个不会回滚」
+- [x] 串行上传 + 进度 `正在上传 3/10`，结束汇总 `成功 N / 失败 M`
+- [x] 单个失败不中断其余；**部分成功是预期行为**，汇总文案写明「已成功 N 个不会回滚」
       （评审 C-5：与导入的"全有或全无"语义不同）
-- [ ] 不检查重名（允许同名文档，与单文件上传一致）
-- [ ] 提交 `feat(frontend): Task4 文档多选批量上传`
+- [x] 不检查重名（允许同名文档，与单文件上传一致）
+- [x] 提交 `feat(frontend): Task4 文档多选批量上传`
 
 **验收**：3 个文件 → 3 条文档；其中 1 个非法扩展名 → 2 成功 1 失败且有提示。
 

@@ -228,3 +228,84 @@ sys.stdout.buffer.write(buffer.getvalue())
     expect(statSync(downloadPath).size).toBeGreaterThan(0)
   })
 })
+
+test.describe('批量上传文档', () => {
+  // 通过 API 建一个空分类，返回主键与唯一后缀，避免与其它用例重名
+  async function createCategory(request, label) {
+    const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    expect(admin.ok()).toBeTruthy()
+    const headers = { Authorization: `Bearer ${(await admin.json()).access_token}` }
+    const response = await request.post('/api/nodes', {
+      headers,
+      data: {
+        parent_id: null,
+        node_type: 'category',
+        name: `E2E批量-${label}-${suffix}`,
+      },
+    })
+    expect(response.ok()).toBeTruthy()
+    return { id: (await response.json()).node.id, suffix }
+  }
+
+  // 构造 setInputFiles 需要的文件描述
+  function filePayload(name) {
+    const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+    const mimeType = extension === 'md'
+      ? 'text/markdown'
+      : extension === 'txt' ? 'text/plain' : 'application/octet-stream'
+    return { name, mimeType, buffer: Buffer.from(`批量内容 ${name}`, 'utf-8') }
+  }
+
+  test('多选 3 个文件时显示进度并创建 3 条文档', async ({ page, request }) => {
+    const category = await createCategory(request, '三件')
+    const names = [
+      `批量甲-${category.suffix}.txt`,
+      `批量乙-${category.suffix}.md`,
+      `批量丙-${category.suffix}.txt`,
+    ]
+
+    await login(page)
+    // 放慢创建请求，保证串行进度条在 E2E 中可稳定观察
+    await page.route('**/api/documents', async (route) => {
+      if (route.request().method() === 'POST') {
+        await new Promise((resolve) => setTimeout(resolve, 300))
+      }
+      await route.continue()
+    })
+    await page.goto(`/category/${category.id}`)
+
+    await page.locator('[data-test="upload-input"]').setInputFiles(names.map(filePayload))
+
+    const progress = page.locator('[data-test="upload-progress"]')
+    await expect(progress).toContainText(/正在上传 \d\/3/)
+
+    const titles = names.map((name) => name.replace(/\.[^.]+$/, ''))
+    await expect(page.locator('.content-card')).toHaveCount(3, { timeout: 15000 })
+    for (const title of titles) {
+      await expect(page.locator('.content-card__name', { hasText: title })).toHaveCount(1)
+    }
+    // 多文件完成后停留在分类页，不跳转到某一份文档
+    await expect(page).toHaveURL(new RegExp(`/category/${category.id}`))
+  })
+
+  test('含非法扩展名时 2 成功 1 失败并提示不会回滚', async ({ page, request }) => {
+    const category = await createCategory(request, '混合')
+    const names = [
+      `批量正常甲-${category.suffix}.txt`,
+      `批量非法-${category.suffix}.exe`,
+      `批量正常乙-${category.suffix}.md`,
+    ]
+
+    await login(page)
+    await page.goto(`/category/${category.id}`)
+    await page.locator('[data-test="upload-input"]').setInputFiles(names.map(filePayload))
+
+    await expect(page.locator('.content-card')).toHaveCount(2, { timeout: 15000 })
+    await expect(page.locator('.content-card', { hasText: '批量非法-' })).toHaveCount(0)
+    await expect(page.getByText('成功 2 个，失败 1 个')).toBeVisible()
+    await expect(page.getByText('已成功 2 个不会回滚')).toBeVisible()
+  })
+})

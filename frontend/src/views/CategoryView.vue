@@ -46,6 +46,20 @@
       </div>
     </header>
 
+    <input
+      ref="fileInput"
+      data-test="upload-input"
+      type="file"
+      multiple
+      class="sr-only"
+      :accept="ACCEPT_EXTENSIONS"
+      @change="onFilesChosen"
+    />
+
+    <div v-if="uploadProgress" class="category__progress" data-test="upload-progress" role="status">
+      正在上传 {{ uploadProgress.current }}/{{ uploadProgress.total }}：{{ uploadProgress.name }}
+    </div>
+
     <div class="category__toolbar">
       <SegmentedControl
         v-model="filter"
@@ -122,9 +136,21 @@ const filter = ref('all')
 const aclVisible = ref(false)
 const moreOpen = ref(false)
 const firstMenuItem = ref(null)
+const fileInput = ref(null)
+const uploadProgress = ref(null)
 const wizardVisible = ref(false)
 const wizardSaving = ref(false)
 const wizardPreview = ref([])
+
+// 与后端 backend/services/document_files.py 的 ALLOWED_EXTENSIONS 保持一致
+const ALLOWED_EXTENSIONS = new Set([
+  'docx', 'pdf', 'txt', 'md', 'jpg', 'jpeg', 'png',
+  'xlsx', 'csv', 'pptx', 'ppt', 'zip', 'rar', '7z', 'tar', 'gz',
+])
+const ACCEPT_EXTENSIONS = [...ALLOWED_EXTENSIONS].map((ext) => `.${ext}`).join(',')
+
+// 单文件路径在 prompt 中确认的标题，仅由紧随其后的 uploadFiles 消费
+let pendingSingleTitle = null
 
 const isRoot = computed(() => route.params.nodeId === 'root')
 const isAdmin = computed(() => auth.user?.role === 'admin')
@@ -308,35 +334,120 @@ async function submitWizard(draft) {
   }
 }
 
-// 上传文档
-async function uploadDocument() {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = [
-    '.docx', '.pdf', '.txt', '.md', '.jpg', '.jpeg', '.png',
-    '.xlsx', '.csv', '.pptx', '.ppt', '.zip', '.rar', '.7z', '.tar', '.gz',
-  ].join(',')
-  input.onchange = async () => {
-    const file = input.files?.[0]
-    if (!file) return
-    const title = await ui.prompt({
-      title: '上传文档',
-      label: '文档标题',
-      defaultValue: file.name.replace(/\.[^.]+$/, ''),
-    })
-    if (!title) return
+/**
+ * 返回文件名的小写扩展名（不含点），无扩展名时返回空串。
+ *
+ * @param {string} name 原始文件名
+ * @returns {string} 小写扩展名
+ */
+function extensionOf(name) {
+  const match = /\.([^.]+)$/.exec(name || '')
+  return match ? match[1].toLowerCase() : ''
+}
+
+/**
+ * 用文件名去掉扩展名作为文档标题。
+ *
+ * @param {string} name 原始文件名
+ * @returns {string} 文档标题
+ */
+function documentTitleFromFile(name) {
+  return (name || '').replace(/\.[^.]+$/, '')
+}
+
+/**
+ * 批量上传文档：串行创建，单个失败不中断，结束后刷新并汇总结果。
+ *
+ * @param {File[]} files 待上传文件列表
+ * @returns {Promise<{ok: Array, failed: Array}>} 成功与失败明细
+ */
+async function uploadFiles(files) {
+  const list = Array.from(files || [])
+  const ok = []
+  const failed = []
+  if (!list.length) return { ok, failed }
+
+  const parentId = node.value?.id
+  for (let index = 0; index < list.length; index += 1) {
+    const file = list[index]
+    const title = pendingSingleTitle ?? documentTitleFromFile(file.name)
+    pendingSingleTitle = null
+    uploadProgress.value = { current: index + 1, total: list.length, name: file.name }
+
+    if (!ALLOWED_EXTENSIONS.has(extensionOf(file.name))) {
+      failed.push({ name: file.name, reason: '文件类型不在白名单内' })
+      continue
+    }
+
     try {
-      const response = await documentsApi.create(node.value.id, title, file)
-      await Promise.all([load(), treeStore.refresh()])
-      router.push({
-        name: 'document',
-        params: { documentId: response.data.document.id },
-      })
+      const response = await documentsApi.create(parentId, title, file)
+      ok.push({ name: file.name, title, documentId: response.data.document.id })
     } catch (error) {
-      ui.toast(errorMessage(error, '上传失败'), 'error')
+      failed.push({ name: file.name, reason: errorMessage(error, '上传失败') })
     }
   }
-  input.click()
+
+  uploadProgress.value = null
+  await Promise.all([load(), treeStore.refresh()])
+
+  const summary = `成功 ${ok.length} 个，失败 ${failed.length} 个`
+  if (failed.length) {
+    ui.toast(`${summary}\n已成功 ${ok.length} 个不会回滚`, 'error')
+  } else {
+    ui.toast(summary, 'success')
+  }
+  return { ok, failed }
+}
+
+/**
+ * 打开常驻隐藏文件选择器。
+ *
+ * @returns {void}
+ */
+function uploadDocument() {
+  fileInput.value?.click()
+}
+
+/**
+ * 处理文件选择：单文件保留标题输入，多文件直接批量上传。
+ *
+ * @param {Event} event input 的 change 事件
+ * @returns {Promise<void>}
+ */
+async function onFilesChosen(event) {
+  const files = Array.from(event.target.files || [])
+  // 清空 value，保证连续选择同一文件仍能触发 change
+  event.target.value = ''
+  if (!files.length) return
+
+  if (files.length > 1) {
+    await uploadFiles(files)
+    return
+  }
+
+  const [file] = files
+  const title = await ui.prompt({
+    title: '上传文档',
+    label: '文档标题',
+    defaultValue: documentTitleFromFile(file.name),
+  })
+  if (!title) return
+
+  let result
+  try {
+    pendingSingleTitle = title
+    result = await uploadFiles(files)
+  } finally {
+    pendingSingleTitle = null
+  }
+
+  const created = result?.ok?.[0]
+  if (created?.documentId) {
+    router.push({
+      name: 'document',
+      params: { documentId: created.documentId },
+    })
+  }
 }
 
 // 打开授权面板
@@ -442,6 +553,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 watch(() => route.params.nodeId, load)
+
+defineExpose({ uploadFiles })
 </script>
 
 <style scoped>
@@ -570,6 +683,17 @@ watch(() => route.params.nodeId, load)
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.category__progress {
+  align-self: flex-start;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.72);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-soft);
 }
 
 .category__count {
