@@ -153,8 +153,7 @@ onMounted(load)
 
 .button--primary {
   background: var(--accent);
-  color: #fff;
-  box-shadow: 0 8px 18px rgba(47, 124, 246, 0.24);
+  color: var(--paper-raised);
 }
 
 .button--primary:hover {
@@ -165,8 +164,8 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.7);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   overflow: hidden;
 }
 
@@ -184,7 +183,7 @@ onMounted(load)
 }
 
 .user-row:hover {
-  background: rgba(47, 124, 246, 0.03);
+  background: var(--paper-hover);
 }
 
 .user-row__avatar {
@@ -261,9 +260,9 @@ onMounted(load)
   border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.35),
-    rgba(255, 255, 255, 0.8),
-    rgba(255, 255, 255, 0.35)
+    var(--paper-sunken),
+    var(--paper-raised),
+    var(--paper-sunken)
   );
   background-size: 200% 100%;
   animation: admin-shimmer 1.4s linear infinite;

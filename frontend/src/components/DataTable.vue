@@ -346,7 +346,7 @@ td.is-number {
 }
 
 .data-table__actions button.is-danger:hover {
-  background: rgba(163, 43, 43, 0.08);
+  background: var(--danger-soft);
 }
 
 .data-table__loading {

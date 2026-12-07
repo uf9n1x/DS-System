@@ -70,10 +70,11 @@
 
 ### Task7 认证页 / 对话框 / Toast / 管理页
 
-- [ ] `AuthShell.vue` / `LoginView.vue` / `RegisterView.vue` / `ChangePasswordView.vue`：新品牌构图
-- [ ] `ConfirmDialog.vue` / `PromptDialog.vue` / `AppToaster.vue`：新浮层规范
-- [ ] 管理页/回收站/搜索/通知：统一表格、表单、空态
-- [ ] 提交 `feat(frontend): Task7 认证页与浮层统一`
+- [x] `AuthShell.vue` / `LoginView.vue` / `RegisterView.vue` / `ChangePasswordView.vue`：新品牌构图
+- [x] `ConfirmDialog.vue` / `PromptDialog.vue` / `AppToaster.vue`：新浮层规范
+- [x] 管理页/回收站/搜索/通知：统一表格、表单、空态
+- [x] 附件/成员/授权/冲突浮层统一纸面表面
+- [x] 提交 `feat(frontend): Task7 认证页与浮层统一`
 
 **验收**：登录页无蓝渐变 Logo；所有浮层同一套表面。
 

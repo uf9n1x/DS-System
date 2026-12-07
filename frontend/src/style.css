@@ -48,7 +48,7 @@ kbd {
 }
 
 ::selection {
-  background: rgba(156, 59, 46, 0.16);
+  background: var(--accent-line);
   color: var(--ink);
 }
 

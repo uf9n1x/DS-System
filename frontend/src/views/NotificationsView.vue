@@ -129,8 +129,8 @@ function goPage(page) {
 
 .notifications__list {
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.7);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   overflow: hidden;
 }
 
@@ -149,7 +149,7 @@ function goPage(page) {
 }
 
 .notification:hover {
-  background: rgba(47, 124, 246, 0.03);
+  background: var(--paper-hover);
 }
 
 .notification__dot {
@@ -162,7 +162,7 @@ function goPage(page) {
 
 .notification.is-unread .notification__dot {
   background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(47, 124, 246, 0.14);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .notification__body {

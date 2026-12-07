@@ -1,12 +1,12 @@
 <template>
   <AuthShell>
-    <h2 class="font-display text-2xl font-bold tracking-[-0.03em] text-[var(--ink)]">
+    <h2 class="auth-title">
       登录
     </h2>
 
     <p
       v-if="sessionExpired"
-      class="mt-4 rounded-lg border border-[rgba(47,124,246,0.18)] bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--accent-strong)]"
+      class="auth-note mt-4"
       role="status"
     >
       登录已失效，请重新登录
@@ -45,7 +45,7 @@
 
       <p
         v-if="error"
-        class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+        class="auth-error"
         role="alert"
       >
         {{ error }}
@@ -59,7 +59,7 @@
 
     <router-link
       to="/register"
-      class="mt-6 block text-center text-xs text-[var(--ink-soft)] transition-colors hover:text-[var(--accent)]"
+      class="auth-link mt-6"
     >
       注册
     </router-link>
@@ -101,14 +101,22 @@ async function handleLogin() {
 </script>
 
 <style scoped>
+.auth-title {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
 .auth-input {
   display: block;
   width: 100%;
-  height: 44px;
+  height: 40px;
   padding: 0 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   color: var(--ink);
   font-size: 14px;
   transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
@@ -116,34 +124,62 @@ async function handleLogin() {
 
 .auth-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(47, 124, 246, 0.14);
+  box-shadow: 0 0 0 3px var(--accent-soft);
   outline: none;
 }
 
 .auth-submit {
   display: flex;
   width: 100%;
-  height: 44px;
+  height: 40px;
   align-items: center;
   justify-content: center;
   margin-top: 6px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
-  color: #fff;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--paper-raised);
   font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  box-shadow: 0 10px 22px rgba(47, 124, 246, 0.28);
-  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  transition: background-color var(--dur-fast) ease;
 }
 
 .auth-submit:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 14px 26px rgba(47, 124, 246, 0.34);
+  background: var(--accent-strong);
 }
 
 .auth-submit:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+
+.auth-note {
+  padding: 8px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-size: var(--text-xs);
+  color: var(--accent-strong);
+}
+
+.auth-error {
+  padding: 8px 12px;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  font-size: var(--text-xs);
+  color: var(--danger);
+}
+
+.auth-link {
+  display: block;
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+  transition: color var(--dur-fast) ease;
+}
+
+.auth-link:hover {
+  color: var(--accent);
 }
 </style>

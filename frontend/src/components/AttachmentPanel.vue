@@ -76,18 +76,16 @@ useFocusTrap(
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  background: rgba(11, 27, 51, 0.22);
-  backdrop-filter: blur(2px);
+  background: var(--overlay);
 }
 
 .attachment-panel {
   width: min(440px, 100%);
   padding: var(--space-5);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
-  background: var(--glass-strong);
+  background: var(--paper-raised);
   box-shadow: var(--shadow-3);
-  backdrop-filter: blur(24px);
 }
 
 .attachment-panel__head {
@@ -97,8 +95,9 @@ useFocusTrap(
 }
 
 .attachment-panel__head h2 {
+  font-family: var(--font-display);
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .attachment-panel__close {
@@ -108,6 +107,10 @@ useFocusTrap(
   place-items: center;
   border-radius: var(--radius-sm);
   color: var(--ink-soft);
+}
+
+.attachment-panel__close:hover {
+  background: var(--paper-sunken);
 }
 
 .attachment-panel__close svg {

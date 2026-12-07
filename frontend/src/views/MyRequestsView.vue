@@ -83,8 +83,8 @@ onMounted(load)
   gap: 6px;
   padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.72);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
 }
 
 .mine-card__head {
@@ -102,22 +102,22 @@ onMounted(load)
 
 .mine-card__status {
   padding: 2px 8px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   font-size: 11px;
 }
 
 .mine-card__status.is-pending {
-  background: rgba(245, 158, 11, 0.12);
-  color: #b45309;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .mine-card__status.is-approved {
-  background: rgba(15, 157, 118, 0.12);
-  color: #0b7a5d;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .mine-card__status.is-rejected {
-  background: rgba(229, 72, 77, 0.1);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -130,7 +130,7 @@ onMounted(load)
 .mine-card__comment {
   padding: 8px 10px;
   border-radius: var(--radius-sm);
-  background: rgba(47, 124, 246, 0.05);
+  background: var(--paper-sunken);
   font-size: var(--text-xs);
   color: var(--ink-soft);
 }

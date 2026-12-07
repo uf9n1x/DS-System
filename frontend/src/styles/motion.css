@@ -78,7 +78,7 @@
 }
 
 .row-hover:hover {
-  background: rgba(156, 59, 46, 0.04);
+  background: var(--accent-tint);
 }
 
 /* 输入框：聚焦外圈 */

@@ -2,39 +2,39 @@
   <Teleport to="body">
     <div
       v-if="state"
-      class="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/40 p-4"
+      class="dialog-overlay"
       @click.self="cancel"
     >
       <form
         ref="dialog"
-        class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-2xl"
+        class="dialog"
         role="dialog"
         aria-modal="true"
         :aria-label="state.title"
         @submit.prevent="submit"
       >
-        <h3 class="text-lg font-semibold text-slate-900">{{ state.title }}</h3>
-        <label v-if="state.label" class="mt-4 block text-sm text-slate-600">
+        <h3 class="dialog__title">{{ state.title }}</h3>
+        <label v-if="state.label" class="dialog__label">
           {{ state.label }}
         </label>
         <input
           ref="input"
           v-model="value"
           data-autofocus
-          class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+          class="dialog__input"
           :placeholder="state.placeholder"
         />
-        <div class="mt-6 flex justify-end gap-3">
+        <div class="dialog__actions">
           <button
             type="button"
-            class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            class="dialog__btn dialog__btn--ghost"
             @click="cancel"
           >
             {{ state.cancelText }}
           </button>
           <button
             type="submit"
-            class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700"
+            class="dialog__btn dialog__btn--primary"
           >
             {{ state.confirmText }}
           </button>
@@ -127,3 +127,98 @@ function cancel() {
   ui.resolvePrompt(null)
 }
 </script>
+
+<style scoped>
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--overlay);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-3);
+}
+
+.dialog__title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.dialog__label {
+  display: block;
+  margin-top: 16px;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.dialog__input {
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  outline: none;
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.dialog__input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.dialog__btn {
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease;
+}
+
+.dialog__btn--ghost {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+.dialog__btn--ghost:hover {
+  background: var(--paper-sunken);
+}
+
+.dialog__btn--primary {
+  background: var(--accent);
+  color: var(--paper-raised);
+}
+
+.dialog__btn--primary:hover {
+  background: var(--accent-strong);
+}
+</style>

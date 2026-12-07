@@ -32,20 +32,20 @@ const tone = computed(() => `badge--${props.permission || 'unknown'}`)
 }
 
 .badge--manage {
-  border-color: rgba(156, 59, 46, 0.16);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
   color: var(--accent-strong);
 }
 
 .badge--edit {
-  border-color: rgba(148, 101, 28, 0.18);
-  background: rgba(148, 101, 28, 0.08);
+  border-color: var(--warning-line);
+  background: var(--warning-soft);
   color: var(--warning);
 }
 
 .badge--view {
-  border-color: rgba(51, 88, 122, 0.18);
-  background: rgba(51, 88, 122, 0.08);
+  border-color: var(--info-line);
+  background: var(--info-soft);
   color: var(--info);
 }
 

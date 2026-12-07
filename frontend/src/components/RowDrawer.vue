@@ -281,7 +281,7 @@ onBeforeUnmount(() => dirtyGuard.unregister())
 .row-field__required {
   padding: 1px 6px;
   border-radius: var(--radius-xs);
-  background: rgba(163, 43, 43, 0.08);
+  background: var(--danger-soft);
   font-size: 10px;
   color: var(--danger);
 }

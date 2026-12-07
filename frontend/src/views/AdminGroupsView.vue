@@ -8,7 +8,7 @@
 
     <EmptyState v-if="!groups.length" text="还没有用户组" />
     <div v-else class="groups__grid">
-      <article v-for="group in groups" :key="group.id" class="group-card hover-lift">
+      <article v-for="group in groups" :key="group.id" class="group-card">
         <header class="group-card__head">
           <h2 class="group-card__name">{{ group.name }}</h2>
           <span class="group-card__count">{{ group.member_count }} 人</span>
@@ -153,8 +153,7 @@ onMounted(load)
 
 .button--primary {
   background: var(--accent);
-  color: #fff;
-  box-shadow: 0 8px 18px rgba(47, 124, 246, 0.24);
+  color: var(--paper-raised);
 }
 
 .groups__grid {
@@ -169,16 +168,13 @@ onMounted(load)
   gap: var(--space-2);
   padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.72);
-  transition:
-    transform var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  transition: border-color var(--dur-fast) ease;
 }
 
 .group-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-2);
+  border-color: var(--rule-strong);
 }
 
 .group-card__head {
@@ -217,8 +213,8 @@ onMounted(load)
 
 .group-card__member {
   padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: rgba(91, 114, 144, 0.08);
+  border-radius: var(--radius-xs);
+  background: var(--paper-sunken);
   font-size: 10px;
   color: var(--ink-soft);
 }

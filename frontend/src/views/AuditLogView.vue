@@ -111,7 +111,7 @@ onMounted(load)
   padding: 0 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--paper-raised);
   font-size: var(--text-sm);
   color: var(--ink);
   outline: none;
@@ -119,7 +119,7 @@ onMounted(load)
 
 .audit__input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(47, 124, 246, 0.1);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .audit__submit {
@@ -127,14 +127,14 @@ onMounted(load)
   padding: 0 16px;
   border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #fff;
+  color: var(--paper-raised);
   font-size: var(--text-sm);
 }
 
 .audit__list {
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.7);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   overflow: hidden;
 }
 
@@ -154,7 +154,7 @@ onMounted(load)
 }
 
 .audit__item:hover {
-  background: rgba(47, 124, 246, 0.03);
+  background: var(--paper-hover);
 }
 
 .audit__time,
@@ -215,9 +215,9 @@ onMounted(load)
   border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.35),
-    rgba(255, 255, 255, 0.8),
-    rgba(255, 255, 255, 0.35)
+    var(--paper-sunken),
+    var(--paper-raised),
+    var(--paper-sunken)
   );
   background-size: 200% 100%;
   animation: audit-shimmer 1.4s linear infinite;

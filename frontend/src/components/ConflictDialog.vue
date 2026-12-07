@@ -1,11 +1,13 @@
 <template>
-  <div v-if="visible" class="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
-    <div class="w-[420px] rounded-lg bg-white p-5 shadow-xl">
-      <h3 class="text-base font-semibold text-slate-800">记录已被修改</h3>
-      <p class="mt-2 text-sm text-slate-600">{{ message }}</p>
-      <div class="mt-5 flex justify-end gap-2">
-        <button class="btn-secondary" @click="$emit('reload')">重新加载</button>
-        <button class="btn-danger" @click="$emit('overwrite')">覆盖</button>
+  <div v-if="visible" class="conflict-overlay">
+    <div class="conflict-dialog" role="dialog" aria-modal="true" aria-label="记录已被修改">
+      <h3 class="conflict-dialog__title">记录已被修改</h3>
+      <p class="conflict-dialog__message">{{ message }}</p>
+      <div class="conflict-dialog__actions">
+        <button type="button" class="conflict-btn" @click="$emit('reload')">重新加载</button>
+        <button type="button" class="conflict-btn conflict-btn--danger" @click="$emit('overwrite')">
+          覆盖
+        </button>
       </div>
     </div>
   </div>
@@ -21,17 +23,68 @@ defineEmits(['overwrite', 'reload'])
 </script>
 
 <style scoped>
-.btn-secondary {
-  padding: 6px 14px;
-  border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  font-size: 13px;
+.conflict-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--overlay);
 }
-.btn-danger {
-  padding: 6px 14px;
-  border-radius: 6px;
-  background: #dc2626;
-  color: #fff;
-  font-size: 13px;
+
+.conflict-dialog {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-3);
+}
+
+.conflict-dialog__title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.conflict-dialog__message {
+  margin-top: 10px;
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.conflict-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.conflict-btn {
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.conflict-btn:hover {
+  background: var(--paper-sunken);
+}
+
+.conflict-btn--danger {
+  border-color: var(--danger-line-strong);
+  background: transparent;
+  color: var(--danger);
+}
+
+.conflict-btn--danger:hover {
+  background: var(--danger-soft);
 }
 </style>

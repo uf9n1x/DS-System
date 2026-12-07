@@ -36,8 +36,8 @@ defineProps({
   inset: 0;
   background: radial-gradient(
     1100px 720px at 12% -8%,
-    rgba(156, 59, 46, 0.05),
-    rgba(156, 59, 46, 0) 68%
+    var(--accent-wash),
+    transparent 68%
   );
 }
 

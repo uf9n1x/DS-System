@@ -251,7 +251,7 @@ const updatedLabel = computed(() => {
 }
 
 .index-entry__remove:hover {
-  background: rgba(163, 43, 43, 0.08);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 

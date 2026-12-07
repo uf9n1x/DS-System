@@ -258,8 +258,8 @@ onMounted(load)
 .designer__title {
   margin-top: 4px;
   font-size: var(--text-2xl);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .designer__actions {
@@ -282,7 +282,7 @@ onMounted(load)
 
 .button--primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--paper-raised);
 }
 
 .button--primary:hover:not(:disabled) {
@@ -306,8 +306,8 @@ onMounted(load)
   gap: 2px;
   padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.55);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
 }
 
 .designer__item {
@@ -321,7 +321,7 @@ onMounted(load)
 }
 
 .designer__item:hover {
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--paper-sunken);
 }
 
 .designer__item.is-active {
@@ -360,8 +360,8 @@ onMounted(load)
   gap: var(--space-2);
   padding: var(--space-5);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.7);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
 }
 
 .designer__panel--empty {
@@ -401,7 +401,7 @@ onMounted(load)
   padding: 0 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--paper-raised);
   font-size: var(--text-sm);
   color: var(--ink);
   outline: none;
@@ -409,7 +409,7 @@ onMounted(load)
 
 .designer__control:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(47, 124, 246, 0.1);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .designer__control:disabled {

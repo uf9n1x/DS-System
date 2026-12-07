@@ -126,7 +126,7 @@
           >
             修改密码
           </router-link>
-          <div class="glass-divider my-1" />
+          <div class="my-1 h-px bg-[var(--rule)]" />
           <button
             type="button"
             class="topbar-menu__item topbar-menu__item--danger"
@@ -253,7 +253,7 @@ async function logout() {
 }
 
 .topbar-menu__item--danger:hover {
-  background: rgba(163, 43, 43, 0.08);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 </style>

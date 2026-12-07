@@ -20,12 +20,25 @@
   --accent: #9c3b2e;
   --accent-strong: #7c2b21;
   --accent-soft: rgba(156, 59, 46, 0.08);
+  --accent-tint: rgba(156, 59, 46, 0.04);
+  --accent-line: rgba(156, 59, 46, 0.16);
+  --accent-wash: rgba(156, 59, 46, 0.05);
 
   /* 状态色 */
   --success: #2e6b4f;
+  --success-soft: rgba(46, 107, 79, 0.08);
+  --success-line: rgba(46, 107, 79, 0.2);
   --warning: #94651c;
+  --warning-soft: rgba(148, 101, 28, 0.1);
+  --warning-line: rgba(148, 101, 28, 0.18);
   --danger: #a32b2b;
+  --danger-soft: rgba(163, 43, 43, 0.08);
+  --danger-line: rgba(163, 43, 43, 0.2);
+  --danger-line-strong: rgba(163, 43, 43, 0.28);
+  --danger-line-emphasis: rgba(163, 43, 43, 0.4);
   --info: #33587a;
+  --info-soft: rgba(51, 88, 122, 0.08);
+  --info-line: rgba(51, 88, 122, 0.18);
 
   /* 类型辅助色：只用于图标描边与 2px 左标，不用于正文 */
   --type-category: #2e6b4f;

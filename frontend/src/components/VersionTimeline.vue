@@ -175,7 +175,7 @@ function formatSize(size) {
 
 .timeline__tag {
   padding: 1px 6px;
-  border: 1px solid rgba(156, 59, 46, 0.16);
+  border: 1px solid var(--accent-line);
   border-radius: var(--radius-xs);
   background: var(--accent-soft);
   font-size: 10px;

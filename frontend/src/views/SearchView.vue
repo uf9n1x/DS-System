@@ -126,10 +126,10 @@ onMounted(() => { if (keyword.value) search() })
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 5px 6px 5px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.85);
+  padding: 4px 5px 4px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
 }
 
 .search__bar svg {
@@ -151,9 +151,9 @@ onMounted(() => { if (keyword.value) search() })
 .search__submit {
   height: 38px;
   padding: 0 20px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #fff;
+  color: var(--paper-raised);
   font-size: var(--text-sm);
 }
 
@@ -178,8 +178,8 @@ onMounted(() => { if (keyword.value) search() })
 
 .search__results {
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.7);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   overflow: hidden;
 }
 
@@ -198,7 +198,7 @@ onMounted(() => { if (keyword.value) search() })
 }
 
 .search__result:hover {
-  background: rgba(47, 124, 246, 0.04);
+  background: var(--paper-hover);
 }
 
 .search__result-title {
@@ -213,7 +213,7 @@ onMounted(() => { if (keyword.value) search() })
 
 .search__result-snippet :deep(mark) {
   border-radius: 2px;
-  background: rgba(47, 124, 246, 0.16);
+  background: var(--accent-soft);
   color: var(--accent-strong);
 }
 
@@ -228,9 +228,9 @@ onMounted(() => { if (keyword.value) search() })
   border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.35),
-    rgba(255, 255, 255, 0.8),
-    rgba(255, 255, 255, 0.35)
+    var(--paper-sunken),
+    var(--paper-raised),
+    var(--paper-sunken)
   );
   background-size: 200% 100%;
   animation: search-shimmer 1.4s linear infinite;

@@ -4,7 +4,7 @@
 
     <EmptyState v-if="!batches.length" text="回收站为空" />
     <div v-else class="recycle__list">
-      <article v-for="batch in batches" :key="batch.batch_id" class="batch-card hover-lift">
+      <article v-for="batch in batches" :key="batch.batch_id" class="batch-card">
         <div class="batch-card__main">
           <h2 class="batch-card__name">{{ batch.root_name }}</h2>
           <p class="batch-card__meta">
@@ -115,16 +115,13 @@ onMounted(load)
   gap: var(--space-4);
   padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.72);
-  transition:
-    transform var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  transition: border-color var(--dur-fast) ease;
 }
 
 .batch-card:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-2);
+  border-color: var(--rule-strong);
 }
 
 .batch-card__name {
@@ -159,14 +156,14 @@ onMounted(load)
   height: 32px;
   padding: 0 14px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(229, 72, 77, 0.24);
+  border: 1px solid var(--danger-line-strong);
   font-size: var(--text-xs);
   color: var(--danger);
   white-space: nowrap;
 }
 
 .batch-card__purge:hover {
-  background: rgba(229, 72, 77, 0.06);
+  background: var(--danger-soft);
 }
 
 @media (max-width: 767px) {

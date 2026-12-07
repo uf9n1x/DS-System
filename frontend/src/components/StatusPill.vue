@@ -25,25 +25,25 @@ const label = computed(() => ({
   height: 20px;
   align-items: center;
   padding: 0 8px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   font-size: 11px;
   white-space: nowrap;
 }
 
 .is-pending {
-  background: rgba(245, 158, 11, 0.12);
-  color: #b45309;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .is-active,
 .is-ok {
-  background: rgba(15, 157, 118, 0.12);
-  color: #0b7a5d;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .is-disabled,
 .is-failed {
-  background: rgba(229, 72, 77, 0.1);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 </style>

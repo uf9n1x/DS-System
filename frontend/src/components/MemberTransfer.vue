@@ -127,8 +127,7 @@ function close() {
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  background: rgba(11, 27, 51, 0.22);
-  backdrop-filter: blur(2px);
+  background: var(--overlay);
 }
 
 .transfer {
@@ -137,11 +136,10 @@ function close() {
   max-height: calc(100vh - 48px);
   flex-direction: column;
   padding: var(--space-5);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
-  background: var(--glass-strong);
+  background: var(--paper-raised);
   box-shadow: var(--shadow-3);
-  backdrop-filter: blur(24px);
 }
 
 .transfer__head {
@@ -151,8 +149,9 @@ function close() {
 }
 
 .transfer__head h2 {
+  font-family: var(--font-display);
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .transfer__close {
@@ -162,6 +161,10 @@ function close() {
   place-items: center;
   border-radius: var(--radius-sm);
   color: var(--ink-soft);
+}
+
+.transfer__close:hover {
+  background: var(--paper-sunken);
 }
 
 .transfer__close svg {
@@ -186,12 +189,12 @@ function close() {
   gap: 2px;
   padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.5);
+  border-radius: var(--radius-sm);
+  background: var(--paper-sunken);
 }
 
 .transfer__column--selected {
-  background: rgba(47, 124, 246, 0.05);
+  background: var(--accent-soft);
 }
 
 .transfer__label {
@@ -213,7 +216,7 @@ function close() {
 }
 
 .transfer__user:hover {
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--paper-raised);
 }
 
 .transfer__user span {
@@ -249,6 +252,6 @@ function close() {
 
 .transfer__btn--primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--paper-raised);
 }
 </style>

@@ -903,9 +903,9 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--space-3);
   padding: 12px 14px;
-  border: 1px solid rgba(163, 43, 43, 0.28);
+  border: 1px solid var(--danger-line-strong);
   border-radius: var(--radius-sm);
-  background: rgba(163, 43, 43, 0.06);
+  background: var(--danger-soft);
 }
 
 .table-view__import-error-copy {
@@ -926,7 +926,7 @@ onBeforeUnmount(() => {
 .table-view__import-error-download {
   height: 32px;
   padding: 0 12px;
-  border: 1px solid rgba(163, 43, 43, 0.4);
+  border: 1px solid var(--danger-line-emphasis);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   color: var(--danger);
@@ -934,7 +934,7 @@ onBeforeUnmount(() => {
 }
 
 .table-view__import-error-download:hover {
-  background: rgba(163, 43, 43, 0.08);
+  background: var(--danger-soft);
 }
 
 .table-view__import-error-close {
@@ -948,7 +948,7 @@ onBeforeUnmount(() => {
 }
 
 .table-view__import-error-close:hover {
-  background: rgba(163, 43, 43, 0.08);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -1163,7 +1163,7 @@ onBeforeUnmount(() => {
 }
 
 .filter-chip__remove:hover {
-  background: rgba(163, 43, 43, 0.08);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 

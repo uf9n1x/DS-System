@@ -103,8 +103,8 @@ onMounted(load)
   gap: var(--space-2);
   padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.72);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
 }
 
 .request-card__head {
@@ -160,7 +160,7 @@ onMounted(load)
 
 .request-card__approve {
   background: var(--accent);
-  color: #fff;
+  color: var(--paper-raised);
 }
 
 .request-card__reject {
@@ -176,12 +176,12 @@ onMounted(load)
 
 .requests__skeleton-row {
   height: 96px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.35),
-    rgba(255, 255, 255, 0.8),
-    rgba(255, 255, 255, 0.35)
+    var(--paper-sunken),
+    var(--paper-raised),
+    var(--paper-sunken)
   );
   background-size: 200% 100%;
   animation: requests-shimmer 1.4s linear infinite;

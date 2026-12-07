@@ -8,12 +8,12 @@
         <div
           v-for="item in ui.toasts"
           :key="item.id"
-          class="pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg"
+          class="toast pointer-events-auto"
           :class="typeClass(item.type)"
         >
-          <span class="flex-1 leading-6">{{ item.message }}</span>
+          <span class="toast__message">{{ item.message }}</span>
           <button
-            class="mt-0.5 rounded p-0.5 text-current/60 hover:text-current"
+            class="toast__close"
             aria-label="关闭提示"
             @click="ui.dismissToast(item.id)"
           >
@@ -34,21 +34,76 @@ const ui = useUiStore()
 // 按类型返回配色
 function typeClass(type) {
   return {
-    success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    error: 'border-red-200 bg-red-50 text-red-700',
-    info: 'border-sky-200 bg-sky-50 text-sky-800',
-  }[type] || 'border-slate-200 bg-white text-slate-700'
+    success: 'toast--success',
+    error: 'toast--error',
+    info: 'toast--info',
+  }[type] || 'toast--info'
 }
 </script>
 
 <style scoped>
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+}
+
+.toast--success {
+  border-left-color: var(--success);
+}
+
+.toast--error {
+  border-left-color: var(--danger);
+}
+
+.toast--info {
+  border-left-color: var(--info);
+}
+
+.toast__message {
+  flex: 1;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.toast__close {
+  margin-top: 1px;
+  padding: 0 4px;
+  border-radius: var(--radius-xs);
+  color: var(--ink-faint);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.toast__close:hover {
+  background: var(--paper-sunken);
+  color: var(--ink);
+}
+
 .toast-enter-active,
 .toast-leave-active {
-  transition: opacity 180ms ease, transform 180ms ease;
+  transition:
+    opacity var(--dur-fast) ease,
+    transform var(--dur-fast) ease;
 }
 .toast-enter-from,
 .toast-leave-to {
   opacity: 0;
   transform: translateY(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter-active,
+  .toast-leave-active {
+    transition: none;
+  }
 }
 </style>
