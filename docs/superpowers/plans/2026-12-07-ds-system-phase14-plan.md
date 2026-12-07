@@ -31,13 +31,13 @@
 
 ### Task3 P14-03 列表类型与来源识别（P1）
 
-- [ ] 后端批量构造 `node_id -> {filename, extension, file_kind, field_count, row_count, child_count}`，
+- [x] 后端批量构造 `node_id -> {filename, extension, file_kind, field_count, row_count, child_count}`，
       同时供 `build_tree()`（`/tree`）与 `node_children()`（`/children`）使用
-- [ ] `child_count` = 当前用户可见直接子节点数；受限节点不新增任何展示字段
-- [ ] 补查询次数测试：1 与 50 个子节点 SQL 次数相同
-- [ ] `ContentCard` 展示扩展名徽章/文件类型、`N 字段 · M 行`、`N 项`
-- [ ] E2E：分类页混合 md/pdf/xlsx 文档 + 一张表，卡片无需点开即可识别
-- [ ] 提交 `feat(node): Task3 节点展示元数据与卡片类型识别`
+- [x] `child_count` = 当前用户可见直接子节点数；受限节点不新增任何展示字段
+- [x] 补查询次数测试：1 与 50 个子节点 SQL 次数相同
+- [x] `ContentCard` 展示扩展名徽章/文件类型、`N 字段 · M 行`、`N 项`
+- [x] E2E：分类页混合 md/pdf/xlsx 文档 + 一张表，卡片无需点开即可识别
+- [x] 提交 `feat(node): Task3 节点展示元数据与卡片类型识别`
 
 **验收**：`/tree` 与 `/children` 都带元数据；受限节点键集合不变；E2E 可见扩展名与字段/行数。
 

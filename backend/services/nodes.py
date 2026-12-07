@@ -13,6 +13,7 @@ from .acl import (
     effective_permission_map,
     permission_at_least,
 )
+from .document_files import ALLOWED_EXTENSIONS, extension_of
 
 MAX_DEPTH = 5
 MAX_CHILDREN = 200
@@ -263,7 +264,7 @@ def soft_delete_subtree(user, node):
     return batch_id, len(subtree)
 
 
-def _payload(node, permission, restricted=False):
+def _payload(node, permission, restricted=False, display_meta=None):
     """把节点序列化为前端结构。"""
     payload = {
         'id': node.id,
@@ -280,10 +281,12 @@ def _payload(node, permission, restricted=False):
     if not restricted:
         payload['created_at'] = node.created_at.isoformat() if node.created_at else None
         payload['updated_at'] = node.updated_at.isoformat() if node.updated_at else None
+        if display_meta:
+            payload.update(display_meta)
     return payload
 
 
-def _detail_ids(nodes):
+def node_detail_ids(nodes):
     """
     批量查询表节点与文档节点对应的业务主键。
 
@@ -310,6 +313,85 @@ def _detail_ids(nodes):
         .all()
     )
     return table_map, document_map
+
+
+def node_display_meta(nodes):
+    """
+    批量构造节点展示元数据，避免按节点逐个查库。
+
+    Args:
+        nodes: 需要展示的 Node 列表。
+
+    Returns:
+        dict[int, dict]: 节点 ID 到展示字段的映射。文档节点包含
+        filename/extension/file_kind/document_id，资料表节点包含
+        field_count/row_count/table_id。分类节点的 child_count 由调用方
+        按实际可见子节点数补充。
+    """
+    from ..models.document import Document, DocumentVersion
+    from ..models.table_meta import TableField, TableMeta
+
+    node_ids = [item.id for item in nodes]
+    if not node_ids:
+        return {}
+
+    result = {}
+
+    # 一次外连接取文档当前版本的原始文件名：无版本的旧文档仍要保留 document_id
+    document_rows = (
+        db.session.query(
+            Document.node_id,
+            Document.id,
+            DocumentVersion.filename,
+        )
+        .outerjoin(
+            DocumentVersion,
+            Document.current_version_id == DocumentVersion.id,
+        )
+        .filter(Document.node_id.in_(node_ids))
+        .all()
+    )
+    for node_id, document_id, filename in document_rows:
+        result[node_id] = {
+            'document_id': document_id,
+        }
+        if filename:
+            extension = extension_of(filename)
+            result[node_id].update({
+                'filename': filename,
+                'extension': extension,
+                'file_kind': ALLOWED_EXTENSIONS.get(extension, 'attachment'),
+            })
+
+    # 一次取表元数据，再一次按表批量统计未删除字段数
+    table_rows = (
+        db.session.query(TableMeta.node_id, TableMeta.id, TableMeta.row_count)
+        .filter(TableMeta.node_id.in_(node_ids))
+        .all()
+    )
+    table_ids = [row[1] for row in table_rows]
+    field_counts = {}
+    if table_ids:
+        field_counts = dict(
+            db.session.query(
+                TableField.table_meta_id,
+                func.count(TableField.id),
+            )
+            .filter(
+                TableField.table_meta_id.in_(table_ids),
+                TableField.is_deleted.is_(False),
+            )
+            .group_by(TableField.table_meta_id)
+            .all()
+        )
+    for node_id, table_id, row_count in table_rows:
+        result[node_id] = {
+            'field_count': int(field_counts.get(table_id, 0)),
+            'row_count': int(row_count or 0),
+            'table_id': table_id,
+        }
+
+    return result
 
 
 def confidential_ancestor_ids(nodes, user=None):
@@ -414,7 +496,7 @@ def build_tree(user, root_id=None):
     ).all()
     permissions = effective_permission_map(user, nodes)
     hidden_ids = confidential_ancestor_ids(nodes, user)
-    table_map, document_map = _detail_ids(nodes)
+    display_meta = node_display_meta(nodes)
 
     by_parent = {}
     for item in nodes:
@@ -432,11 +514,12 @@ def build_tree(user, root_id=None):
             child_payload = build(child)
             if child_payload is not None:
                 children.append(child_payload)
-        payload = _payload(item, permission)
-        if item.id in table_map:
-            payload['table_id'] = table_map[item.id]
-        if item.id in document_map:
-            payload['document_id'] = document_map[item.id]
+        payload = _payload(
+            item, permission, display_meta=display_meta.get(item.id)
+        )
+        if item.node_type == NODE_CATEGORY:
+            # 复用本次裁剪后的可见子节点数组，避免 COUNT(*) 泄漏保密节点
+            payload['child_count'] = len(children)
         payload['children'] = children
         return payload
 
@@ -445,7 +528,8 @@ def build_tree(user, root_id=None):
     return [item for item in result if item is not None]
 
 
-def serialize_node(node, permission, restricted=False):
+def serialize_node(node, permission, restricted=False, display_meta=None,
+                   detail_ids=None):
     """
     对外暴露的节点序列化函数。
 
@@ -453,15 +537,23 @@ def serialize_node(node, permission, restricted=False):
         node: Node 对象。
         permission: 当前用户对该节点的有效权限。
         restricted: 是否只暴露名称与类型。
+        display_meta: 可选的展示元数据；受限节点会被忽略。
+        detail_ids: 可选的 (table_id, document_id)；批量调用时传入以避免
+            逐节点查库，单节点调用时由函数自行查询。
 
     Returns:
         dict: 前端可用的节点结构。
     """
-    payload = _payload(node, permission, restricted)
+    payload = _payload(node, permission, restricted, display_meta)
     if not restricted:
-        table_map, document_map = _detail_ids([node])
-        if node.id in table_map:
-            payload['table_id'] = table_map[node.id]
-        if node.id in document_map:
-            payload['document_id'] = document_map[node.id]
+        if detail_ids is None:
+            table_map, document_map = node_detail_ids([node])
+            table_id = table_map.get(node.id)
+            document_id = document_map.get(node.id)
+        else:
+            table_id, document_id = detail_ids
+        if table_id is not None:
+            payload['table_id'] = table_id
+        if document_id is not None:
+            payload['document_id'] = document_id
     return payload

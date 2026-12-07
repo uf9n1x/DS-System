@@ -51,6 +51,32 @@ async function createCategory(request, prefix) {
 }
 
 /**
+ * 通过 API 上传一份文档到指定分类。
+ *
+ * @param {import('@playwright/test').APIRequestContext} request 请求上下文
+ * @param {Record<string, string>} headers 认证头
+ * @param {number} parentId 父分类 ID
+ * @param {string} title 文档标题
+ * @param {string} filename 原始文件名
+ * @param {Buffer} buffer 文件内容
+ * @param {string} mimeType MIME 类型
+ * @returns {Promise<void>}
+ */
+async function uploadDocument(
+  request, headers, parentId, title, filename, buffer, mimeType,
+) {
+  const response = await request.post('/api/documents', {
+    headers,
+    multipart: {
+      parent_id: String(parentId),
+      title,
+      file: { name: filename, mimeType, buffer },
+    },
+  })
+  expect(response.ok()).toBeTruthy()
+}
+
+/**
  * 读取当前焦点元素的标签、文本、所在弹层与输入值。
  *
  * @param {import('@playwright/test').Page} page 页面实例
@@ -211,5 +237,91 @@ test.describe('P14-02 授权面板中文化', () => {
     for (const raw of ['view', 'edit', 'manage']) {
       await expect(panel.getByText(raw, { exact: true })).toHaveCount(0)
     }
+  })
+})
+
+test.describe('P14-03 列表类型与来源识别', () => {
+  test('分类页卡片无需点开即可读出扩展名与字段/行数', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const loginResponse = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    expect(loginResponse.ok()).toBeTruthy()
+    const headers = {
+      Authorization: `Bearer ${(await loginResponse.json()).access_token}`,
+    }
+
+    const categoryResponse = await request.post('/api/nodes', {
+      headers,
+      data: {
+        parent_id: null,
+        node_type: 'category',
+        name: `E2E类型识别-${suffix}`,
+      },
+    })
+    expect(categoryResponse.ok()).toBeTruthy()
+    const categoryId = (await categoryResponse.json()).node.id
+
+    const mdTitle = `E2E说明文档-${suffix}`
+    const pdfTitle = `E2E制度文件-${suffix}`
+    const xlsxTitle = `E2E台账文件-${suffix}`
+    await uploadDocument(
+      request, headers, categoryId, mdTitle,
+      `notes-${suffix}.md`, Buffer.from('# 标题\n\n正文', 'utf-8'),
+      'text/markdown',
+    )
+    await uploadDocument(
+      request, headers, categoryId, pdfTitle,
+      `rules-${suffix}.pdf`, Buffer.from('%PDF-1.4\n%%EOF\n'),
+      'application/pdf',
+    )
+    await uploadDocument(
+      request, headers, categoryId, xlsxTitle,
+      `ledger-${suffix}.xlsx`, Buffer.from('PK\u0003\u0004'),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+
+    const tableName = `E2E人员台账-${suffix}`
+    const tableResponse = await request.post('/api/tables', {
+      headers,
+      data: {
+        parent_id: categoryId,
+        display_name: tableName,
+        fields: [
+          { display_name: '姓名', field_type: 'text' },
+          { display_name: '数量', field_type: 'int' },
+          { display_name: '备注', field_type: 'text' },
+        ],
+      },
+    })
+    expect(tableResponse.ok()).toBeTruthy()
+    const tableId = (await tableResponse.json()).table.id
+    for (const name of ['甲', '乙']) {
+      const row = await request.post(`/api/tables/${tableId}/rows`, {
+        headers,
+        data: { values: { f_1: name, f_2: 1, f_3: 'E2E' } },
+      })
+      expect(row.ok()).toBeTruthy()
+    }
+
+    await login(page)
+    await page.goto(`/category/${categoryId}`)
+
+    const mdCard = page.locator('.content-card', { hasText: mdTitle })
+    await expect(mdCard).toContainText('MD')
+    const pdfCard = page.locator('.content-card', { hasText: pdfTitle })
+    await expect(pdfCard).toContainText('PDF')
+    const xlsxCard = page.locator('.content-card', { hasText: xlsxTitle })
+    await expect(xlsxCard).toContainText('XLSX')
+
+    const tableCard = page.locator('.content-card', { hasText: tableName })
+    await expect(tableCard).toContainText('数据库表')
+    await expect(tableCard).toContainText('3 字段')
+    await expect(tableCard).toContainText('2 行')
+
+    await page.screenshot({
+      path: test.info().outputPath('p14-03-card-meta.png'),
+      fullPage: true,
+    })
   })
 })

@@ -30,6 +30,7 @@ from ..services.nodes import (
     create_node,
     get_node,
     move_node,
+    node_display_meta,
     rename_node,
     serialize_node,
     soft_delete_subtree,
@@ -221,6 +222,32 @@ def node_children(node_id):
     )
     permissions = effective_permission_map(user, children)
     hidden_ids = confidential_ancestor_ids(children, user)
+    display_meta = node_display_meta(children)
+
+    # 分类子节点的 child_count 必须只统计当前用户可见的孙节点：
+    # 一次性查全部孙节点，再复用批量权限与保密裁剪结果，禁止逐节点查询。
+    category_ids = [
+        child.id for child in children if child.node_type == NODE_CATEGORY
+    ]
+    grandchild_counts = {}
+    if category_ids:
+        grandchildren = (
+            Node.query.filter(
+                Node.parent_id.in_(category_ids),
+                Node.deleted_at.is_(None),
+            )
+            .all()
+        )
+        grand_permissions = effective_permission_map(user, grandchildren)
+        grand_hidden_ids = confidential_ancestor_ids(grandchildren, user)
+        for grandchild in grandchildren:
+            permission = grand_permissions.get(grandchild.id)
+            if permission is None and grandchild.id in grand_hidden_ids:
+                continue
+            grandchild_counts[grandchild.parent_id] = (
+                grandchild_counts.get(grandchild.parent_id, 0) + 1
+            )
+
     items = []
     for child in children:
         permission = permissions.get(child.id)
@@ -229,7 +256,15 @@ def node_children(node_id):
                 continue
             items.append(serialize_node(child, None, restricted=True))
         else:
-            items.append(serialize_node(child, permission))
+            meta = dict(display_meta.get(child.id) or {})
+            if child.node_type == NODE_CATEGORY:
+                meta['child_count'] = grandchild_counts.get(child.id, 0)
+            items.append(serialize_node(
+                child,
+                permission,
+                display_meta=meta or None,
+                detail_ids=(None, None),
+            ))
     return jsonify({'children': items}), 200
 
 
