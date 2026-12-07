@@ -7,7 +7,7 @@
     @click="$emit('close')"
   />
   <aside
-    class="side-tree glass-panel flex shrink-0 flex-col overflow-hidden transition-[width] duration-300"
+    class="side-tree flex shrink-0 flex-col overflow-hidden border-r border-[var(--rule)]"
     :class="{ 'is-mobile-open': mobileOpen }"
     :style="{ width: collapsed ? '72px' : 'var(--sidebar-width)' }"
     aria-label="资料分类"
@@ -19,7 +19,7 @@
     >
       <span
         v-if="!collapsed"
-        class="font-display text-[13px] font-semibold tracking-[0.08em] text-[var(--ink-soft)]"
+        class="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--ink-faint)]"
       >
         资料分类
       </span>
@@ -27,14 +27,14 @@
         <button
           v-if="!collapsed && isAdmin"
           type="button"
-          class="rounded-md px-2 py-1 text-xs font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
+          class="rounded-[3px] px-2 py-1 text-xs font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
           @click="$emit('create-root')"
         >
           + 新建
         </button>
         <button
           type="button"
-          class="grid h-8 w-8 place-items-center rounded-md text-[var(--ink-soft)] transition-colors hover:bg-white/70 hover:text-[var(--accent)]"
+          class="grid h-8 w-8 place-items-center rounded-[3px] text-[var(--ink-soft)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
           :aria-label="collapsed ? '展开侧栏' : '收起侧栏'"
           @click="collapsed = !collapsed"
         >
@@ -50,11 +50,11 @@
       </div>
     </div>
 
-    <div class="glass-divider mx-3" />
+    <div class="mx-3 h-px bg-[var(--rule)]" />
 
     <div class="min-h-0 flex-1 overflow-y-auto py-2" :class="collapsed ? 'px-1.5' : 'px-2'">
       <div v-if="treeStore.loading" class="space-y-2 p-2">
-        <div v-for="index in 4" :key="index" class="h-9 animate-pulse rounded-lg bg-white/60" />
+        <div v-for="index in 4" :key="index" class="h-9 animate-pulse rounded-[3px] bg-[var(--paper-sunken)]" />
       </div>
       <EmptyState v-else-if="!treeStore.tree.length" text="还没有任何分类" />
       <div v-else>
@@ -98,6 +98,11 @@ const isAdmin = auth.user?.role === 'admin'
   display: none;
 }
 
+.side-tree {
+  background: var(--paper);
+  transition: width var(--dur-base) var(--ease-out);
+}
+
 @media (max-width: 1023px) {
   .side-tree {
     position: fixed;
@@ -108,6 +113,10 @@ const isAdmin = auth.user?.role === 'admin'
     width: var(--sidebar-width) !important;
     max-width: 92vw;
     transform: translateX(calc(-100% - 16px));
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-md);
+    background: var(--paper-raised);
+    box-shadow: var(--shadow-3);
     transition: transform var(--dur-base) var(--ease-out);
   }
 
@@ -121,8 +130,7 @@ const isAdmin = auth.user?.role === 'admin'
     z-index: 55;
     display: block;
     border: 0;
-    background: rgba(11, 27, 51, 0.2);
-    backdrop-filter: blur(2px);
+    background: rgba(28, 25, 23, 0.32);
   }
 }
 </style>

@@ -21,11 +21,11 @@
 
 ### Task2 外壳：顶栏 / 侧栏 / 面包屑
 
-- [ ] `TopBar.vue`：纸面 95% + 底部发丝线；Logo 改墨框衬线 DS；搜索框 10px 圆角
-- [ ] `AppLayout.vue`：内容区最大宽 1280、留白 32–40
-- [ ] `SideTree.vue`：纸面底 + 右发丝线，去玻璃圆角
-- [ ] `Breadcrumb.vue`：mono 分隔符、当前项衬线
-- [ ] 提交 `feat(frontend): Task2 Archive 外壳与导航`
+- [x] `TopBar.vue`：纸面 95% + 底部发丝线；Logo 改墨框衬线 DS；搜索框 10px 圆角
+- [x] `AppLayout.vue`：内容区最大宽 1280、留白 32–40
+- [x] `SideTree.vue`：纸面底 + 右发丝线，去玻璃圆角
+- [x] `Breadcrumb.vue`：mono 分隔符、当前项衬线
+- [x] 提交 `feat(frontend): Task2 Archive 外壳与导航`
 
 **验收**：顶栏/侧栏/面包屑无玻璃、无蓝渐变；截图对比。
 

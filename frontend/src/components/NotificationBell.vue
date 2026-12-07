@@ -1,7 +1,7 @@
 <template>
   <router-link
     to="/notifications"
-    class="relative grid h-10 w-10 place-items-center rounded-full text-slate-500 transition-colors hover:bg-white/70 hover:text-primary-700"
+    class="relative grid h-10 w-10 place-items-center rounded-[6px] text-[var(--ink-soft)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
     aria-label="通知"
   >
     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -10,7 +10,7 @@
     </svg>
     <span
       v-if="unread > 0"
-      class="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-danger-500 text-white text-[10px] leading-4 text-center px-1"
+      class="absolute -top-0.5 -right-0.5 min-w-4 h-4 rounded-full bg-[var(--accent)] px-1 text-center font-mono text-[10px] leading-4 text-[var(--paper-raised)]"
     >
       {{ unread > 99 ? '99+' : unread }}
     </span>

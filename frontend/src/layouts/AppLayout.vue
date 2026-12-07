@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-screen flex-col bg-transparent">
     <TopBar />
-    <div class="mx-auto flex w-full max-w-[var(--shell-max)] flex-1 gap-4 px-3 py-3 sm:px-5 sm:py-4">
+    <div class="app-layout__body mx-auto flex w-full max-w-[var(--shell-max)] flex-1 gap-6 px-4 py-4 sm:px-6 lg:px-8">
       <button
         type="button"
         class="mobile-tree-toggle lg:hidden"
@@ -22,10 +22,10 @@
         @close="mobileTreeOpen = false"
       />
       <main class="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div class="glass-panel--strong mb-3 flex h-11 shrink-0 items-center rounded-full px-4">
+        <div class="mb-4 flex h-9 shrink-0 items-center border-b border-[var(--rule)] pb-2">
           <Breadcrumb :items="breadcrumb" />
         </div>
-        <div class="glass-panel min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        <div class="min-h-0 flex-1 overflow-y-auto">
           <router-view />
         </div>
       </main>
@@ -168,12 +168,11 @@ async function createRootCategory() {
   width: 48px;
   height: 48px;
   place-items: center;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--rule);
   border-radius: 50%;
-  background: var(--glass-strong);
+  background: var(--paper-raised);
   color: var(--ink-soft);
   box-shadow: var(--shadow-2);
-  backdrop-filter: blur(18px);
 }
 
 .mobile-tree-toggle svg {
