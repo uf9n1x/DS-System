@@ -152,3 +152,79 @@ test('保存成功后离开不再弹出确认', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/category/${state.rootId}`))
   expect(dialogCount).toBe(0)
 })
+
+test.describe('导入错误报告下载', () => {
+  test('校验失败后可从常驻错误条下载 xlsx 报告', async ({ page, request }) => {
+    const { execFileSync } = await import('node:child_process')
+    const { statSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const repoRoot = process.cwd().endsWith('frontend')
+      ? resolve(process.cwd(), '..')
+      : process.cwd()
+
+    // 用 openpyxl 造一份含非法整数的 xlsx，确保后端走 400 + 错误报告分支
+    const script = `
+import io, sys
+from openpyxl import Workbook
+workbook = Workbook()
+sheet = workbook.active
+sheet.append(['姓名', '数量'])
+sheet.append(['张三', 'abc'])
+buffer = io.BytesIO()
+workbook.save(buffer)
+sys.stdout.buffer.write(buffer.getvalue())
+`
+    const xlsxBuffer = execFileSync(
+      resolve(repoRoot, '.venv', 'Scripts', 'python.exe'),
+      ['-c', script],
+      { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 },
+    )
+
+    const suffix = Date.now().toString(36)
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await admin.json()).access_token}` }
+    const parent = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E报告根-${suffix}` },
+    })
+    expect(parent.ok()).toBeTruthy()
+    const parentId = (await parent.json()).node.id
+    const table = await request.post('/api/tables', {
+      headers,
+      data: {
+        parent_id: parentId,
+        display_name: `E2E报告表-${suffix}`,
+        fields: [
+          { display_name: '姓名', field_type: 'text' },
+          { display_name: '数量', field_type: 'int' },
+        ],
+      },
+    })
+    expect(table.ok()).toBeTruthy()
+    const tableId = (await table.json()).table.id
+
+    await login(page)
+    await page.goto(`/table/${tableId}`)
+    await page.getByRole('button', { name: '更多' }).click()
+    await page.locator('.table-view__menu-upload input[type="file"]').setInputFiles({
+      name: '错误示例.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: xlsxBuffer,
+    })
+
+    const errorBar = page.locator('[data-test="import-error"]')
+    await expect(errorBar).toBeVisible()
+    const downloadButton = errorBar.getByRole('button', { name: '下载错误报告' })
+    await expect(downloadButton).toBeVisible()
+
+    const downloadPromise = page.waitForEvent('download')
+    await downloadButton.click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toMatch(/导入错误_.*\.xlsx$/)
+    const downloadPath = await download.path()
+    expect(downloadPath).toBeTruthy()
+    expect(statSync(downloadPath).size).toBeGreaterThan(0)
+  })
+})

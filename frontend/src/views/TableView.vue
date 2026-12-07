@@ -45,6 +45,34 @@
       </div>
     </header>
 
+    <div
+      v-if="importError"
+      class="table-view__import-error"
+      data-test="import-error"
+      role="alert"
+    >
+      <div class="table-view__import-error-copy">
+        <strong>导入失败</strong>
+        <span>{{ importError.message }}</span>
+      </div>
+      <button
+        type="button"
+        class="table-view__import-error-download"
+        data-test="import-error-download"
+        @click="downloadImportReport"
+      >
+        下载错误报告
+      </button>
+      <button
+        type="button"
+        class="table-view__import-error-close"
+        aria-label="关闭导入错误提示"
+        @click="importError = null"
+      >
+        ×
+      </button>
+    </div>
+
     <div class="table-view__toolbar">
       <div class="table-view__filters">
         <input
@@ -172,6 +200,9 @@ const ui = useUiStore()
 const filterInputs = reactive({})
 const loadError = ref('')
 const moreOpen = ref(false)
+const importError = ref(null)
+
+const IMPORT_REPORT_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 const editor = reactive({
   visible: false,
@@ -409,12 +440,76 @@ async function downloadTemplate() {
   }
 }
 
+/**
+ * 把文件名片段中的 Windows 非法字符替换为下划线。
+ *
+ * @param {string} value 原始文件名片段
+ * @returns {string} 可安全用于下载文件名的片段
+ */
+function sanitizeFilenamePart(value) {
+  return String(value)
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_')
+    .replace(/[. ]+$/g, '')
+    .trim() || '资料表'
+}
+
+/**
+ * 把日期格式化为 YYYYMMDD-HHmmss，用于错误报告文件名。
+ *
+ * @param {Date} [date] 待格式化的时间
+ * @returns {string} 紧凑时间戳
+ */
+function formatTimestamp(date = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0')
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join('') + '-' + [
+    pad(date.getHours()),
+    pad(date.getMinutes()),
+    pad(date.getSeconds()),
+  ].join('')
+}
+
+/**
+ * 把后端返回的 base64 报告解码为 Blob，避免引入第三方库。
+ *
+ * @param {string} encoded base64 内容
+ * @param {string} mimeType Blob 的 MIME 类型
+ * @returns {Blob} 二进制报告
+ */
+function base64ToBlob(encoded, mimeType) {
+  const binary = atob(encoded)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
+  }
+  return new Blob([bytes], { type: mimeType })
+}
+
+// 下载后端随 400 响应返回的导入错误报告
+function downloadImportReport() {
+  const report = importError.value?.report
+  if (!report) return
+  try {
+    const name = sanitizeFilenamePart(store.meta?.display_name || '资料表')
+    const blob = base64ToBlob(report, IMPORT_REPORT_MIME)
+    saveBlob(blob, `导入错误_${name}_${formatTimestamp()}.xlsx`)
+  } catch (error) {
+    ui.toast('错误报告下载失败', 'error')
+  }
+}
+
 // 导入数据
 async function onImport(event) {
   const file = event.target.files?.[0]
   if (!file) return
+  moreOpen.value = false
+  importError.value = null
   try {
     const result = await tablesApi.importRows(props.tableId, file)
+    importError.value = null
     await store.loadRows(props.tableId)
     const sheet = result?.data?.sheet
     // 多 sheet 时明确告知读了哪一张，避免"我明明改的是第二张"的误解
@@ -442,6 +537,9 @@ async function onImport(event) {
     const hint = error.response?.status === 400
       ? '（可先点「下载导入模板」按表头填写）'
       : ''
+    if (detail?.report) {
+      importError.value = { message, report: detail.report }
+    }
     ui.toast(`${message}${hint}`, 'error')
   } finally {
     event.target.value = ''
@@ -628,6 +726,60 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.table-view__import-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border: 1px solid rgba(229, 72, 77, 0.28);
+  border-radius: var(--radius-sm);
+  background: rgba(229, 72, 77, 0.06);
+}
+
+.table-view__import-error-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.table-view__import-error-copy strong {
+  color: var(--danger);
+}
+
+.table-view__import-error-download {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(229, 72, 77, 0.4);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--danger);
+  white-space: nowrap;
+}
+
+.table-view__import-error-download:hover {
+  background: rgba(229, 72, 77, 0.1);
+}
+
+.table-view__import-error-close {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-faint);
+}
+
+.table-view__import-error-close:hover {
+  background: rgba(229, 72, 77, 0.1);
+  color: var(--danger);
 }
 
 .table-view__filters {

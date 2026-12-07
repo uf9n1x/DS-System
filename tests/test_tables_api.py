@@ -1,5 +1,6 @@
 """资料表接口端到端测试。"""
 
+import base64
 from io import BytesIO
 
 from openpyxl import Workbook
@@ -185,6 +186,7 @@ def test_import_rows_error_returns_report(client, login, make_user):
     detail = response.get_json()['detail']
     assert detail['errors'][0]['column'] == '年龄'
     assert detail['report']
+    assert base64.b64decode(detail['report'])[:4] == b'PK\x03\x04'
 
 
 def test_export_endpoint_streams_file(client, login, make_user):

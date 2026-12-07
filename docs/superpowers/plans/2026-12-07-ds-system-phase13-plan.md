@@ -46,13 +46,13 @@
 
 ### Task3 G2 导入错误报告下载接线（后端已就绪）
 
-- [ ] 先写失败 E2E：导入含非法值文件 → 期望「下载错误报告」可见（当前不可见，必红）
-- [ ] `TableView.vue:onImport` catch 分支读取 `detail.report`
-- [ ] base64 → Blob → `saveBlob()`（`api/client.js:118` 已存在），文件名 `导入错误_<表名>_<时间戳>.xlsx`
-- [ ] pytest 补一例：`detail.report` base64 解码后以 `PK` 开头（评审 C-4）
-- [ ] 保留原有摘要 toast（报告是补充，不是替代）
-- [ ] 补 Vitest：`detail.report` 存在时展示入口、不存在时不展示
-- [ ] 提交 `feat(frontend): Task3 导入失败可下载错误报告`
+- [x] 先写失败 E2E：导入含非法值文件 → 期望「下载错误报告」可见（当前不可见，必红）
+- [x] `TableView.vue:onImport` catch 分支读取 `detail.report`
+- [x] base64 → Blob → `saveBlob()`（`api/client.js:118` 已存在），文件名 `导入错误_<表名>_<时间戳>.xlsx`
+- [x] pytest 补一例：`detail.report` base64 解码后以 `PK` 开头（评审 C-4）
+- [x] 保留原有摘要 toast（报告是补充，不是替代）
+- [x] 补 Vitest：`detail.report` 存在时展示入口、不存在时不展示
+- [x] 提交 `feat(frontend): Task3 导入失败可下载错误报告`
 
 **验收**：下载的文件能被 `openpyxl` 打开，含错误行号列。
 
