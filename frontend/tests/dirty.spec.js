@@ -44,7 +44,7 @@ describe('dirty guard', () => {
     const confirm = vi.fn().mockResolvedValue(false)
     const wrapper = mount(DocumentReader, {
       props: {
-        document: { can_edit_text: true },
+        document: { can_preview: true, can_edit_text: true },
         version: { id: 2, filename: 'note.md' },
         modelValue: '第二版正文',
       },
@@ -73,7 +73,7 @@ describe('dirty guard', () => {
     useUiStore().confirm = confirm
     const wrapper = mount(DocumentReader, {
       props: {
-        document: { can_edit_text: true },
+        document: { can_preview: true, can_edit_text: true },
         version: { id: 2, filename: 'note.md' },
         modelValue: '第二版正文',
       },

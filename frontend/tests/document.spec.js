@@ -13,7 +13,7 @@ describe('document components', () => {
   it('reader switches to edit mode and emits saved content', async () => {
     const wrapper = mount(DocumentReader, {
       props: {
-        document: { can_edit_text: true, title: '说明' },
+        document: { can_preview: true, can_edit_text: true, title: '说明' },
         version: versions[0],
         modelValue: '第一版正文',
         previewUrl: '/preview',

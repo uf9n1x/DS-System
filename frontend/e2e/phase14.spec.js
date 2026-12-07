@@ -61,7 +61,7 @@ async function createCategory(request, prefix) {
  * @param {string} filename 原始文件名
  * @param {Buffer} buffer 文件内容
  * @param {string} mimeType MIME 类型
- * @returns {Promise<void>}
+ * @returns {Promise<number>} 新建文档 ID
  */
 async function uploadDocument(
   request, headers, parentId, title, filename, buffer, mimeType,
@@ -75,6 +75,7 @@ async function uploadDocument(
     },
   })
   expect(response.ok()).toBeTruthy()
+  return (await response.json()).document.id
 }
 
 /**
@@ -601,5 +602,101 @@ test.describe('P14-06 导出含附件文件名', () => {
     const content = await readFile(savedPath)
     expect(content.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]))
     await expect(page.getByText('ZIP 内含 Excel 与附件')).toBeVisible()
+  })
+})
+
+/**
+ * 以指定账号登录，供只读视角用例复用。
+ *
+ * @param {import('@playwright/test').Page} page 页面实例
+ * @param {string} username 用户名
+ * @param {string} password 密码
+ * @returns {Promise<void>}
+ */
+async function loginAs(page, username, password) {
+  await page.goto('/login')
+  await page.getByLabel('用户名').fill(username)
+  await page.getByLabel('密码').fill(password)
+  await page.getByRole('button', { name: '登录' }).click()
+  await page.waitForURL(/\/(category\/root|change-password)/)
+}
+
+test.describe('P14-07 只读 Markdown 预览', () => {
+  test('view 用户可看到净化后的标题、正文与图片，脚本不执行', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const headers = await apiHeaders(request)
+    const dataImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='
+
+    const categoryResponse = await request.post('/api/nodes', {
+      headers,
+      data: {
+        parent_id: null,
+        node_type: 'category',
+        name: `E2E只读Markdown-${suffix}`,
+      },
+    })
+    expect(categoryResponse.ok()).toBeTruthy()
+    const categoryId = (await categoryResponse.json()).node.id
+
+    const markdown = [
+      '# E2E Markdown 标题',
+      '',
+      '正文段落。',
+      '',
+      '<script>window.__pwned=true</script>',
+      '',
+      `![图](${dataImage})`,
+      '',
+      '![相对](images/a.png)',
+    ].join('\n')
+    const documentId = await uploadDocument(
+      request, headers, categoryId,
+      `E2E只读文档-${suffix}`, `readonly-${suffix}.md`,
+      Buffer.from(markdown, 'utf-8'), 'text/markdown',
+    )
+
+    const password = `Pw-${suffix}-123!`
+    const userResponse = await request.post('/api/admin/users', {
+      headers,
+      data: {
+        username: `e2eview${suffix}`,
+        password,
+        role: 'user',
+      },
+    })
+    expect(userResponse.ok()).toBeTruthy()
+    const userId = (await userResponse.json()).user.id
+    const grantResponse = await request.post(`/api/nodes/${categoryId}/acl`, {
+      headers,
+      data: {
+        principal_type: 'user',
+        principal_id: userId,
+        permission: 'view',
+      },
+    })
+    expect(grantResponse.ok()).toBeTruthy()
+
+    await loginAs(page, `e2eview${suffix}`, password)
+    await page.goto(`/document/${documentId}`)
+
+    const article = page.locator('.reader__markdown')
+    await expect(article).toBeVisible()
+    await expect(article.locator('h1')).toHaveText('E2E Markdown 标题')
+    await expect(article).toContainText('正文段落。')
+    await expect(article.locator(`img[src^="data:image"]`)).toHaveCount(1)
+    await expect(article.locator('img')).toHaveCount(1)
+    await expect(article).toContainText('相对路径图片需改为可访问链接')
+    await expect(article).toContainText('（图片：相对')
+
+    // 只读用户不得出现编辑入口，脚本与 iframe 也绝不能进入 DOM
+    await expect(page.locator('[data-action="edit"]')).toHaveCount(0)
+    await expect(article.locator('script')).toHaveCount(0)
+    await expect(article.locator('iframe')).toHaveCount(0)
+    expect(await page.evaluate(() => window.__pwned)).toBeUndefined()
+
+    await page.screenshot({
+      path: test.info().outputPath('p14-07-readonly-markdown.png'),
+      fullPage: true,
+    })
   })
 })

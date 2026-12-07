@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import DocumentReader from '../src/components/DocumentReader.vue'
+import { renderMarkdown } from '../src/utils/markdown'
+
+const DATA_IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='
+
+/**
+ * 把渲染结果解析为 DOM 容器，便于断言标签与属性。
+ *
+ * @param {string} html 渲染后的 HTML
+ * @returns {HTMLElement} 临时容器
+ */
+function parse(html) {
+  const container = document.createElement('div')
+  container.innerHTML = html
+  return container
+}
+
+describe('P14-07 Markdown 渲染', () => {
+  it('渲染标题、列表与 fenced code', () => {
+    const root = parse(renderMarkdown([
+      '# 一级标题',
+      '',
+      '- 甲',
+      '- 乙',
+      '',
+      '```js',
+      'const answer = 42',
+      '```',
+    ].join('\n')))
+
+    expect(root.querySelector('h1')?.textContent).toBe('一级标题')
+    expect([...root.querySelectorAll('li')].map((item) => item.textContent))
+      .toEqual(['甲', '乙'])
+    expect(root.querySelector('pre code')?.textContent).toContain('const answer = 42')
+  })
+
+  it('清除 script、iframe、onerror 与 javascript: 链接', () => {
+    const root = parse(renderMarkdown([
+      '# 安全',
+      '',
+      '<script>window.__pwned = true</script>',
+      '',
+      '<img src="x" onerror="window.__pwned = true">',
+      '',
+      '<iframe src="https://evil.example"></iframe>',
+      '',
+      '[点我](javascript:alert(1))',
+    ].join('\n')))
+
+    expect(root.querySelector('script')).toBeNull()
+    expect(root.querySelector('iframe')).toBeNull()
+    expect(root.querySelector('[onerror]')).toBeNull()
+    expect(root.querySelector('a[href^="javascript:"]')).toBeNull()
+    // 任何元素都不得残留事件属性
+    const eventAttributes = [...root.querySelectorAll('*')].flatMap((element) => (
+      [...element.attributes]
+        .map((attribute) => attribute.name)
+        .filter((name) => name.toLowerCase().startsWith('on'))
+    ))
+    expect(eventAttributes).toEqual([])
+  })
+
+  it('相对路径图片替换为文本占位，不输出 img', () => {
+    const root = parse(renderMarkdown('![相对](images/a.png)'))
+
+    expect(root.querySelector('img')).toBeNull()
+    expect(root.textContent).toContain('（图片：相对 — 相对路径图片需改为可访问链接）')
+
+    const withoutAlt = parse(renderMarkdown('![](images/b.png)'))
+    expect(withoutAlt.querySelector('img')).toBeNull()
+    expect(withoutAlt.textContent).toContain('（图片：images/b.png')
+  })
+
+  it('data URI 图片保留并带 lazy/no-referrer', () => {
+    const root = parse(renderMarkdown(`![图](${DATA_IMAGE})`))
+    const image = root.querySelector('img')
+
+    expect(image).not.toBeNull()
+    expect(image.getAttribute('src')).toBe(DATA_IMAGE)
+    expect(image.getAttribute('alt')).toBe('图')
+    expect(image.getAttribute('loading')).toBe('lazy')
+    expect(image.getAttribute('referrerpolicy')).toBe('no-referrer')
+  })
+
+  it('http(s) 图片保留并带 lazy/no-referrer，链接新窗口打开', () => {
+    const root = parse(renderMarkdown(
+      '![远程](https://example.com/a.png)\n\n[外链](https://example.com)'
+    ))
+    const image = root.querySelector('img')
+    const link = root.querySelector('a')
+
+    expect(image.getAttribute('loading')).toBe('lazy')
+    expect(image.getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+})
+
+describe('P14-07 DocumentReader 只读预览', () => {
+  it('view 权限用户看到渲染后的 Markdown，且没有编辑按钮', () => {
+    const wrapper = mount(DocumentReader, {
+      props: {
+        document: { can_preview: true, can_edit_text: false, title: '说明' },
+        version: { id: 1, filename: '只读说明.md' },
+        modelValue: '# 只读标题\n\n正文内容',
+      },
+    })
+
+    expect(wrapper.find('[data-action="edit"]').exists()).toBe(false)
+    expect(wrapper.find('textarea').exists()).toBe(false)
+    expect(wrapper.get('.reader__markdown h1').text()).toBe('只读标题')
+    expect(wrapper.get('.reader__markdown').text()).toContain('正文内容')
+
+    wrapper.unmount()
+  })
+
+  it('txt 只读用户仍使用 pre 展示原文', () => {
+    const wrapper = mount(DocumentReader, {
+      props: {
+        document: { can_preview: true, can_edit_text: false },
+        version: { id: 2, filename: '记录.txt' },
+        modelValue: '第一行\n第二行',
+      },
+    })
+
+    expect(wrapper.find('[data-action="edit"]').exists()).toBe(false)
+    expect(wrapper.get('pre.reader__prose').text()).toContain('第一行')
+    expect(wrapper.find('.reader__markdown').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('admin 有编辑权限时仍可进入编辑并保存', async () => {
+    const wrapper = mount(DocumentReader, {
+      props: {
+        document: { can_preview: true, can_edit_text: true, title: '说明' },
+        version: { id: 3, filename: '可编辑.md' },
+        modelValue: '# 标题\n\n旧正文',
+      },
+    })
+
+    await wrapper.get('[data-action="edit"]').trigger('click')
+    const textarea = wrapper.get('textarea')
+    expect(textarea.element.value).toBe('# 标题\n\n旧正文')
+
+    await textarea.setValue('# 标题\n\n新正文')
+    await wrapper.get('[data-action="save"]').trigger('click')
+    expect(wrapper.emitted('update:modelValue')[0]).toEqual(['# 标题\n\n新正文'])
+    expect(wrapper.emitted('save')[0]).toEqual(['# 标题\n\n新正文'])
+
+    wrapper.unmount()
+  })
+})

@@ -74,13 +74,13 @@
 
 ### Task7 P14-07 只读预览与 Markdown（P1）
 
-- [ ] 安装 `markdown-it` + `dompurify`（npm，提交 lock）
-- [ ] `DocumentReader` 只读分支改为 `can_preview` + 扩展名判断；编辑按钮仍用 `can_edit_text`
-- [ ] md → 净化 HTML；txt → `<pre>`
-- [ ] 图片：http(s)/data URI 渲染（lazy、no-referrer）；相对路径占位提示；加载失败显示 alt
-- [ ] Vitest：净化 script/iframe/on*/javascript:；图片策略
-- [ ] E2E：view 用户可见 h1/正文/data URI 图片；script 不执行；相对图片提示
-- [ ] 提交 `feat(doc): Task7 只读 Markdown 预览与图片策略`
+- [x] 安装 `markdown-it` + `dompurify`（npm，提交 lock）
+- [x] `DocumentReader` 只读分支改为 `can_preview` + 扩展名判断；编辑按钮仍用 `can_edit_text`
+- [x] md → 净化 HTML；txt → `<pre>`
+- [x] 图片：http(s)/data URI 渲染（lazy、no-referrer）；相对路径占位提示；加载失败显示 alt
+- [x] Vitest：净化 script/iframe/on*/javascript:；图片策略
+- [x] E2E：view 用户可见 h1/正文/data URI 图片；script 不执行；相对图片提示
+- [x] 提交 `feat(doc): Task7 只读 Markdown 预览与图片策略`
 
 **验收**：view 用户可预览 md；admin 编辑态不变；安全断言全绿。
 

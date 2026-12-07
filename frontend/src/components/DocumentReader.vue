@@ -42,12 +42,17 @@
         <div ref="pdfContainer" class="reader__pdf-pages" />
       </template>
     </div>
-    <div v-else-if="document?.can_edit_text" class="reader__text">
+    <div v-else-if="isTextPreview" class="reader__text">
       <textarea
         v-if="editing"
         v-model="draft"
         class="reader__textarea"
         aria-label="正文"
+      />
+      <article
+        v-else-if="isMarkdown"
+        class="reader__prose reader__markdown"
+        v-html="renderedMarkdown"
       />
       <pre v-else class="reader__prose">{{ modelValue || '—' }}</pre>
     </div>
@@ -74,6 +79,7 @@ import {
   renderDocx,
   renderPdf,
 } from '../utils/preview'
+import { renderMarkdown } from '../utils/markdown'
 
 // 文档阅读器：图片、PDF/DOCX 内嵌预览与 txt/md 阅读编辑切换
 const props = defineProps({
@@ -91,6 +97,14 @@ const dirtyGuard = useDirtyGuard('document-reader')
 const isImage = computed(() => /\.(jpe?g|png)$/i.test(props.version?.filename || ''))
 const isDocxPreview = computed(() => isDocx(props.version?.filename))
 const isPdfPreview = computed(() => isPdf(props.version?.filename))
+// 按当前版本扩展名判断正文类型：md 走渲染，txt 走纯文本
+const isMarkdown = computed(() => /\.(md|markdown)$/i.test(props.version?.filename || ''))
+const isPlainText = computed(() => /\.txt$/i.test(props.version?.filename || ''))
+// 只读用户同样会拿到 can_preview=true，正文预览不再依赖编辑权限
+const isTextPreview = computed(() => Boolean(
+  props.document?.can_preview && (isMarkdown.value || isPlainText.value)
+))
+const renderedMarkdown = computed(() => renderMarkdown(props.modelValue))
 
 const docxHtml = ref('')
 const docxMessages = ref([])
@@ -192,6 +206,7 @@ onBeforeUnmount(() => {
 
 // 进入编辑
 function startEdit() {
+  if (!props.document?.can_edit_text) return
   draft.value = props.modelValue
   editing.value = true
   dirtyGuard.register()
@@ -386,6 +401,121 @@ watch(draft, (value) => {
   color: var(--ink);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.reader__markdown {
+  white-space: normal;
+}
+
+.reader__markdown :deep(h1),
+.reader__markdown :deep(h2),
+.reader__markdown :deep(h3),
+.reader__markdown :deep(h4),
+.reader__markdown :deep(h5),
+.reader__markdown :deep(h6) {
+  margin: 1.4em 0 0.6em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.reader__markdown :deep(h1) {
+  font-size: 1.7em;
+}
+
+.reader__markdown :deep(h2) {
+  font-size: 1.4em;
+}
+
+.reader__markdown :deep(h3) {
+  font-size: 1.18em;
+}
+
+.reader__markdown :deep(h4),
+.reader__markdown :deep(h5),
+.reader__markdown :deep(h6) {
+  font-size: 1em;
+}
+
+.reader__markdown :deep(p) {
+  margin: 0.8em 0;
+}
+
+.reader__markdown :deep(ul),
+.reader__markdown :deep(ol) {
+  margin: 0.8em 0;
+  padding-left: 1.6em;
+}
+
+.reader__markdown :deep(li) {
+  margin: 0.28em 0;
+}
+
+.reader__markdown :deep(blockquote) {
+  margin: 1em 0;
+  padding: 0.2em 1em;
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-soft);
+}
+
+.reader__markdown :deep(pre) {
+  margin: 1em 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken, #f4f5f7);
+  overflow-x: auto;
+}
+
+.reader__markdown :deep(code) {
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.06);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.reader__markdown :deep(pre code) {
+  padding: 0;
+  background: transparent;
+  font-size: 0.88em;
+}
+
+.reader__markdown :deep(table) {
+  width: 100%;
+  margin: 1em 0;
+  border-collapse: collapse;
+}
+
+.reader__markdown :deep(th),
+.reader__markdown :deep(td) {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+
+.reader__markdown :deep(th) {
+  background: rgba(15, 23, 42, 0.04);
+  font-weight: 600;
+}
+
+.reader__markdown :deep(a) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.reader__markdown :deep(img) {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+.reader__markdown :deep(hr) {
+  margin: 1.6em 0;
+  border: 0;
+  border-top: 1px solid var(--line);
 }
 
 .reader__textarea {
