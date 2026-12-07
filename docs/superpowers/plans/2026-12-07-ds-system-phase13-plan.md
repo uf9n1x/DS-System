@@ -74,12 +74,12 @@
 
 ### Task5 G3 拖拽上传（条目新版本 + 分类批量）
 
-- [ ] 先写失败 E2E：`dispatchEvent('drop')` 同名文件到文档条目 → 期望版本 +1（当前无反应，必红）
-- [ ] `DocumentView.vue` 版本区作为 drop 目标，`dragover` 高亮
+- [x] 先写失败 E2E：`dispatchEvent('drop')` 同名文件到文档条目 → 期望版本 +1（当前无反应，必红）
+- [x] `DocumentView.vue` 版本区作为 drop 目标，`dragover` 高亮
       （`outline: 2px dashed var(--accent)` + 文案「松开以上传新版本」，评审 S-3）
-- [ ] 单文件 + 扩展名一致 → 上传新版本；不一致 → 提示不改版本
-- [ ] `CategoryView.vue` 空白区作为 drop 目标 → 复用 Task4 的批量上传逻辑
-- [ ] 提交 `feat(frontend): Task5 拖拽上传新版本与批量建档`
+- [x] 单文件 + 扩展名一致 → 上传新版本；不一致 → 提示不改版本
+- [x] `CategoryView.vue` 空白区作为 drop 目标 → 复用 Task4 的批量上传逻辑
+- [x] 提交 `feat(frontend): Task5 拖拽上传新版本与批量建档`
 
 **验收**：拖拽同名文件版本 +1；拖拽 `.txt` 到 `.docx` 文档 → 提示且版本不变。
 

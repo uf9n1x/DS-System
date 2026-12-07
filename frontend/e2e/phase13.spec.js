@@ -309,3 +309,165 @@ test.describe('批量上传文档', () => {
     await expect(page.getByText('已成功 2 个不会回滚')).toBeVisible()
   })
 })
+
+test.describe('拖拽上传', () => {
+  /**
+   * 用 API 登录并返回鉴权头，供造数使用。
+   *
+   * @param {object} request Playwright request 上下文
+   * @returns {Promise<object>} 请求头
+   */
+  async function apiHeaders(request) {
+    const response = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    expect(response.ok()).toBeTruthy()
+    return { Authorization: `Bearer ${(await response.json()).access_token}` }
+  }
+
+  /**
+   * 造一个空分类，返回主键与唯一后缀。
+   *
+   * @param {object} request Playwright request 上下文
+   * @param {string} label 分类标签
+   * @returns {Promise<{id: number, suffix: string, headers: object}>} 分类信息
+   */
+  async function createCategory(request, label) {
+    const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    const headers = await apiHeaders(request)
+    const response = await request.post('/api/nodes', {
+      headers,
+      data: {
+        parent_id: null,
+        node_type: 'category',
+        name: `E2E拖拽-${label}-${suffix}`,
+      },
+    })
+    expect(response.ok()).toBeTruthy()
+    return { id: (await response.json()).node.id, suffix, headers }
+  }
+
+  /**
+   * 造一份只有 v1 的 md 文档，作为拖拽新版本的落点。
+   *
+   * @param {object} request Playwright request 上下文
+   * @param {string} label 文档标签
+   * @returns {Promise<{id: number, title: string}>} 文档信息
+   */
+  async function createMdDocument(request, label) {
+    const category = await createCategory(request, label)
+    const title = `E2E拖拽文档-${category.suffix}`
+    const response = await request.post('/api/documents', {
+      headers: category.headers,
+      multipart: {
+        parent_id: String(category.id),
+        title,
+        file: {
+          name: 'drop-source.md',
+          mimeType: 'text/markdown',
+          buffer: Buffer.from('# 原版本\n\n原始正文', 'utf-8'),
+        },
+      },
+    })
+    expect(response.ok()).toBeTruthy()
+    return { id: (await response.json()).document.id, title }
+  }
+
+  /**
+   * 在浏览器内构造 DataTransfer 并派发 drag 事件，不模拟鼠标轨迹。
+   *
+   * @param {object} page Playwright page
+   * @param {string} selector drop 目标选择器
+   * @param {Array<{name: string, type: string, content: string}>} files 文件描述
+   * @param {string} type 事件类型（dragover 或 drop）
+   * @returns {Promise<void>}
+   */
+  async function dispatchDrag(page, selector, files, type) {
+    await page.evaluate(({ selector, files, type }) => {
+      const dataTransfer = new DataTransfer()
+      for (const file of files) {
+        dataTransfer.items.add(new File([file.content], file.name, { type: file.type }))
+      }
+      const target = document.querySelector(selector)
+      if (!target) throw new Error(`未找到拖拽目标：${selector}`)
+      target.dispatchEvent(new DragEvent(type, {
+        dataTransfer,
+        bubbles: true,
+        cancelable: true,
+      }))
+    }, { selector, files, type })
+  }
+
+  test('拖同名 md 到文档条目生成新版本并显示高亮提示', async ({ page, request }) => {
+    const document = await createMdDocument(request, '新一轮')
+    await login(page)
+    await page.goto(`/document/${document.id}`)
+    await expect(page.locator('.timeline__item')).toHaveCount(1)
+
+    const files = [{
+      name: '新版本.md',
+      type: 'text/markdown',
+      content: '# 新版本\n\n拖拽上传正文',
+    }]
+    await dispatchDrag(page, '.document__body', files, 'dragover')
+    await expect(page.locator('[data-test="version-drop-hint"]')).toBeVisible()
+    await expect(page.locator('.document__body')).toHaveClass(/is-drop-active/)
+
+    await dispatchDrag(page, '.document__body', files, 'drop')
+    await expect(page.locator('.timeline__item')).toHaveCount(2, { timeout: 15000 })
+    await expect(page.locator('.timeline__item', { hasText: 'v2' })).toHaveCount(1)
+  })
+
+  test('拖 txt 到 md 文档提示扩展名不一致且版本数不变', async ({ page, request }) => {
+    const document = await createMdDocument(request, '类型不符')
+    await login(page)
+    await page.goto(`/document/${document.id}`)
+    await expect(page.locator('.timeline__item')).toHaveCount(1)
+
+    await dispatchDrag(page, '.document__body', [{
+      name: '类型不符.txt',
+      type: 'text/plain',
+      content: '纯文本',
+    }], 'drop')
+
+    await expect(page.getByText('新版本必须与原文件类型一致（.md）')).toBeVisible()
+    await expect(page.locator('.timeline__item')).toHaveCount(1)
+  })
+
+  test('拖 2 个文件到分类批量创建 2 条文档', async ({ page, request }) => {
+    const category = await createCategory(request, '批量拖拽')
+    await login(page)
+    await page.goto(`/category/${category.id}`)
+    await expect(page.locator('.content-card')).toHaveCount(0)
+
+    const files = [
+      { name: `拖拽甲-${category.suffix}.txt`, type: 'text/plain', content: '甲' },
+      { name: `拖拽乙-${category.suffix}.md`, type: 'text/markdown', content: '# 乙' },
+    ]
+    await dispatchDrag(page, '.category', files, 'dragover')
+    await expect(page.locator('[data-test="category-drop-hint"]')).toBeVisible()
+    await expect(page.locator('.category')).toHaveClass(/is-drop-active/)
+
+    await dispatchDrag(page, '.category', files, 'drop')
+    await expect(page.locator('.content-card')).toHaveCount(2, { timeout: 15000 })
+    await expect(page.locator('.content-card', { hasText: `拖拽甲-${category.suffix}` }))
+      .toHaveCount(1)
+    await expect(page.locator('.content-card', { hasText: `拖拽乙-${category.suffix}` }))
+      .toHaveCount(1)
+  })
+
+  test('多文件拖到文档条目提示一次只能上传一个且版本数不变', async ({ page, request }) => {
+    const document = await createMdDocument(request, '多文件')
+    await login(page)
+    await page.goto(`/document/${document.id}`)
+    await expect(page.locator('.timeline__item')).toHaveCount(1)
+
+    await dispatchDrag(page, '.document__body', [
+      { name: '甲.md', type: 'text/markdown', content: '甲' },
+      { name: '乙.md', type: 'text/markdown', content: '乙' },
+    ], 'drop')
+
+    await expect(page.getByText('一次只能上传一个新版本')).toBeVisible()
+    await expect(page.locator('.timeline__item')).toHaveCount(1)
+  })
+})

@@ -51,7 +51,19 @@
       <div class="document__skeleton" />
       <div class="document__skeleton document__skeleton--side" />
     </div>
-    <div v-else class="document__body">
+    <div
+      v-else
+      class="document__body"
+      :class="{ 'is-drop-active': canEdit && versionDragActive }"
+      v-on="canEdit ? versionDropHandlers : {}"
+    >
+      <div
+        v-if="versionDragActive"
+        class="document__drop-hint"
+        data-test="version-drop-hint"
+      >
+        松开以上传新版本
+      </div>
       <DocumentReader
         ref="readerRef"
         :model-value="store.content"
@@ -93,6 +105,8 @@ const store = useDocumentStore()
 const treeStore = useTreeStore()
 const ui = useUiStore()
 const moreOpen = ref(false)
+// 拖拽新版本时的高亮状态
+const versionDragActive = ref(false)
 
 const currentVersion = computed(() =>
   store.document?.versions?.find((item) => item.id === store.selectedVersionId)
@@ -113,6 +127,102 @@ const previewUrl = ref('')
 let previewObjectUrl = ''
 // 文档阅读器暴露的脏状态与版本切换确认能力
 const readerRef = ref(null)
+
+// 仅在可编辑时挂载拖拽事件，只读用户不接收 drop
+const versionDropHandlers = {
+  dragover: onVersionDragOver,
+  dragleave: onVersionDragLeave,
+  drop: onVersionDrop,
+}
+
+/**
+ * 返回文件名的小写扩展名（不含点），无扩展名时返回空串。
+ *
+ * @param {string} name 原始文件名
+ * @returns {string} 小写扩展名
+ */
+function extensionOf(name) {
+  const match = /\.([^.]+)$/.exec(name || '')
+  return match ? match[1].toLowerCase() : ''
+}
+
+/**
+ * 判断两个文件名是否属于同一扩展名（忽略大小写）。
+ * 任一方没有扩展名时视为不匹配，避免空扩展名被误判为一致。
+ *
+ * @param {string} filenameA 第一个文件名
+ * @param {string} filenameB 第二个文件名
+ * @returns {boolean} 扩展名是否一致
+ */
+function sameExtension(filenameA, filenameB) {
+  const extension = extensionOf(filenameA)
+  return extension !== '' && extension === extensionOf(filenameB)
+}
+
+/**
+ * 拖拽进入版本区域：阻止默认行为，浏览器才允许 drop。
+ *
+ * @param {DragEvent} event 拖拽事件
+ * @returns {void}
+ */
+function onVersionDragOver(event) {
+  if (!canEdit.value) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  versionDragActive.value = true
+}
+
+/**
+ * 拖拽离开版本区域：仅当真正离开容器时清除高亮。
+ *
+ * @param {DragEvent} event 拖拽事件
+ * @returns {void}
+ */
+function onVersionDragLeave(event) {
+  if (!canEdit.value) return
+  const nextTarget = event.relatedTarget
+  if (nextTarget && event.currentTarget?.contains(nextTarget)) return
+  versionDragActive.value = false
+}
+
+/**
+ * 放下文件：单文件且扩展名一致时上传为新版本，其余情况只提示不处理。
+ *
+ * @param {DragEvent} event drop 事件
+ * @returns {Promise<void>}
+ */
+async function onVersionDrop(event) {
+  if (!canEdit.value) return
+  event.preventDefault()
+  versionDragActive.value = false
+  const files = Array.from(event.dataTransfer?.files || [])
+  if (!files.length) return
+
+  if (files.length > 1) {
+    ui.toast('一次只能上传一个新版本', 'error')
+    return
+  }
+  if (store.document?.is_pdf) {
+    ui.toast('PDF 文档不可上传新版本', 'error')
+    return
+  }
+
+  const [file] = files
+  const baseName = currentVersion.value?.filename
+    || store.document?.current_version?.filename
+    || ''
+  if (!sameExtension(file.name, baseName)) {
+    ui.toast(`新版本必须与原文件类型一致（.${extensionOf(baseName)}）`, 'error')
+    return
+  }
+
+  try {
+    await documentsApi.uploadVersion(props.documentId, file)
+    await Promise.all([load(), treeStore.refresh()])
+  } catch (error) {
+    ui.toast(errorMessage(error, '上传失败'), 'error')
+  }
+}
 
 // 加载文档
 async function load() {
@@ -279,6 +389,8 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', onDocumentClick)
   releasePreview()
 })
+
+defineExpose({ sameExtension, onVersionDrop })
 </script>
 
 <style scoped>
@@ -398,10 +510,32 @@ onBeforeUnmount(() => {
 }
 
 .document__body {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(240px, 3fr);
   gap: var(--space-4);
   align-items: start;
+}
+
+.document__body.is-drop-active {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+
+.document__drop-hint {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 5;
+  padding: 8px 16px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-sm);
+  color: var(--accent-strong);
+  pointer-events: none;
+  transform: translateX(-50%);
 }
 
 .document__loading {

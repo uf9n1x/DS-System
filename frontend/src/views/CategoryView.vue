@@ -1,5 +1,9 @@
 <template>
-  <div class="category">
+  <div
+    class="category"
+    :class="{ 'is-drop-active': canManage && categoryDragActive }"
+    v-on="canManage ? categoryDropHandlers : {}"
+  >
     <header class="category__head">
       <div class="category__title-group">
         <h1 class="category__title">{{ node?.name || '分类' }}</h1>
@@ -58,6 +62,14 @@
 
     <div v-if="uploadProgress" class="category__progress" data-test="upload-progress" role="status">
       正在上传 {{ uploadProgress.current }}/{{ uploadProgress.total }}：{{ uploadProgress.name }}
+    </div>
+
+    <div
+      v-if="categoryDragActive"
+      class="category__drop-hint"
+      data-test="category-drop-hint"
+    >
+      松开以批量上传
     </div>
 
     <div class="category__toolbar">
@@ -141,6 +153,15 @@ const uploadProgress = ref(null)
 const wizardVisible = ref(false)
 const wizardSaving = ref(false)
 const wizardPreview = ref([])
+// 拖拽批量上传时的高亮状态
+const categoryDragActive = ref(false)
+
+// 仅在可管理时挂载拖拽事件，只读用户不接收 drop
+const categoryDropHandlers = {
+  dragover: onCategoryDragOver,
+  dragleave: onCategoryDragLeave,
+  drop: onCategoryDrop,
+}
 
 // 与后端 backend/services/document_files.py 的 ALLOWED_EXTENSIONS 保持一致
 const ALLOWED_EXTENSIONS = new Set([
@@ -195,6 +216,47 @@ const emptyActionLabel = computed(() => {
   }
   return filter.value === 'document' ? '上传文档' : '新建资料表'
 })
+
+/**
+ * 拖拽进入分类区域：阻止默认行为，浏览器才允许 drop。
+ *
+ * @param {DragEvent} event 拖拽事件
+ * @returns {void}
+ */
+function onCategoryDragOver(event) {
+  if (!canManage.value) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  categoryDragActive.value = true
+}
+
+/**
+ * 拖拽离开分类区域：仅当真正离开容器时清除高亮。
+ *
+ * @param {DragEvent} event 拖拽事件
+ * @returns {void}
+ */
+function onCategoryDragLeave(event) {
+  if (!canManage.value) return
+  const nextTarget = event.relatedTarget
+  if (nextTarget && event.currentTarget?.contains(nextTarget)) return
+  categoryDragActive.value = false
+}
+
+/**
+ * 放下文件：交给批量上传逻辑，与点选上传共用同一入口。
+ *
+ * @param {DragEvent} event drop 事件
+ * @returns {Promise<void>}
+ */
+async function onCategoryDrop(event) {
+  if (!canManage.value) return
+  event.preventDefault()
+  categoryDragActive.value = false
+  const files = Array.from(event.dataTransfer?.files || [])
+  if (!files.length) return
+  await uploadFiles(files)
+}
 
 // 加载节点详情与直接子节点；nodeId 为 root 时展示顶层分类
 async function load() {
@@ -562,6 +624,23 @@ defineExpose({ uploadFiles })
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+}
+
+.category.is-drop-active {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+
+.category__drop-hint {
+  align-self: flex-start;
+  padding: 8px 16px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-sm);
+  color: var(--accent-strong);
+  pointer-events: none;
 }
 
 .category__head {
