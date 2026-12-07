@@ -91,10 +91,18 @@
 
 ### Task9 阶段出口验收
 
-- [ ] 全量 pytest / Vitest / E2E（连续两轮）/ `npm run build`
-- [ ] 色值检索：组件内无硬编码主题色
-- [ ] `backend/uploads` 零增长；业务库只读核对
-- [ ] 回写计划与 `plans/README.md`，打 tag `v0.16-phase16`
+- [x] 全量 pytest / Vitest / E2E（连续两轮）/ `npm run build`
+- [x] 色值检索：组件内无硬编码主题色
+- [x] `backend/uploads` 零增长；业务库只读核对
+- [x] 回写计划与 `plans/README.md`，打 tag `v0.16-phase16`
+
+**出口结果（2026-12-07）**：pytest 458 passed；Vitest 86 passed / 21 files；
+E2E 47 passed / 0 skipped（连续两轮）；`npm run build` 通过；
+`backend/uploads` 1732 → 1732（零增长）；业务库只读统计 users 5 / nodes 13 / table_meta 3。
+
+**实施偏差（按用户追加要求）**：取消内容区 1280px 上限，改为全宽自适应；
+分类页索引条目按 340px 最小宽自动填充；表格紧凑列固定宽、文本列吸收剩余空间；
+文档阅读区占满主列（行宽上限 1080px），版本栏固定 `clamp(240px,20vw,300px)`。
 
 ## 二、执行顺序
 
