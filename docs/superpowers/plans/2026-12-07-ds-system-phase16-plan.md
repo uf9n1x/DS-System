@@ -31,12 +31,12 @@
 
 ### Task3 侧栏类型体系与权限降噪（吸收阶段十五 S15-01/02/04/06）
 
-- [ ] 新增 `frontend/src/utils/nodeType.js`：`nodeTypeMeta(node)`
-- [ ] `TreeNode.vue` 展开态常驻类型图标 + 文本徽章（`MD/PDF/XLS/DOC/IMG/库表`）
-- [ ] 权限徽章：`manage` 默认隐藏、hover/激活显示；`view/edit/受限` 常驻
-- [ ] 层级引导线 + 激活 2px 朱砂竖条 + 深度 ≥4 缩进步长 8px
-- [ ] 折叠态复用同一套图标；tooltip 改 `名称 · 类型`
-- [ ] 提交 `feat(frontend): Task3 侧栏类型体系与权限降噪`
+- [x] 新增 `frontend/src/utils/nodeType.js`：`nodeTypeMeta(node)`
+- [x] `TreeNode.vue` 展开态常驻类型图标 + 文本徽章（`MD/PDF/XLS/DOC/IMG/库表`）
+- [x] 权限徽章：`manage` 默认隐藏、hover/激活显示；`view/edit/受限` 常驻
+- [x] 层级引导线 + 激活 2px 朱砂竖条 + 深度 ≥4 缩进步长 8px
+- [x] 折叠态复用同一套图标；tooltip 改 `名称 · 类型`
+- [x] 提交 `feat(frontend): Task3 侧栏类型体系与权限降噪`
 
 **验收**：同屏可读 6 种类型徽章；侧栏不再每行「可管理」。
 

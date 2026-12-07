@@ -31,9 +31,10 @@ describe('sidebar tree', () => {
 
     const rows = wrapper.findAll('.edge-light')
     expect(rows).toHaveLength(2)
-    expect(rows[0].attributes('title')).toBe('制度库')
-    expect(rows[1].attributes('title')).toBe('人员信息表')
-    expect(rows[1].attributes('style')).toBeUndefined()
+    expect(rows[0].attributes('title')).toBe('制度库 · 分类')
+    expect(rows[1].attributes('title')).toBe('人员信息表 · 资料表')
+    expect(rows[1].attributes('style')).toContain('--type-tone')
+    expect(rows[1].attributes('style')).not.toContain('padding-left')
   })
 
   it('shows the node name tooltip on hover in the rail', async () => {
@@ -44,7 +45,7 @@ describe('sidebar tree', () => {
 
     await wrapper.findAll('.edge-light')[1].trigger('mouseenter')
     const tip = document.querySelector('[role="tooltip"]')
-    expect(tip?.textContent.trim()).toBe('人员信息表')
+    expect(tip?.textContent.trim()).toBe('人员信息表 · 资料表')
 
     await wrapper.findAll('.edge-light')[1].trigger('mouseleave')
     expect(document.querySelector('[role="tooltip"]')).toBeNull()
@@ -65,5 +66,63 @@ describe('sidebar tree', () => {
     expect(wrapper.get('aside').attributes('style')).toContain('72px')
     expect(wrapper.get('[data-test="rail-header"]').classes()).toContain('justify-center')
     expect(wrapper.find('button[aria-label="展开侧栏"]').exists()).toBe(true)
+  })
+
+  it('renders type badges and hides manage permission until hover', async () => {
+    const typed = {
+      id: 10,
+      node_type: 'category',
+      name: '制度库',
+      permission: 'manage',
+      children: [
+        {
+          id: 11,
+          node_type: 'document',
+          name: '制度.pdf',
+          extension: 'pdf',
+          permission: 'manage',
+          children: [],
+        },
+        {
+          id: 12,
+          node_type: 'document',
+          name: '说明.md',
+          extension: 'md',
+          permission: 'view',
+          children: [],
+        },
+      ],
+    }
+    const wrapper = mount(TreeNode, {
+      props: { node: typed, collapsed: false, expandedIds: [10] },
+    })
+
+    const rows = wrapper.findAll('.edge-light')
+    expect(rows[0].text()).not.toContain('可管理')
+    expect(rows[1].text()).toContain('PDF')
+    expect(rows[1].text()).not.toContain('可管理')
+    expect(rows[2].text()).toContain('MD')
+    expect(rows[2].text()).toContain('只读')
+
+    await rows[1].trigger('mouseenter')
+    expect(rows[1].text()).toContain('可管理')
+  })
+
+  it('falls back to FILE for unknown extensions', () => {
+    const wrapper = mount(TreeNode, {
+      props: {
+        node: {
+          id: 20,
+          node_type: 'document',
+          name: '未知格式.xyz',
+          extension: 'xyz',
+          children: [],
+        },
+        collapsed: false,
+        expandedIds: [],
+      },
+    })
+
+    expect(wrapper.text()).toContain('FILE')
   })
 })

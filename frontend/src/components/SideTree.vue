@@ -57,7 +57,7 @@
         <div v-for="index in 4" :key="index" class="h-9 animate-pulse rounded-[3px] bg-[var(--paper-sunken)]" />
       </div>
       <EmptyState v-else-if="!treeStore.tree.length" text="还没有任何分类" />
-      <div v-else>
+      <div v-else role="tree" aria-label="资料分类树">
         <TreeNode
           v-for="node in treeStore.tree"
           :key="node.id"

@@ -1,91 +1,93 @@
 <template>
-  <div>
+  <div class="tree-node">
     <div
-      class="edge-light group flex cursor-pointer items-center rounded-lg transition-colors"
-      :class="active
-        ? 'is-active bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-        : 'text-[var(--ink)] hover:bg-white/70',
-        collapsed ? 'h-9 justify-center gap-0 px-0' : 'h-10 gap-1 px-2'"
-      :style="collapsed ? undefined : { paddingLeft: `${depth * 12 + 8}px` }"
-      :title="collapsed ? node.name : undefined"
-      :aria-label="collapsed ? node.name : undefined"
-      :role="collapsed ? 'button' : undefined"
-      :tabindex="collapsed ? 0 : undefined"
+      class="tree-node__row edge-light group"
+      :class="[
+        active ? 'is-active' : '',
+        collapsed ? 'is-collapsed' : '',
+      ]"
+      :style="rowStyle"
+      role="treeitem"
+      :aria-level="depth + 1"
+      :aria-selected="active"
+      :aria-expanded="hasChildren ? expanded : undefined"
+      :aria-label="rowTitle"
+      :title="rowTitle"
+      tabindex="0"
       @click="onClick"
       @keydown.enter.prevent="onClick"
       @keydown.space.prevent="onClick"
-      @mouseenter="showTip"
-      @mouseleave="hideTip"
-      @focus="showTip"
-      @blur="hideTip"
+      @mouseenter="onRowEnter"
+      @mouseleave="onRowLeave"
+      @focusin="focused = true"
+      @focusout="focused = false"
     >
+      <span
+        v-for="guide in guides"
+        :key="guide"
+        class="tree-node__guide"
+        :style="{ left: `${guide}px` }"
+        aria-hidden="true"
+      />
+      <span
+        v-if="depth > 0"
+        class="tree-node__elbow"
+        :style="{ left: `${guides[guides.length - 1]}px` }"
+        aria-hidden="true"
+      />
+
       <button
-        v-if="!collapsed && node.node_type === 'category' && node.children?.length"
-        class="h-4 w-4 shrink-0 text-[var(--ink-faint)]"
+        v-if="!collapsed && hasChildren"
+        type="button"
+        class="tree-node__toggle"
         :aria-label="expanded ? '收起子分类' : '展开子分类'"
         @click.stop="$emit('toggle', node.id)"
       >
-        <svg v-if="expanded" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg v-if="expanded" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
         </svg>
-        <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
         </svg>
       </button>
-      <span v-else-if="!collapsed" class="w-4 shrink-0"></span>
+      <span v-else-if="!collapsed" class="tree-node__toggle-space" aria-hidden="true" />
 
       <span
-        v-if="collapsed"
-        class="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[var(--ink-soft)] transition-colors group-hover:bg-white/80 group-hover:text-[var(--accent)]"
-        :class="active ? 'bg-white text-[var(--accent)]' : 'bg-white/60'"
+        class="tree-node__icon"
+        :class="{ 'tree-node__icon--rail': collapsed }"
+        :style="{ color: meta.tone }"
         aria-hidden="true"
       >
-        <svg
-          v-if="node.node_type === 'category'"
-          class="h-3.5 w-3.5"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
-            d="M3.5 7.5a2 2 0 012-2h3.6l1.8 2h7.6a2 2 0 012 2v8a2 2 0 01-2 2h-13a2 2 0 01-2-2z" />
-        </svg>
-        <svg
-          v-else-if="node.node_type === 'table'"
-          class="h-3.5 w-3.5"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke-width="1.7" />
-          <path stroke-linecap="round" stroke-width="1.7" d="M3.5 9.5h17M9 9.5v10M15 9.5v10" />
-        </svg>
-        <svg
-          v-else
-          class="h-3.5 w-3.5"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
-            d="M6.5 3.5h7l4 4v13h-11zM13.5 3.5v4h4M9 12h6M9 15.5h6" />
-        </svg>
+        <NodeTypeIcon :icon="meta.icon" :size="collapsed ? 18 : 16" />
       </span>
+
       <span
         v-if="!collapsed"
-        class="flex-1 truncate text-sm"
-        :class="node.restricted ? 'text-[var(--ink-faint)]' : ''"
+        class="tree-node__name"
+        :class="node.restricted ? 'is-restricted' : ''"
+        :title="node.name"
       >
         {{ node.name }}
       </span>
-      <PermissionBadge
-        v-if="!collapsed && (node.permission || node.restricted)"
-        :permission="node.permission"
-        :restricted="node.restricted"
-      />
+
+      <span
+        v-if="!collapsed && meta.badge"
+        class="tree-node__badge"
+        data-test="tree-type-badge"
+      >
+        {{ meta.badge }}
+      </span>
+
+      <span v-if="!collapsed" class="tree-node__permission">
+        <PermissionBadge
+          v-if="permissionVisible"
+          :permission="node.permission"
+          :restricted="node.restricted"
+        />
+      </span>
     </div>
 
-    <div v-if="node.children?.length && (expanded || collapsed)">
+    <div v-if="hasChildren && (expanded || collapsed)" class="tree-node__children">
       <TreeNode
         v-for="child in node.children"
         :key="child.id"
@@ -108,16 +110,18 @@
       role="tooltip"
       :style="{ left: `${tip.x}px`, top: `${tip.y}px` }"
     >
-      {{ node.name }}
+      {{ rowTitle }}
     </div>
   </Teleport>
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import PermissionBadge from './PermissionBadge.vue'
+import NodeTypeIcon from './NodeTypeIcon.vue'
+import { nodeTypeMeta } from '../utils/nodeType'
 
-// 递归树节点：受限节点只显示名称与申请入口
+// 递归树节点：类型图标 + 文本徽章 + 权限降噪 + 层级引导线
 const props = defineProps({
   node: { type: Object, required: true },
   depth: { type: Number, default: 0 },
@@ -129,7 +133,33 @@ const emit = defineEmits(['open', 'toggle', 'request'])
 
 const expanded = computed(() => props.expandedIds.includes(props.node.id))
 const active = computed(() => String(props.activeId) === String(props.node.id))
+const hasChildren = computed(() => Boolean(props.node.children?.length))
+const meta = computed(() => nodeTypeMeta(props.node))
+const hovered = ref(false)
+const focused = ref(false)
 const tip = reactive({ visible: false, x: 0, y: 0 })
+
+// 折叠态 tooltip 文案：名称 · 类型
+const rowTitle = computed(() => `${props.node.name} · ${meta.value.label}`)
+
+// 层级缩进：深度 ≥ 4 时步长从 12px 降到 8px
+const step = computed(() => (props.depth >= 4 ? 8 : 12))
+const guides = computed(() => (
+  Array.from({ length: props.depth }, (_, index) => 12 + index * step.value)
+))
+
+// 行内边距与类型辅助色：激活时左竖条改为朱砂
+const rowStyle = computed(() => ({
+  '--type-tone': active.value ? 'var(--accent)' : meta.value.tone,
+  ...(props.collapsed ? {} : { paddingLeft: `${props.depth * step.value + 8}px` }),
+}))
+
+// manage 默认隐藏；view/edit/受限常驻；hover、聚焦或激活时显示 manage
+const permissionVisible = computed(() => (
+  props.node.restricted
+  || ['view', 'edit'].includes(props.node.permission)
+  || (props.node.permission === 'manage' && (active.value || hovered.value || focused.value))
+))
 
 // 点击节点：受限节点弹申请，其余打开内容
 function onClick() {
@@ -140,8 +170,9 @@ function onClick() {
   emit('open', props.node)
 }
 
-// 折叠态悬停时在图标右侧显示节点名称
-function showTip(event) {
+// 悬停：展开态显示 manage 徽章；折叠态额外显示类型 tooltip
+function onRowEnter(event) {
+  hovered.value = true
   if (!props.collapsed) return
   const rect = event.currentTarget.getBoundingClientRect()
   tip.x = rect.right + 10
@@ -149,27 +180,164 @@ function showTip(event) {
   tip.visible = true
 }
 
-// 折叠态移出或失焦时隐藏名称提示
-function hideTip() {
+// 移出：同时清理徽章与 tooltip 状态
+function onRowLeave() {
+  hovered.value = false
   tip.visible = false
 }
 </script>
 
 <style scoped>
+.tree-node__row {
+  position: relative;
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+  border-radius: var(--radius-xs);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.tree-node__row:hover {
+  background: var(--paper-sunken);
+}
+
+.tree-node__row.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.tree-node__row.is-collapsed {
+  justify-content: center;
+  gap: 0;
+  padding-right: 0;
+  padding-left: 0 !important;
+  border-radius: var(--radius-sm);
+}
+
+.tree-node__guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--rule);
+  pointer-events: none;
+}
+
+.tree-node__row:hover .tree-node__guide,
+.tree-node__row:focus-visible .tree-node__guide {
+  background: var(--rule-strong);
+}
+
+.tree-node__elbow {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 1px;
+  background: var(--rule-strong);
+  pointer-events: none;
+}
+
+.tree-node__toggle,
+.tree-node__toggle-space {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  place-items: center;
+  color: var(--ink-faint);
+}
+
+.tree-node__toggle:hover {
+  color: var(--accent);
+}
+
+.tree-node__toggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.tree-node__icon {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+}
+
+.tree-node__icon--rail {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-xs);
+  background: var(--paper-raised);
+}
+
+.tree-node__row:hover .tree-node__icon--rail {
+  background: var(--accent-soft);
+}
+
+.tree-node__name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-node__name.is-restricted {
+  color: var(--ink-faint);
+}
+
+.tree-node__badge {
+  display: inline-flex;
+  width: 34px;
+  height: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-xs);
+  background: var(--paper-raised);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: var(--ink-soft);
+}
+
+.tree-node__permission {
+  display: inline-flex;
+  width: 44px;
+  flex: none;
+  justify-content: flex-end;
+}
+
 .side-tree__tip {
   position: fixed;
   z-index: 200;
-  padding: 4px 8px;
-  border: 1px solid var(--glass-border);
-  border-radius: 6px;
-  background: var(--glass-strong);
+  padding: 5px 9px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  background: var(--paper-raised);
   color: var(--ink);
   font-size: 12px;
   line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
   transform: translateY(-50%);
-  box-shadow: var(--shadow-1);
-  backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-2);
+}
+
+@media (max-width: 1023px) {
+  .tree-node__row {
+    min-height: 44px;
+  }
 }
 </style>
