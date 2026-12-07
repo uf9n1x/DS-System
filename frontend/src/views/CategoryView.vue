@@ -87,6 +87,7 @@
     <div v-else-if="!filteredChildren.length" class="category__empty">
       <EmptyState
         :text="emptyText"
+        :description="emptyDescription"
         :action-label="emptyActionLabel"
         @action="onEmptyAction"
       />
@@ -206,6 +207,11 @@ const permissionLabel = computed(() => {
 
 const emptyText = computed(() => (
   filter.value === 'all' ? '这里还没有内容' : '该类型下暂无内容'
+))
+const emptyDescription = computed(() => (
+  filter.value === 'all'
+    ? '先新建一个分类，或上传第一份资料。'
+    : '切换筛选条件，或补充该类型的内容。'
 ))
 const emptyActionLabel = computed(() => {
   if (!canManage.value) {
@@ -642,8 +648,8 @@ defineExpose({ uploadFiles })
   align-self: flex-start;
   padding: 8px 16px;
   border: 1px dashed var(--accent);
-  border-radius: var(--radius-pill);
-  background: var(--glass-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   box-shadow: var(--shadow-2);
   font-size: var(--text-sm);
   color: var(--accent-strong);
@@ -668,8 +674,8 @@ defineExpose({ uploadFiles })
 .category__title {
   overflow: hidden;
   font-size: var(--text-2xl);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--ink);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -678,8 +684,8 @@ defineExpose({ uploadFiles })
 .category__badge {
   padding: 3px 10px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.6);
+  border-radius: var(--radius-xs);
+  background: var(--paper-sunken);
   font-size: 11px;
   color: var(--ink-soft);
 }
@@ -713,8 +719,7 @@ defineExpose({ uploadFiles })
 
 .button--primary {
   background: var(--accent);
-  color: #fff;
-  box-shadow: 0 8px 18px rgba(47, 124, 246, 0.24);
+  color: var(--paper-raised);
 }
 
 .button--primary:hover {
@@ -723,13 +728,13 @@ defineExpose({ uploadFiles })
 
 .button--ghost {
   border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.6);
-  color: var(--ink-soft);
+  background: transparent;
+  color: var(--ink);
 }
 
 .button--ghost:hover {
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--paper-sunken);
 }
 
 .category__menu {
@@ -741,11 +746,10 @@ defineExpose({ uploadFiles })
   width: 160px;
   flex-direction: column;
   padding: 5px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-md);
-  background: var(--glass-strong);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   box-shadow: var(--shadow-2);
-  backdrop-filter: blur(18px);
 }
 
 .category__menu button {
@@ -757,7 +761,7 @@ defineExpose({ uploadFiles })
 }
 
 .category__menu button:hover {
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--accent-soft);
 }
 
 .category__menu button.is-danger {
@@ -776,7 +780,7 @@ defineExpose({ uploadFiles })
   padding: 7px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--paper-raised);
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--ink-soft);
@@ -790,24 +794,30 @@ defineExpose({ uploadFiles })
 
 .category__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+@media (min-width: 1280px) {
+  .category__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .category__empty {
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.42);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
 }
 
 .category__skeleton {
-  height: 76px;
-  border-radius: var(--radius-md);
+  height: 64px;
+  border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.4),
-    rgba(255, 255, 255, 0.75),
-    rgba(255, 255, 255, 0.4)
+    var(--paper-sunken),
+    var(--paper-raised),
+    var(--paper-sunken)
   );
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;

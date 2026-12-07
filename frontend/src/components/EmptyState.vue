@@ -6,6 +6,7 @@
       </svg>
     </span>
     <p class="empty__text">{{ text }}</p>
+    <p v-if="description" class="empty__description">{{ description }}</p>
     <button
       v-if="actionLabel"
       type="button"
@@ -22,6 +23,7 @@
 // 通用空状态：可选一个主动作，不附加解释性文案
 defineProps({
   text: { type: String, default: '暂无内容' },
+  description: { type: String, default: '' },
   actionLabel: { type: String, default: '' },
 })
 defineEmits(['action'])
@@ -33,19 +35,19 @@ defineEmits(['action'])
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-8) var(--space-4);
+  gap: 10px;
+  padding: var(--space-7) var(--space-4);
   color: var(--ink-faint);
 }
 
 .empty__icon {
   display: grid;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.5);
+  border-radius: var(--radius-sm);
+  background: var(--paper-sunken);
 }
 
 .empty__icon svg {
@@ -54,15 +56,27 @@ defineEmits(['action'])
 }
 
 .empty__text {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.empty__description {
+  max-width: 34ch;
   font-size: var(--text-sm);
+  color: var(--ink-soft);
+  text-align: center;
 }
 
 .empty__action {
-  height: 36px;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  height: 40px;
+  margin-top: 4px;
+  padding: 0 18px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #fff;
+  color: var(--paper-raised);
   font-size: var(--text-sm);
   font-weight: 500;
   transition: background-color var(--dur-fast) ease;

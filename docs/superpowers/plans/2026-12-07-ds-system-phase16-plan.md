@@ -42,10 +42,10 @@
 
 ### Task4 分类页与内容卡片
 
-- [ ] `ContentCard.vue`：索引条目化（左 2px 类型竖条、1px 边框、无阴影）
-- [ ] `CategoryView.vue`：工具栏/筛选/空态/骨架屏按新规范；≥1280px 两列
-- [ ] `EmptyState.vue`：衬线标题 + 一句说明 + 主按钮
-- [ ] 提交 `feat(frontend): Task4 分类页与索引条目`
+- [x] `ContentCard.vue`：索引条目化（左 2px 类型竖条、1px 边框、无阴影）
+- [x] `CategoryView.vue`：工具栏/筛选/空态/骨架屏按新规范；≥1280px 两列
+- [x] `EmptyState.vue`：衬线标题 + 一句说明 + 主按钮
+- [x] 提交 `feat(frontend): Task4 分类页与索引条目`
 
 **验收**：分类页无大圆角卡片堆叠；hover 只加深边框与竖条。
 

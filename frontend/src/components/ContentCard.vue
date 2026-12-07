@@ -1,74 +1,37 @@
 <template>
-  <article
-    class="content-card edge-light hover-lift"
-    :class="`content-card--${item.node_type}`"
-  >
+  <article class="content-card index-entry edge-light" :style="{ '--type-tone': meta.tone }">
     <button
       type="button"
       data-test="card-main"
-      class="content-card__main"
+      class="index-entry__main"
       @click="$emit('open', item)"
     >
-      <span class="content-card__icon" aria-hidden="true">
-        <svg
-          v-if="item.node_type === 'category'"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-        >
-          <path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l1.8 2h7.6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
-        </svg>
-        <svg
-          v-else-if="item.node_type === 'table'"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-        >
-          <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
-          <path d="M3.5 9.5h17M9 9.5v10M15 9.5v10" />
-        </svg>
-        <svg
-          v-else-if="item.node_type === 'document' && item.file_kind === 'image'"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-        >
-          <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
-          <circle cx="9" cy="9.5" r="1.5" />
-          <path d="m5.5 17 4.2-4.2 3.1 3.1 2.2-2.2 3.5 3.3" />
-        </svg>
-        <svg
-          v-else
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-        >
-          <path d="M6.5 3.5h7l4 4v13h-11z" />
-          <path d="M13.5 3.5v4h4M9 12h6M9 15.5h6" />
-        </svg>
+      <span class="index-entry__icon" aria-hidden="true">
+        <NodeTypeIcon :icon="meta.icon" :size="18" />
       </span>
 
-      <span class="content-card__body">
-        <span class="content-card__name">{{ item.name }}</span>
-        <span class="content-card__meta">
+      <span class="index-entry__body">
+        <span class="index-entry__top">
+          <span class="content-card__name index-entry__name" :title="item.name">{{ item.name }}</span>
+          <span v-if="meta.badge" class="index-entry__type" data-test="card-type-badge">
+            {{ meta.badge }}
+          </span>
+        </span>
+        <span class="index-entry__meta">
           <span>{{ typeLabel }}</span>
           <span
             v-if="documentBadge"
-            class="content-card__ext"
+            class="index-entry__ext"
             data-test="card-extension"
           >{{ documentBadge }}</span>
           <span
             v-if="tableMetrics"
-            class="content-card__metrics"
+            class="index-entry__metrics"
             data-test="card-metrics"
           >{{ tableMetrics }}</span>
           <span
             v-if="categoryCount"
-            class="content-card__metrics"
+            class="index-entry__metrics"
             data-test="card-count"
           >{{ categoryCount }}</span>
           <span aria-hidden="true">·</span>
@@ -77,13 +40,13 @@
       </span>
     </button>
 
-    <div class="content-card__side">
-      <span class="content-card__badge">{{ permissionText }}</span>
+    <div class="index-entry__side">
+      <PermissionBadge :permission="item.permission" :restricted="item.restricted" />
       <button
         v-if="canManage && !item.restricted"
         type="button"
         data-test="card-remove"
-        class="content-card__remove"
+        class="index-entry__remove"
         aria-label="删除"
         @click="$emit('remove', item)"
       >
@@ -97,28 +60,33 @@
 
 <script setup>
 import { computed } from 'vue'
-import { permissionLabel } from '../utils/permission'
+import NodeTypeIcon from './NodeTypeIcon.vue'
+import PermissionBadge from './PermissionBadge.vue'
+import { nodeTypeMeta } from '../utils/nodeType'
 
-// 内容卡片：分类、资料表、文档共用结构，类型只通过色彩与图标区分
+// 索引条目：2px 类型竖条 + 1px 边框 + paper-raised 底，无阴影
 const props = defineProps({
   item: { type: Object, required: true },
   canManage: { type: Boolean, default: false },
 })
 defineEmits(['open', 'remove'])
 
+const meta = computed(() => nodeTypeMeta(props.item))
+
+// 沿用旧文案，避免现有 E2E 断言失效
 const typeLabel = computed(() => ({
   category: '分类',
   table: '数据库表',
   document: '文档',
 }[props.item.node_type] || '内容'))
 
-// 文档扩展名徽章；旧数据缺少 extension 时不渲染空徽章
+// 文档扩展名：旧数据缺少 extension 时不渲染空徽章
 const documentBadge = computed(() => {
   if (props.item.node_type !== 'document' || !props.item.extension) return ''
   return String(props.item.extension).toUpperCase()
 })
 
-// 资料表规模：数字使用等宽字体，缺失字段时对应片段不展示
+// 资料表规模：数字使用等宽字体
 const tableMetrics = computed(() => {
   if (props.item.node_type !== 'table') return ''
   const parts = []
@@ -139,10 +107,6 @@ const categoryCount = computed(() => {
     : ''
 })
 
-const permissionText = computed(() => (
-  props.item.restricted ? '受限' : permissionLabel(props.item.permission)
-))
-
 const updatedLabel = computed(() => {
   const value = props.item.updated_at || props.item.created_at
   return value ? value.slice(0, 10) : '—'
@@ -150,74 +114,57 @@ const updatedLabel = computed(() => {
 </script>
 
 <style scoped>
-.content-card {
+.index-entry {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 76px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.78);
+  align-items: stretch;
+  min-height: 64px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   transition:
-    transform var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) ease,
     background-color var(--dur-fast) ease;
 }
 
-.content-card:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: var(--shadow-2);
+.index-entry:hover {
+  border-color: var(--rule-strong);
+  background: var(--paper-raised);
 }
 
-.content-card__main {
+.index-entry__main {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--space-3);
+  gap: 12px;
   min-width: 0;
-  padding: var(--space-3) 0;
+  padding: 12px 14px 12px 16px;
   text-align: left;
 }
 
-.content-card__icon {
+.index-entry__icon {
   display: grid;
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+  width: 22px;
+  height: 22px;
+  flex: none;
   place-items: center;
-  border-radius: 11px;
+  color: var(--type-tone, var(--ink-soft));
 }
 
-.content-card__icon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.content-card--category .content-card__icon {
-  background: rgba(56, 214, 196, 0.14);
-  color: #0f8f83;
-}
-
-.content-card--table .content-card__icon {
-  background: rgba(47, 124, 246, 0.13);
-  color: var(--accent);
-}
-
-.content-card--document .content-card__icon {
-  background: rgba(91, 114, 144, 0.12);
-  color: var(--ink-soft);
-}
-
-.content-card__body {
+.index-entry__body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
-.content-card__name {
+.index-entry__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.index-entry__name {
   overflow: hidden;
   font-size: var(--text-base);
   font-weight: 500;
@@ -226,63 +173,65 @@ const updatedLabel = computed(() => {
   white-space: nowrap;
 }
 
-.content-card__meta {
+.index-entry__type {
+  display: inline-flex;
+  height: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: var(--ink-soft);
+}
+
+.index-entry__meta {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--ink-faint);
   white-space: nowrap;
 }
 
-.content-card__ext {
+.index-entry__ext {
   display: inline-flex;
-  padding: 0 5px;
-  border: 1px solid var(--line-strong, var(--line));
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 600;
+  padding: 0 4px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  font-size: 9px;
+  font-weight: 500;
   letter-spacing: 0.04em;
-  line-height: 15px;
+  line-height: 14px;
   color: var(--ink-soft);
-  background: rgba(255, 255, 255, 0.72);
 }
 
-.content-card__metrics {
+.index-entry__metrics {
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
 
-.content-card__side {
+.index-entry__side {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
+  padding: 0 12px 0 4px;
 }
 
-.content-card__badge {
-  display: inline-flex;
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  font-size: 11px;
-  color: var(--ink-soft);
-}
-
-@media (max-width: 899px) {
-  .content-card__badge {
-    display: none;
-  }
-}
-
-.content-card__remove {
+.index-entry__remove {
   display: grid;
   width: 32px;
   height: 32px;
   place-items: center;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   color: var(--ink-faint);
   opacity: 0;
   transition:
@@ -291,18 +240,24 @@ const updatedLabel = computed(() => {
     background-color var(--dur-fast) ease;
 }
 
-.content-card__remove svg {
-  width: 16px;
-  height: 16px;
+.index-entry__remove svg {
+  width: 15px;
+  height: 15px;
 }
 
-.content-card:hover .content-card__remove,
-.content-card__remove:focus-visible {
+.index-entry:hover .index-entry__remove,
+.index-entry__remove:focus-visible {
   opacity: 1;
 }
 
-.content-card__remove:hover {
-  background: rgba(229, 72, 77, 0.08);
+.index-entry__remove:hover {
+  background: rgba(163, 43, 43, 0.08);
   color: var(--danger);
+}
+
+@media (max-width: 899px) {
+  .index-entry__side :deep(.badge) {
+    display: none;
+  }
 }
 </style>

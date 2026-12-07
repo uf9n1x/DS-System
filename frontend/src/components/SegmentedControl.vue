@@ -33,36 +33,35 @@ defineEmits(['update:modelValue'])
 .segmented {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.55);
+  gap: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
 }
 
 .segmented__item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
   font-size: var(--text-sm);
   color: var(--ink-soft);
   transition:
     color var(--dur-fast) ease,
-    background-color var(--dur-fast) ease,
-    box-shadow var(--dur-fast) ease;
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
 }
 
 .segmented__item:hover {
   color: var(--ink);
+  background: var(--accent-soft);
 }
 
 .segmented__item.is-active {
-  background: var(--bg-warm);
+  border-bottom-color: var(--accent);
+  background: transparent;
   color: var(--accent-strong);
-  box-shadow: var(--shadow-1);
 }
 
 .segmented__count {
