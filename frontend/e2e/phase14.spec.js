@@ -577,3 +577,29 @@ test.describe('P14-05 下载导入模板响应头', () => {
   })
 })
 
+test.describe('P14-06 导出含附件文件名', () => {
+  test('普通导出为 xlsx，含附件导出为可识别的 zip', async ({ page, request }) => {
+    const { tableId, tableName } = await createAttachmentDateTable(request)
+    await login(page)
+    await page.goto(`/table/${tableId}`)
+    await expect(page.getByRole('heading', { name: tableName })).toBeVisible()
+
+    const [xlsxDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: '导出', exact: true }).click(),
+    ])
+    expect(xlsxDownload.suggestedFilename()).toMatch(/\.xlsx$/)
+
+    await page.getByRole('button', { name: '更多' }).click()
+    const [zipDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('menuitem', { name: '导出含附件（ZIP）' }).click(),
+    ])
+    expect(zipDownload.suggestedFilename()).toMatch(/\.zip$/)
+    const savedPath = test.info().outputPath('p14-06-attachments.zip')
+    await zipDownload.saveAs(savedPath)
+    const content = await readFile(savedPath)
+    expect(content.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]))
+    await expect(page.getByText('ZIP 内含 Excel 与附件')).toBeVisible()
+  })
+})

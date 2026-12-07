@@ -65,10 +65,10 @@
 
 ### Task6 P14-06 导出含附件文件名（P1）
 
-- [ ] `include_attachments` 时文件名 `.zip`，普通导出仍 `.xlsx`
-- [ ] 菜单文案「导出含附件（ZIP）」；成功 toast 说明内容
-- [ ] E2E：捕获下载名 `.zip`、首 4 字节 `PK\x03\x04`；普通导出 `.xlsx`
-- [ ] 提交 `fix(table): Task6 含附件导出改用 zip 文件名`
+- [x] `include_attachments` 时文件名 `.zip`，普通导出仍 `.xlsx`
+- [x] 菜单文案「导出含附件（ZIP）」；成功 toast 说明内容
+- [x] E2E：捕获下载名 `.zip`、首 4 字节 `PK\x03\x04`；普通导出 `.xlsx`
+- [x] 提交 `fix(table): Task6 含附件导出改用 zip 文件名`
 
 **验收**：ZIP 可正常解压（pytest 既有覆盖），前端不再出现“损坏的 xlsx”。
 

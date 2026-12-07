@@ -28,7 +28,9 @@
         </button>
         <div v-if="moreOpen" class="table-view__menu" role="menu">
           <button v-if="canManage" type="button" role="menuitem" @click="run(goDesigner)">字段设计</button>
-          <button type="button" role="menuitem" @click="run(() => exportData(true))">导出含附件</button>
+          <button type="button" role="menuitem" @click="run(() => exportData(true))">
+            导出含附件（ZIP）
+          </button>
           <button
             v-if="canEdit"
             type="button"
@@ -701,13 +703,20 @@ async function exportData(includeAttachments) {
     )
     const rows = headers['x-export-rows']
     const hint = decodeHeaderValue(headers, 'x-export-hint')
-    const name = `${store.meta?.display_name || '资料表'}.xlsx`
+    // Content-Type 是后端实际容器的权威信号；includeAttachments 用于兼容旧响应
+    const contentType = String(headers['content-type'] || '')
+    const isZip = contentType.includes('application/zip') || includeAttachments
+    const name = `${store.meta?.display_name || '资料表'}.${isZip ? 'zip' : 'xlsx'}`
     saveBlob(blob, name)
     // 大数据量时后端会给出提示，这里一并展示，避免用户以为导出"没反应"
     if (hint) {
-      ui.toast(`${label}完成：${hint}`, 'success')
+      const suffix = isZip ? '；ZIP 内含 Excel 与附件' : ''
+      ui.toast(`${label}完成：${hint}${suffix}`, 'success')
     } else if (rows) {
-      ui.toast(`${label}完成，共 ${rows} 行`, 'success')
+      const suffix = isZip ? '；ZIP 内含 Excel 与附件' : ''
+      ui.toast(`${label}完成，共 ${rows} 行${suffix}`, 'success')
+    } else if (isZip) {
+      ui.toast(`${label}完成：ZIP 内含 Excel 与附件`, 'success')
     }
   } catch (error) {
     ui.toast(errorMessage(error, '导出失败'), 'error')
