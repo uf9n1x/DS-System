@@ -91,6 +91,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { documentsApi } from '../api/documents'
 import { errorMessage, saveBlob } from '../api/client'
+import { permissionLabel as toPermissionLabel } from '../utils/permission'
 import { useDocumentStore } from '../store/document'
 import { useTreeStore } from '../store/tree'
 import { useUiStore } from '../store/ui'
@@ -118,11 +119,7 @@ const canEdit = computed(() =>
 const canManage = computed(() => store.document?.permission === 'manage')
 // 只读用户没有菜单动作时不渲染“更多”，避免点开空菜单
 const hasMoreActions = computed(() => canEdit.value || canManage.value)
-const permissionLabel = computed(() => ({
-  view: '只读',
-  edit: '可编辑',
-  manage: '可管理',
-}[store.document?.permission] || ''))
+const permissionLabel = computed(() => toPermissionLabel(store.document?.permission))
 const previewUrl = ref('')
 let previewObjectUrl = ''
 // 文档阅读器暴露的脏状态与版本切换确认能力

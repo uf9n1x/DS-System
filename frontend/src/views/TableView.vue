@@ -184,6 +184,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { tablesApi } from '../api/tables'
 import { errorMessage, saveBlob } from '../api/client'
+import { permissionLabel as toPermissionLabel } from '../utils/permission'
 import { useTableStore } from '../store/table'
 import { useUiStore } from '../store/ui'
 import DataTable from '../components/DataTable.vue'
@@ -235,11 +236,7 @@ const searchableFields = computed(() =>
     ['text', 'textarea', 'select'].includes(field.field_type)
   )
 )
-const permissionLabel = computed(() => ({
-  view: '只读',
-  edit: '可编辑',
-  manage: '可管理',
-}[store.meta?.permission] || ''))
+const permissionLabel = computed(() => toPermissionLabel(store.meta?.permission))
 
 // 已生效的筛选条件，用于展示可移除的条件胶囊
 const activeFilters = computed(() => (

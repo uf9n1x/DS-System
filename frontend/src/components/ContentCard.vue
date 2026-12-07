@@ -52,7 +52,7 @@
     </button>
 
     <div class="content-card__side">
-      <span class="content-card__badge">{{ permissionLabel }}</span>
+      <span class="content-card__badge">{{ permissionText }}</span>
       <button
         v-if="canManage && !item.restricted"
         type="button"
@@ -71,6 +71,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { permissionLabel } from '../utils/permission'
 
 // 内容卡片：分类、资料表、文档共用结构，类型只通过色彩与图标区分
 const props = defineProps({
@@ -85,14 +86,9 @@ const typeLabel = computed(() => ({
   document: '文档',
 }[props.item.node_type] || '内容'))
 
-const permissionLabel = computed(() => {
-  if (props.item.restricted) return '受限'
-  return {
-    view: '只读',
-    edit: '可编辑',
-    manage: '可管理',
-  }[props.item.permission] || ''
-})
+const permissionText = computed(() => (
+  props.item.restricted ? '受限' : permissionLabel(props.item.permission)
+))
 
 const updatedLabel = computed(() => {
   const value = props.item.updated_at || props.item.created_at

@@ -135,6 +135,7 @@ import EmptyState from '../components/EmptyState.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import TableWizardDrawer from '../components/TableWizardDrawer.vue'
 import AclPanel from '../components/AclPanel.vue'
+import { permissionLabel as toPermissionLabel } from '../utils/permission'
 
 // 分类页：卡片流展示子分类、资料表与文档，操作按主次收纳
 const route = useRoute()
@@ -200,11 +201,7 @@ const filteredChildren = computed(() => (
 
 const permissionLabel = computed(() => {
   if (node.value?.restricted) return '受限'
-  return {
-    view: '只读',
-    edit: '可编辑',
-    manage: '可管理',
-  }[node.value?.permission] || ''
+  return toPermissionLabel(node.value?.permission)
 })
 
 const emptyText = computed(() => (

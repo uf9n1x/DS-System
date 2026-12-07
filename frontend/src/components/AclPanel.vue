@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/30">
+  <div data-test="acl-panel" class="fixed inset-0 z-40 flex items-center justify-center bg-black/30">
     <div class="w-[560px] max-h-[80vh] overflow-y-auto rounded-lg bg-white p-5 shadow-xl">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-semibold">授权 · {{ panel?.node_name }}</h3>
@@ -7,7 +7,9 @@
       </div>
 
       <div class="mt-3 rounded bg-slate-50 px-3 py-2 text-xs text-slate-600">
-        当前有效权限：{{ panel?.permission }}，可授范围：{{ panel?.grantable?.join(' / ') }}
+        当前有效权限：{{ permissionLabel(panel?.permission) }}，可授范围：{{
+          panel?.grantable?.map(permissionLabel).join(' / ')
+        }}
       </div>
 
       <h4 class="mt-4 text-sm font-medium text-slate-700">直接授权</h4>
@@ -25,7 +27,7 @@
           </span>
           <select v-model="item.permission" class="input w-24" @change="updateGrant(item)">
             <option v-for="level in panel.grantable" :key="level" :value="level">
-              {{ level }}
+              {{ permissionLabel(level) }}
             </option>
           </select>
           <button class="text-xs text-danger-600" @click="revoke(item)">撤销</button>
@@ -40,9 +42,9 @@
           :key="item.node_id"
           class="rounded border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-600"
         >
-          来自「{{ item.node_name }}」：{{ item.permission }}
+          来自「{{ item.node_name }}」：{{ permissionLabel(item.permission) }}
           <span v-for="entry in item.entries" :key="`${entry.principal_type}-${entry.principal_id}`">
-            · {{ entry.principal_name }}（{{ entry.permission }}）
+            · {{ entry.principal_name }}（{{ permissionLabel(entry.permission) }}）
           </span>
         </div>
         <p v-if="!panel?.inherited?.length" class="text-xs text-slate-400">无继承授权</p>
@@ -69,7 +71,7 @@
         </select>
         <select v-model="draft.permission" class="input w-24">
           <option v-for="level in panel?.grantable || []" :key="level" :value="level">
-            {{ level }}
+            {{ permissionLabel(level) }}
           </option>
         </select>
         <button class="btn-primary" @click="grant">授权</button>
@@ -85,6 +87,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { nodesApi } from '../api/nodes'
 import { errorMessage } from '../api/client'
+import { permissionLabel } from '../utils/permission'
 import { useUiStore } from '../store/ui'
 
 // 授权面板：直接授权、继承说明与新增授权

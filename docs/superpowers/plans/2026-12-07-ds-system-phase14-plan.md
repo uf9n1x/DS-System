@@ -21,11 +21,11 @@
 
 ### Task2 P14-02 权限中文化（P1）
 
-- [ ] 新增 `frontend/src/utils/permission.js:permissionLabel`
-- [ ] `AclPanel` 的当前权限/可授范围/直接授权下拉/继承条目全部中文
-- [ ] 复用替换 `ContentCard`、`PermissionBadge`、`CategoryView`、`TableView`、`DocumentView`
-- [ ] Vitest：option value 仍英文、显示中文；继承条目中文
-- [ ] 提交 `feat(frontend): Task2 权限文案中文化`
+- [x] 新增 `frontend/src/utils/permission.js:permissionLabel`
+- [x] `AclPanel` 的当前权限/可授范围/直接授权下拉/继承条目全部中文
+- [x] 复用替换 `ContentCard`、`PermissionBadge`、`CategoryView`、`TableView`、`DocumentView`
+- [x] Vitest：option value 仍英文、显示中文；继承条目中文
+- [x] 提交 `feat(frontend): Task2 权限文案中文化`
 
 **验收**：授权面板无裸 `view/edit/manage`；Vitest 新增用例全绿。
 

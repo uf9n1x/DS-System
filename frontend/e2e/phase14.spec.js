@@ -1,8 +1,8 @@
 /**
  * 阶段十四 E2E：试用问题收口。
  *
- * 本文件当前覆盖 P14-01 弹窗输入焦点，全部断言基于真实浏览器焦点状态，
- * 不复用 jsdom 中不可信的 activeElement 假绿。
+ * 本文件当前覆盖 P14-01 弹窗输入焦点与 P14-02 授权面板中文化，
+ * 全部断言基于真实浏览器状态，不复用 jsdom 中不可信的假绿。
  */
 import { expect, test } from '@playwright/test'
 
@@ -148,5 +148,68 @@ test.describe('P14-01 弹窗输入焦点', () => {
     await confirmButton.click()
     await expect(dialog).toHaveCount(0)
     await page.waitForURL(/\/category\/root/)
+  })
+})
+
+test.describe('P14-02 授权面板中文化', () => {
+  test('当前权限、可授范围与下拉选项均显示中文', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const loginResponse = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    expect(loginResponse.ok()).toBeTruthy()
+    const headers = {
+      Authorization: `Bearer ${(await loginResponse.json()).access_token}`,
+    }
+
+    const categoryResponse = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E权限-${suffix}` },
+    })
+    expect(categoryResponse.ok()).toBeTruthy()
+    const categoryId = (await categoryResponse.json()).node.id
+
+    const userResponse = await request.post('/api/admin/users', {
+      headers,
+      data: {
+        username: `e2eacl${suffix}`,
+        password: `Pw-${suffix}-123!`,
+        role: 'user',
+      },
+    })
+    expect(userResponse.ok()).toBeTruthy()
+    const userId = (await userResponse.json()).user.id
+
+    // 给测试用户授只读；管理员自身仍是可管理，可授范围覆盖三档
+    const grantResponse = await request.post(`/api/nodes/${categoryId}/acl`, {
+      headers,
+      data: {
+        principal_type: 'user',
+        principal_id: userId,
+        permission: 'view',
+      },
+    })
+    expect(grantResponse.ok()).toBeTruthy()
+
+    await login(page)
+    await page.goto(`/category/${categoryId}`)
+    await clickMoreAction(page, '授权')
+
+    const panel = page.locator('[data-test="acl-panel"]')
+    await expect(panel).toBeVisible()
+    await expect(panel).toContainText('当前有效权限：可管理')
+    await expect(panel).toContainText('可授范围：只读 / 可编辑 / 可管理')
+
+    const directSelect = panel.locator('select').first()
+    await expect(directSelect.locator('option')).toHaveText(['只读', '可编辑', '可管理'])
+    const optionValues = await directSelect.locator('option').evaluateAll(
+      (options) => options.map((option) => option.value),
+    )
+    expect(optionValues).toEqual(['view', 'edit', 'manage'])
+
+    // 面板内不得出现裸枚举；用精确文本断言，避免整页扫描误伤
+    for (const raw of ['view', 'edit', 'manage']) {
+      await expect(panel.getByText(raw, { exact: true })).toHaveCount(0)
+    }
   })
 })

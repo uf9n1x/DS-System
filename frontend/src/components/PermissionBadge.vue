@@ -5,6 +5,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { permissionLabel, permissionTone } from '../utils/permission'
 
 // 权限徽标：三档权限与受限状态
 const props = defineProps({
@@ -12,17 +13,9 @@ const props = defineProps({
   restricted: { type: Boolean, default: false },
 })
 
-const label = computed(() => ({
-  view: '只读',
-  edit: '可编辑',
-  manage: '可管理',
-}[props.permission] || ''))
+const label = computed(() => permissionLabel(props.permission))
 
-const tone = computed(() => ({
-  view: 'bg-info-100 text-info-700',
-  edit: 'bg-warning-100 text-warning-700',
-  manage: 'bg-success-100 text-success-700',
-}[props.permission] || 'bg-slate-100 text-slate-500'))
+const tone = computed(() => permissionTone(props.permission))
 </script>
 
 <style scoped>
