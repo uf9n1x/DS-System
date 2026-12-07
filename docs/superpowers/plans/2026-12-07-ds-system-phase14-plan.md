@@ -43,12 +43,12 @@
 
 ### Task4 P14-04 多字段资料表（P1）
 
-- [ ] 筛选区默认收起，按钮带生效条件数；面板 3 列网格、40vh 内滚动
-- [ ] chips 最多 2 行，超出折叠为「还有 N 个条件」
-- [ ] `DataTable` 改 `border-collapse: separate`；首列/操作列 sticky、不透明背景、z-index 分层
-- [ ] 单元格省略放内层 span，保留 title
-- [ ] E2E 40 字段：工具栏 ≤120px、表格顶部 ≤420px、`elementFromPoint` 命中操作按钮
-- [ ] 提交 `feat(frontend): Task4 多字段表格筛选收起与固定列`
+- [x] 筛选区默认收起，按钮带生效条件数；面板 3 列网格、40vh 内滚动
+- [x] chips 最多 2 行，超出折叠为「还有 N 个条件」
+- [x] `DataTable` 改 `border-collapse: separate`；首列/操作列 sticky、不透明背景、z-index 分层
+- [x] 单元格省略放内层 span，保留 title
+- [x] E2E 40 字段：工具栏 ≤120px、表格顶部 ≤420px、`elementFromPoint` 命中操作按钮
+- [x] 提交 `feat(frontend): Task4 多字段表格筛选收起与固定列`
 
 **验收**：40 字段表首屏可见表格与操作列，横向滚动正常，行编辑可打开。
 

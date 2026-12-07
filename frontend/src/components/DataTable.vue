@@ -16,31 +16,43 @@
         <thead>
           <tr>
             <th
-              v-for="field in fields"
+              v-for="(field, index) in fields"
               :key="field.name"
-              :class="{ 'is-number': isNumber(field) }"
+              :class="{
+                'is-number': isNumber(field),
+                'data-table__sticky-left': index === 0,
+              }"
               scope="col"
             >
-            <button
-              type="button"
-              class="data-table__sort"
-              :aria-label="`按${field.display_name}排序`"
-              @click="$emit('sort', field.name)"
-            >
+              <button
+                type="button"
+                class="data-table__sort"
+                :aria-label="`按${field.display_name}排序`"
+                @click="$emit('sort', field.name)"
+              >
                 {{ field.display_name }}
                 <span v-if="sortBy === field.name">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
               </button>
             </th>
-            <th v-if="canEdit" class="data-table__actions-head" scope="col">操作</th>
+            <th
+              v-if="canEdit"
+              class="data-table__actions-head data-table__sticky-right"
+              scope="col"
+            >
+              操作
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="row in rows" :key="row.id" class="row-hover">
             <td
-              v-for="field in fields"
+              v-for="(field, index) in fields"
               :key="field.name"
               :data-field="field.name"
-              :class="{ 'is-number': isNumber(field) }"
+              :class="{
+                'is-number': isNumber(field),
+                'data-table__sticky-left': index === 0,
+              }"
             >
               <button
                 v-if="field.field_type === 'attachment'"
@@ -51,21 +63,30 @@
               >
                 {{ (row[field.name] || []).length }} 个
               </button>
-              <template v-else-if="field.field_type === 'bool'">
-                {{ boolLabel(row[field.name]) }}
-              </template>
               <span
-                v-else-if="isBlank(row[field.name])"
-                data-empty="true"
-                class="data-table__empty"
+                v-else
+                class="data-table__cell-text"
+                :title="cellTitle(row, field)"
               >
-                —
+                <template v-if="field.field_type === 'bool'">
+                  {{ boolLabel(row[field.name]) }}
+                </template>
+                <span
+                  v-else-if="isBlank(row[field.name])"
+                  data-empty="true"
+                  class="data-table__empty"
+                >
+                  —
+                </span>
+                <template v-else>
+                  {{ row[field.name] }}
+                </template>
               </span>
-              <template v-else>
-                {{ row[field.name] }}
-              </template>
             </td>
-            <td v-if="canEdit" class="data-table__actions">
+            <td
+              v-if="canEdit"
+              class="data-table__actions data-table__sticky-right"
+            >
               <button type="button" data-action="edit" @click="$emit('edit', row)">编辑</button>
               <button
                 type="button"
@@ -112,6 +133,22 @@ function boolLabel(value) {
   if (value === false) return '否'
   return '—'
 }
+
+/**
+ * 生成单元格的内层提示文本，保证省略号出现时仍可悬停查看完整值。
+ *
+ * @param {object} row 当前行数据
+ * @param {object} field 字段定义
+ * @returns {string} 完整展示文本
+ */
+function cellTitle(row, field) {
+  if (field.field_type === 'attachment') {
+    return `${(row[field.name] || []).length} 个附件`
+  }
+  if (field.field_type === 'bool') return boolLabel(row[field.name])
+  if (isBlank(row[field.name])) return '空值'
+  return String(row[field.name])
+}
 </script>
 
 <style scoped>
@@ -129,19 +166,22 @@ function boolLabel(value) {
 
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: var(--text-sm);
 }
 
 thead {
   position: sticky;
   top: 0;
-  z-index: 2;
-  background: rgba(242, 248, 255, 0.96);
+  z-index: 3;
+  background: #f2f8ff;
   backdrop-filter: blur(10px);
 }
 
 th {
+  position: relative;
+  z-index: 3;
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
   text-align: left;
@@ -168,10 +208,21 @@ th.is-number {
 }
 
 td {
+  position: relative;
+  z-index: 1;
   height: 48px;
   padding: 0 14px;
   border-bottom: 1px solid var(--line);
   color: var(--ink);
+  white-space: nowrap;
+}
+
+.data-table__cell-text {
+  display: inline-block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
   white-space: nowrap;
 }
 
@@ -181,6 +232,44 @@ tbody tr:nth-child(even) {
 
 tbody tr:hover {
   background: rgba(47, 124, 246, 0.03);
+}
+
+.data-table__sticky-left,
+.data-table__sticky-right {
+  z-index: 2;
+}
+
+th.data-table__sticky-left,
+th.data-table__sticky-right {
+  z-index: 4;
+  background: #f2f8ff;
+}
+
+td.data-table__sticky-left,
+td.data-table__sticky-right {
+  background: rgb(251, 253, 255);
+}
+
+.data-table__sticky-left {
+  position: sticky;
+  left: 0;
+  box-shadow: 1px 0 0 var(--line);
+}
+
+.data-table__sticky-right {
+  position: sticky;
+  right: 0;
+  box-shadow: -1px 0 0 var(--line);
+}
+
+tbody tr:nth-child(even) td.data-table__sticky-left,
+tbody tr:nth-child(even) td.data-table__sticky-right {
+  background: rgb(249, 252, 255);
+}
+
+tbody tr:hover td.data-table__sticky-left,
+tbody tr:hover td.data-table__sticky-right {
+  background: rgb(247, 251, 255);
 }
 
 tbody tr:last-child td {

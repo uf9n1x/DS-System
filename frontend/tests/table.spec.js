@@ -28,6 +28,12 @@ describe('table components', () => {
     expect(wrapper.findAll('[data-empty="true"]').length).toBeGreaterThan(0)
     expect(wrapper.get('[data-field="f_2"]').classes()).toContain('is-number')
     expect(wrapper.get('[data-action="edit"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-field="f_1"]').classes())
+      .toContain('data-table__sticky-left')
+    expect(wrapper.get('.data-table__sticky-right').classes())
+      .toContain('data-table__sticky-right')
+    expect(wrapper.get('[data-field="f_1"] .data-table__cell-text').attributes('title'))
+      .toBe('甲')
 
     await wrapper.get('[data-action="edit"]').trigger('click')
     expect(wrapper.emitted('edit')[0][0].id).toBe(1)

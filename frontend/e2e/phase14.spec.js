@@ -325,3 +325,188 @@ test.describe('P14-03 列表类型与来源识别', () => {
     })
   })
 })
+
+/**
+ * 登录 API 并返回认证头，供本阶段造数使用。
+ *
+ * @param {import('@playwright/test').APIRequestContext} request 请求上下文
+ * @returns {Promise<Record<string, string>>} Authorization 请求头
+ */
+async function apiHeaders(request) {
+  const response = await request.post('/api/auth/login', {
+    data: { username: 'admin', password: ADMIN_PASSWORD },
+  })
+  expect(response.ok()).toBeTruthy()
+  return {
+    Authorization: `Bearer ${(await response.json()).access_token}`,
+  }
+}
+
+/**
+ * 通过 API 造一张 40 字段资料表，并按需写入若干行。
+ *
+ * @param {import('@playwright/test').APIRequestContext} request 请求上下文
+ * @param {Array<Record<string, unknown>>} rows 待写入的行值
+ * @returns {Promise<{tableId: number, tableName: string}>} 表 ID 与表名
+ */
+async function createFortyFieldTable(request, rows) {
+  const suffix = Date.now().toString(36)
+  const headers = await apiHeaders(request)
+  const categoryResponse = await request.post('/api/nodes', {
+    headers,
+    data: {
+      parent_id: null,
+      node_type: 'category',
+      name: `E2E四十字段根-${suffix}`,
+    },
+  })
+  expect(categoryResponse.ok()).toBeTruthy()
+  const categoryId = (await categoryResponse.json()).node.id
+  const tableName = `E2E四十字段表-${suffix}`
+  const fields = Array.from({ length: 40 }, (_, index) => ({
+    display_name: `字段${String(index + 1).padStart(2, '0')}`,
+    field_type: 'text',
+  }))
+  const tableResponse = await request.post('/api/tables', {
+    headers,
+    data: {
+      parent_id: categoryId,
+      display_name: tableName,
+      fields,
+    },
+  })
+  expect(tableResponse.ok()).toBeTruthy()
+  const tableId = (await tableResponse.json()).table.id
+  for (const values of rows) {
+    const rowResponse = await request.post(`/api/tables/${tableId}/rows`, {
+      headers,
+      data: { values },
+    })
+    expect(rowResponse.ok()).toBeTruthy()
+  }
+  return { tableId, tableName }
+}
+
+test.describe('P14-04 多字段资料表', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  test('40 字段表工具栏收起，表格进入首屏且可横向滚动', async ({ page, request }) => {
+    const { tableId, tableName } = await createFortyFieldTable(request, [
+      { f_1: 'E2E首行', f_2: '字段二' },
+    ])
+    await login(page)
+    await page.goto(`/table/${tableId}`)
+
+    await expect(page.getByRole('heading', { name: tableName })).toBeVisible()
+    await expect(page.locator('.data-table tbody tr')).toHaveCount(1)
+    await expect(page.locator('[data-test="filter-toggle"]')).toBeVisible()
+    await expect(page.locator('[data-test="filter-panel"]')).toHaveCount(0)
+
+    const toolbarHeight = await page.locator('[data-test="filter-toolbar"]')
+      .evaluate((element) => element.getBoundingClientRect().height)
+    expect(toolbarHeight).toBeLessThanOrEqual(120)
+
+    const tableTop = await page.locator('.data-table')
+      .evaluate((element) => element.getBoundingClientRect().top)
+    expect(tableTop).toBeLessThanOrEqual(420)
+
+    const scroll = await page.locator('.data-table__scroll').evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }))
+    expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth)
+
+    await page.screenshot({
+      path: test.info().outputPath('p14-04-first-screen.png'),
+      fullPage: true,
+    })
+
+    // 横向滚动后，首列与操作列仍应分别贴在滚动容器两侧
+    const sticky = await page.locator('.data-table__scroll').evaluate(async (element) => {
+      element.scrollLeft = Math.floor((element.scrollWidth - element.clientWidth) / 2)
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const scrollRect = element.getBoundingClientRect()
+      const firstCell = element.querySelector('tbody td[data-field="f_1"]')
+      const actionCell = element.querySelector('tbody .data-table__sticky-right')
+      return {
+        scrollLeft: element.scrollLeft,
+        leftOffset: firstCell.getBoundingClientRect().left - scrollRect.left,
+        rightOffset: scrollRect.right - actionCell.getBoundingClientRect().right,
+      }
+    })
+    expect(sticky.scrollLeft).toBeGreaterThan(0)
+    expect(Math.abs(sticky.leftOffset)).toBeLessThanOrEqual(1)
+    expect(Math.abs(sticky.rightOffset)).toBeLessThanOrEqual(1)
+  })
+
+  test('操作列 sticky 中心点可命中，点击后打开行编辑抽屉', async ({ page, request }) => {
+    const { tableId } = await createFortyFieldTable(request, [
+      { f_1: 'E2E操作行' },
+    ])
+    await login(page)
+    await page.goto(`/table/${tableId}`)
+
+    const editButton = page.locator('.data-table tbody tr').first()
+      .locator('[data-action="edit"]')
+    await expect(editButton).toBeVisible()
+    const box = await editButton.boundingBox()
+    expect(box).not.toBeNull()
+    const point = {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    }
+    const hit = await page.evaluate(({ x, y }) => {
+      const element = document.elementFromPoint(x, y)
+      return {
+        isEditButton: Boolean(element?.closest('[data-action="edit"]')),
+        action: element?.closest('[data-action="edit"]')?.getAttribute('data-action'),
+      }
+    }, point)
+    expect(hit.isEditButton).toBe(true)
+    expect(hit.action).toBe('edit')
+
+    await page.mouse.click(point.x, point.y)
+    await expect(page.getByRole('dialog', { name: '编辑行' })).toBeVisible()
+
+    await page.screenshot({
+      path: test.info().outputPath('p14-04-sticky-action.png'),
+      fullPage: true,
+    })
+  })
+
+  test('筛选面板应用后表格行数变化并出现条件 chips', async ({ page, request }) => {
+    const { tableId } = await createFortyFieldTable(request, [
+      { f_1: 'E2E甲' },
+      { f_1: 'E2E乙' },
+    ])
+    await login(page)
+    await page.goto(`/table/${tableId}`)
+    await expect(page.locator('.data-table tbody tr')).toHaveCount(2)
+
+    await page.locator('[data-test="filter-toggle"]').click()
+    const panel = page.locator('[data-test="filter-panel"]')
+    await expect(panel).toBeVisible()
+    await expect(panel.locator('input')).toHaveCount(40)
+    await expect(panel).toHaveCSS('opacity', '1')
+    await page.screenshot({
+      path: test.info().outputPath('p14-04-filter-panel.png'),
+      fullPage: true,
+    })
+
+    await panel.getByLabel('筛选字段01').fill('E2E甲')
+    await panel.locator('[data-test="filter-apply"]').click()
+    await expect(panel).toHaveCount(0)
+    await expect(page.locator('.data-table tbody tr')).toHaveCount(1)
+    await expect(page.locator('.table-view__meta')).toContainText('1 行')
+
+    const chips = page.locator('[data-test="active-filters"]')
+    await expect(chips).toBeVisible()
+    await expect(chips).toContainText('字段01')
+    await expect(chips).toContainText('E2E甲')
+
+    await page.screenshot({
+      path: test.info().outputPath('p14-04-filter-applied.png'),
+      fullPage: true,
+    })
+  })
+})

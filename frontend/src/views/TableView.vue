@@ -73,44 +73,106 @@
       </button>
     </div>
 
-    <div class="table-view__toolbar">
-      <div class="table-view__filters">
-        <input
-          v-for="field in searchableFields"
-          :key="field.name"
-          v-model="filterInputs[field.name]"
-          class="table-view__input"
-          :placeholder="field.display_name"
-          :aria-label="`筛选${field.display_name}`"
-          @keyup.enter="applyFilters"
-        />
-        <button type="button" class="table-view__filter-btn" @click="applyFilters">筛选</button>
+    <div class="table-view__toolbar" data-test="filter-toolbar">
+      <div class="table-view__filter-summary">
         <button
-          v-if="Object.keys(store.filters).length"
           type="button"
-          class="table-view__filter-btn"
-          @click="clearFilters"
+          class="table-view__filter-toggle"
+          data-test="filter-toggle"
+          aria-controls="table-filter-panel"
+          :aria-expanded="filterOpen"
+          @click="filterOpen = !filterOpen"
         >
-          清空全部
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M4 6h16M7 12h10M10 18h4" />
+          </svg>
+          筛选
+          <span
+            v-if="activeFilters.length"
+            class="table-view__filter-count"
+            data-test="filter-count"
+          >
+            {{ activeFilters.length }}
+          </span>
         </button>
+
+        <div v-if="activeFilters.length" class="table-view__chip-group">
+          <div
+            ref="chipsRef"
+            class="table-view__chips"
+            :class="{ 'is-clamped': !chipsExpanded }"
+            data-test="active-filters"
+          >
+            <span v-for="item in activeFilters" :key="item.name" class="filter-chip">
+              <span class="filter-chip__label">{{ item.label }}</span>
+              <span class="filter-chip__value">{{ item.value }}</span>
+              <button
+                type="button"
+                class="filter-chip__remove"
+                :aria-label="`移除${item.label}筛选`"
+                @click="removeFilter(item.name)"
+              >
+                ×
+              </button>
+            </span>
+          </div>
+          <button
+            v-if="chipOverflow"
+            type="button"
+            class="table-view__chip-toggle"
+            :aria-expanded="chipsExpanded"
+            @click="toggleChips"
+          >
+            {{ chipsExpanded ? '收起条件' : `还有 ${hiddenChipCount} 个条件` }}
+          </button>
+        </div>
       </div>
-      <span v-if="store.total > 50000" class="table-view__warning">建议增加筛选</span>
     </div>
 
-    <div v-if="activeFilters.length" class="table-view__chips">
-      <span v-for="item in activeFilters" :key="item.name" class="filter-chip">
-        <span class="filter-chip__label">{{ item.label }}</span>
-        <span class="filter-chip__value">{{ item.value }}</span>
-        <button
-          type="button"
-          class="filter-chip__remove"
-          :aria-label="`移除${item.label}筛选`"
-          @click="removeFilter(item.name)"
-        >
-          ×
-        </button>
-      </span>
-    </div>
+    <Transition name="table-filter">
+      <div
+        v-if="filterOpen"
+        id="table-filter-panel"
+        class="table-view__filter-panel"
+        data-test="filter-panel"
+      >
+        <div class="table-view__filter-grid">
+          <label
+            v-for="field in searchableFields"
+            :key="field.name"
+            class="table-view__filter-field"
+          >
+            <span class="table-view__filter-label">{{ field.display_name }}</span>
+            <input
+              v-model="filterInputs[field.name]"
+              class="table-view__input"
+              :placeholder="field.display_name"
+              :aria-label="`筛选${field.display_name}`"
+              @keyup.enter="applyFilters"
+            />
+          </label>
+        </div>
+        <div class="table-view__filter-foot">
+          <span v-if="store.total > 50000" class="table-view__warning">建议增加筛选</span>
+          <button
+            type="button"
+            class="table-view__filter-btn"
+            data-test="filter-clear"
+            @click="clearFilters"
+          >
+            清空
+          </button>
+          <button
+            type="button"
+            class="table-view__filter-btn table-view__filter-btn--primary"
+            data-test="filter-apply"
+            @click="applyFiltersAndClose"
+          >
+            应用
+          </button>
+        </div>
+      </div>
+    </Transition>
 
     <EmptyState v-if="!store.loading && !store.rows.length && !loadError" text="暂无数据" />
     <DataTable
@@ -180,7 +242,15 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { useRouter } from 'vue-router'
 import { tablesApi } from '../api/tables'
 import { errorMessage, saveBlob } from '../api/client'
@@ -202,6 +272,12 @@ const filterInputs = reactive({})
 const loadError = ref('')
 const moreOpen = ref(false)
 const importError = ref(null)
+const filterOpen = ref(false)
+const chipsExpanded = ref(false)
+const chipOverflow = ref(false)
+const hiddenChipCount = ref(0)
+const chipsRef = ref(null)
+let chipsObserver = null
 
 const IMPORT_REPORT_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -279,6 +355,12 @@ function applyFilters() {
   store.applyFilters(props.tableId, filters)
 }
 
+// 应用筛选后收起面板，已生效条件仍保留在 chips 中
+function applyFiltersAndClose() {
+  applyFilters()
+  filterOpen.value = false
+}
+
 // 清空筛选
 function clearFilters() {
   Object.keys(filterInputs).forEach((key) => delete filterInputs[key])
@@ -291,6 +373,46 @@ function removeFilter(name) {
   const next = { ...store.filters }
   delete next[name]
   store.applyFilters(props.tableId, next)
+}
+
+/**
+ * 测量 chips 是否超过两行，并统计被折叠的条件数量。
+ *
+ * 使用 offsetTop 分组而不是写死个数，避免不同屏宽下误判。
+ *
+ * @returns {void}
+ */
+function measureChipOverflow() {
+  const container = chipsRef.value
+  if (!container) {
+    chipOverflow.value = false
+    hiddenChipCount.value = 0
+    return
+  }
+  const chips = Array.from(container.children)
+  const tops = [...new Set(chips.map((chip) => chip.offsetTop))].sort(
+    (left, right) => left - right,
+  )
+  if (tops.length <= 2) {
+    chipOverflow.value = false
+    hiddenChipCount.value = 0
+    return
+  }
+  const thirdRowTop = tops[2]
+  chipOverflow.value = true
+  hiddenChipCount.value = chips.filter(
+    (chip) => chip.offsetTop >= thirdRowTop,
+  ).length
+}
+
+// 等 DOM 更新后再测量，确保 chips 已按当前屏宽完成换行
+function scheduleChipMeasurement() {
+  nextTick(measureChipOverflow)
+}
+
+// 切换 chips 展开状态
+function toggleChips() {
+  chipsExpanded.value = !chipsExpanded.value
 }
 
 // 打开行编辑器
@@ -588,11 +710,31 @@ function onDocumentClick(event) {
   }
 }
 
+watch(() => activeFilters.value.length, () => {
+  chipsExpanded.value = false
+  scheduleChipMeasurement()
+})
+
+watch(chipsRef, (element) => {
+  chipsObserver?.disconnect()
+  chipsObserver = null
+  if (element && typeof ResizeObserver !== 'undefined') {
+    chipsObserver = new ResizeObserver(scheduleChipMeasurement)
+    chipsObserver.observe(element)
+  }
+  scheduleChipMeasurement()
+})
+
 onMounted(() => {
   document.addEventListener('click', onDocumentClick)
+  window.addEventListener('resize', scheduleChipMeasurement)
   load()
 })
-onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
+  window.removeEventListener('resize', scheduleChipMeasurement)
+  chipsObserver?.disconnect()
+})
 </script>
 
 <style scoped>
@@ -720,9 +862,10 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 
 .table-view__toolbar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
+  min-height: 36px;
 }
 
 .table-view__import-error {
@@ -779,14 +922,106 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
   color: var(--danger);
 }
 
-.table-view__filters {
+.table-view__filter-summary {
   display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
+.table-view__filter-toggle {
+  display: inline-flex;
+  height: 36px;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.72);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+
+.table-view__filter-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.table-view__filter-toggle:hover,
+.table-view__filter-toggle[aria-expanded="true"] {
+  border-color: rgba(47, 124, 246, 0.34);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.table-view__filter-count {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  color: #fff;
+}
+
+.table-view__filter-panel {
+  display: flex;
+  max-height: 40vh;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-1);
+}
+
+.table-view__filter-grid {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.table-view__filter-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.table-view__filter-label {
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--ink-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-view__filter-foot {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 10px var(--space-4);
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.94);
+}
+
 .table-view__input {
-  width: 160px;
+  width: 100%;
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
@@ -815,15 +1050,57 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
   background: rgba(255, 255, 255, 0.8);
 }
 
+.table-view__filter-btn--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.table-view__filter-btn--primary:hover {
+  background: var(--accent-strong);
+  color: #fff;
+}
+
 .table-view__warning {
+  margin-right: auto;
+  align-self: center;
   font-size: var(--text-xs);
   color: #b45309;
 }
 
+.table-view__chip-group {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .table-view__chips {
   display: flex;
+  min-width: 0;
+  flex: 1;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 6px;
+}
+
+.table-view__chips.is-clamped {
+  max-height: 58px;
+  overflow: hidden;
+}
+
+.table-view__chip-toggle {
+  flex: none;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  color: var(--accent-strong);
+  white-space: nowrap;
+}
+
+.table-view__chip-toggle:hover {
+  background: var(--accent-soft);
 }
 
 .filter-chip {
@@ -860,6 +1137,19 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
   color: var(--danger);
 }
 
+.table-filter-enter-active,
+.table-filter-leave-active {
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+}
+
+.table-filter-enter-from,
+.table-filter-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
 @media (max-width: 767px) {
   .table-view__head {
     align-items: flex-start;
@@ -878,12 +1168,19 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
     justify-content: center;
   }
 
-  .table-view__input {
+  .table-view__filter-summary {
     width: 100%;
   }
 
-  .table-view__filters {
-    width: 100%;
+  .table-view__filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-filter-enter-active,
+  .table-filter-leave-active {
+    transition: none;
   }
 }
 
