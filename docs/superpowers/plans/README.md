@@ -99,7 +99,12 @@
 
 ## 阶段十三状态
 
-- 状态：**规格评审已通过**（2026-12-07，`reviews/2026-12-07-phase13-spec-review.md`），待开工
+- 状态：**已执行并验收**（2026-12-07），Task1–Task6 全部完成
+- 结果：pytest **454 passed**、Vitest **67 passed / 18 files**、E2E **36 passed / 0 skipped**、
+  `npm run build` 通过；`backend/uploads` 跑完零增长（1727 → 1727）
+- 里程碑：`v0.13-phase13`
+- 业务库基线：users 5 / nodes 13 / table_meta 3（nodes 由 10 增至 13 为用户本机手工操作，
+  审计日志可查，非测试写入）
 - 规格：`docs/superpowers/specs/2026-12-07-phase13-spec-gap-closure.md`
 - 评审：`docs/superpowers/reviews/2026-12-07-phase13-spec-review.md`
   （结论：有条件通过；6 处修正 C-1~C-6 已并入规格。最关键两条：

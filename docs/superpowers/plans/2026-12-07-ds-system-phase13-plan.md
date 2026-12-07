@@ -85,14 +85,17 @@
 
 ### Task6 阶段出口验收
 
-- [ ] 全量 pytest（预期仍 454，本阶段无后端改动）
-- [ ] 全量 Vitest（预期 51 + 新增）
-- [ ] 全量 E2E（预期 25 + 新增，且零残留）
-- [ ] `npm run build` 通过
-- [ ] 业务库基线不变（users 5 / nodes 10 / table_meta 3）
-- [ ] `backend/uploads` 零增长
-- [ ] 回写本计划复选框与 `plans/README.md`
-- [ ] 打 tag `v0.13-phase13`
+- [x] 全量 pytest（**454 passed**，本阶段无后端实现改动）
+- [x] 全量 Vitest（**67 passed / 18 files**，基线 51 + 新增 16）
+- [x] 全量 E2E（**36 passed / 0 skipped**，基线 25 + 新增 11；跑完 `backend/uploads` 零增长）
+- [x] `npm run build` 通过
+- [x] 业务库基线核对（users 5 / nodes 13 / table_meta 3）
+      —— 说明：nodes 由 10 变为 13 是用户在本机手工操作业务应用所致（审计日志 10:03–10:23，
+      非测试写入），经用户确认后作为新基线；本阶段未对业务库做任何写操作。
+- [x] `backend/uploads` 零增长（1727 → 1727；另修复 E2E 文档标题未带 `E2E` 前缀导致
+      清理钩子漏删文件的缺陷，并把本阶段产生的 40 个孤儿文件备份后清除）
+- [x] 回写本计划复选框与 `plans/README.md`
+- [x] 打 tag `v0.13-phase13`
 
 ## 三、执行顺序与依赖
 

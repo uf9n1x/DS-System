@@ -262,9 +262,9 @@ test.describe('批量上传文档', () => {
   test('多选 3 个文件时显示进度并创建 3 条文档', async ({ page, request }) => {
     const category = await createCategory(request, '三件')
     const names = [
-      `批量甲-${category.suffix}.txt`,
-      `批量乙-${category.suffix}.md`,
-      `批量丙-${category.suffix}.txt`,
+      `E2E批量甲-${category.suffix}.txt`,
+      `E2E批量乙-${category.suffix}.md`,
+      `E2E批量丙-${category.suffix}.txt`,
     ]
 
     await login(page)
@@ -294,9 +294,9 @@ test.describe('批量上传文档', () => {
   test('含非法扩展名时 2 成功 1 失败并提示不会回滚', async ({ page, request }) => {
     const category = await createCategory(request, '混合')
     const names = [
-      `批量正常甲-${category.suffix}.txt`,
-      `批量非法-${category.suffix}.exe`,
-      `批量正常乙-${category.suffix}.md`,
+      `E2E批量正常甲-${category.suffix}.txt`,
+      `E2E批量非法-${category.suffix}.exe`,
+      `E2E批量正常乙-${category.suffix}.md`,
     ]
 
     await login(page)
@@ -441,8 +441,8 @@ test.describe('拖拽上传', () => {
     await expect(page.locator('.content-card')).toHaveCount(0)
 
     const files = [
-      { name: `拖拽甲-${category.suffix}.txt`, type: 'text/plain', content: '甲' },
-      { name: `拖拽乙-${category.suffix}.md`, type: 'text/markdown', content: '# 乙' },
+      { name: `E2E拖拽甲-${category.suffix}.txt`, type: 'text/plain', content: '甲' },
+      { name: `E2E拖拽乙-${category.suffix}.md`, type: 'text/markdown', content: '# 乙' },
     ]
     await dispatchDrag(page, '.category', files, 'dragover')
     await expect(page.locator('[data-test="category-drop-hint"]')).toBeVisible()
@@ -450,9 +450,9 @@ test.describe('拖拽上传', () => {
 
     await dispatchDrag(page, '.category', files, 'drop')
     await expect(page.locator('.content-card')).toHaveCount(2, { timeout: 15000 })
-    await expect(page.locator('.content-card', { hasText: `拖拽甲-${category.suffix}` }))
+    await expect(page.locator('.content-card', { hasText: `E2E拖拽甲-${category.suffix}` }))
       .toHaveCount(1)
-    await expect(page.locator('.content-card', { hasText: `拖拽乙-${category.suffix}` }))
+    await expect(page.locator('.content-card', { hasText: `E2E拖拽乙-${category.suffix}` }))
       .toHaveCount(1)
   })
 
