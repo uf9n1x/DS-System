@@ -86,10 +86,10 @@
 
 ### Task8 阶段出口验收
 
-- [ ] 全量 pytest / Vitest / E2E / build
-- [ ] 业务库只读核对与 `backend/uploads` 零增长
-- [ ] 回写计划与 `plans/README.md`
-- [ ] 打 tag `v0.14-phase14`
+- [x] 全量 pytest / Vitest / E2E / build（**pytest 458 / Vitest 83 / E2E 47 passed / build 通过**）
+- [x] 业务库只读核对与 `backend/uploads` 零增长
+- [x] 回写计划与 `plans/README.md`
+- [x] 打 tag `v0.14-phase14`
 
 ## 二、执行顺序
 
@@ -110,3 +110,4 @@ Task4 也改 `TableView.vue`，同样串行。E2E 共用固定端口，全阶段
 | sticky 列视觉遮挡 | `elementFromPoint` + 实际点击验证 |
 | Markdown XSS | DOMPurify + script/onerror/javascript: 断言 |
 | 新增依赖体积 | markdown-it + dompurify，按需引入，构建体积对比 |
+

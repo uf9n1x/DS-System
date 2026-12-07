@@ -30,7 +30,10 @@ E2E_SYSTEM_DB = os.getenv('E2E_SYSTEM_DB', 'ds_system_e2e')
 E2E_DATA_DB = os.getenv('E2E_DATA_DB', 'ds_data_e2e')
 # E2E 用例会造多种前缀的用户：e2euser*（smoke）、e2edisabled*（状态筛选）、
 # e2eview*（只读视角）。只匹配 e2euser 会漏删（阶段十一 P11-008）。
-DEFAULT_USER_PREFIXES = ('e2euser', 'e2edisabled', 'e2eview')
+# 阶段十四新增：授权面板（e2eacl*）与只读 Markdown 预览（e2eprober*）用例用户
+DEFAULT_USER_PREFIXES = (
+    'e2euser', 'e2edisabled', 'e2eview', 'e2eacl', 'e2eprober',
+)
 DEFAULT_GROUP_PREFIX = 'E2E组-'
 
 

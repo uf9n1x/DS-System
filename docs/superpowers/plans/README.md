@@ -124,3 +124,13 @@
 
 **「二期候选池清空」不等于「项目完成」。** 判定项目是否完成，以规格
 `2026-12-02-ds-system-knowledge-base-design.md` 逐条核对为准，不以"候选池是否有剩余"为准。
+
+## 阶段十四状态
+
+- 状态：**已执行并验收**（2026-12-07），Task1–Task8 全部完成
+- 结果：pytest **458 passed**、Vitest **83 passed / 21 files**、E2E **47 passed / 0 skipped**、
+  `npm run build` 通过；`backend/uploads` 跑完零增长（1727 → 1727）
+- 里程碑：`v0.14-phase14`
+- 业务库基线：users 5 / nodes 13 / table_meta 3（nodes 变化为用户本机手工操作）
+- 修复：弹窗焦点被抢、权限英文文案、列表类型不可辨、多字段表格筛选淹没、模板下载 500、
+  含附件导出命名错误、只读用户无法预览 Markdown
