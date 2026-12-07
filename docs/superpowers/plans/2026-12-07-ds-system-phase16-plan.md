@@ -51,10 +51,11 @@
 
 ### Task5 资料表页与抽屉
 
-- [ ] `TableView.vue`：工具栏、筛选面板、错误条、分页按新规范
-- [ ] `DataTable.vue`：表头纸沉色 + mono 大写；去斑马纹；hover 朱砂 6%
-- [ ] `RowDrawer.vue` / `TableWizardDrawer.vue`：纸面浮层 + 1px 边框 + 阴影
-- [ ] 提交 `feat(frontend): Task5 资料表与抽屉`
+- [x] `TableView.vue`：工具栏、筛选面板、错误条、分页按新规范
+- [x] `DataTable.vue`：表头纸沉色 + mono 大写；去斑马纹；hover 朱砂 6%
+- [x] `RowDrawer.vue` / `TableWizardDrawer.vue`：纸面浮层 + 1px 边框 + 阴影
+- [x] 内容区全宽自适应：去掉 1280 上限，条目自动填充、表格紧凑列宽
+- [x] 提交 `feat(frontend): Task5 资料表与抽屉`
 
 **验收**：40 字段表仍保持首屏可见与 sticky 列；无玻璃模糊。
 

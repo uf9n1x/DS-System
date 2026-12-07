@@ -4,6 +4,8 @@
   --paper: #f4f0e8;
   --paper-raised: #fbf8f1;
   --paper-sunken: #ede7db;
+  --paper-hover: #f7f0e9;
+  --overlay: rgba(28, 25, 23, 0.32);
 
   /* 墨色 */
   --ink: #1c1917;

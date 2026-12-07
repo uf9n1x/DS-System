@@ -210,8 +210,7 @@ onBeforeUnmount(() => dirtyGuard.unregister())
   z-index: 120;
   display: flex;
   justify-content: flex-end;
-  background: rgba(11, 27, 51, 0.22);
-  backdrop-filter: blur(2px);
+  background: var(--overlay);
 }
 
 .row-drawer {
@@ -219,11 +218,10 @@ onBeforeUnmount(() => dirtyGuard.unregister())
   width: min(440px, 92vw);
   height: 100%;
   flex-direction: column;
-  border-left: 1px solid var(--glass-border);
-  background: var(--glass-strong);
+  border-left: 1px solid var(--rule);
+  background: var(--paper-raised);
   box-shadow: var(--shadow-3);
-  backdrop-filter: blur(24px) saturate(150%);
-  animation: row-in var(--dur-base) var(--ease-out);
+  animation: row-in var(--dur-slow) var(--ease-out);
 }
 
 .row-drawer__head {
@@ -235,7 +233,8 @@ onBeforeUnmount(() => dirtyGuard.unregister())
 
 .row-drawer__head h2 {
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .row-drawer__close {
@@ -248,7 +247,7 @@ onBeforeUnmount(() => dirtyGuard.unregister())
 }
 
 .row-drawer__close:hover {
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--paper-sunken);
 }
 
 .row-drawer__close svg {
@@ -281,8 +280,8 @@ onBeforeUnmount(() => dirtyGuard.unregister())
 
 .row-field__required {
   padding: 1px 6px;
-  border-radius: var(--radius-pill);
-  background: rgba(229, 72, 77, 0.1);
+  border-radius: var(--radius-xs);
+  background: rgba(163, 43, 43, 0.08);
   font-size: 10px;
   color: var(--danger);
 }
@@ -293,7 +292,7 @@ onBeforeUnmount(() => dirtyGuard.unregister())
   padding: 10px 14px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--paper-raised);
   font-family: var(--font-body);
   font-size: var(--text-sm);
   color: var(--ink);
@@ -305,7 +304,7 @@ onBeforeUnmount(() => dirtyGuard.unregister())
 
 .row-field__control:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(47, 124, 246, 0.12);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .row-field__error {
@@ -335,7 +334,7 @@ onBeforeUnmount(() => dirtyGuard.unregister())
 
 .row-drawer__btn--primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--paper-raised);
 }
 
 .row-drawer__btn--primary:hover:not(:disabled) {

@@ -18,6 +18,7 @@
             <th
               v-for="(field, index) in fields"
               :key="field.name"
+              :style="columnStyle(field)"
               :class="{
                 'is-number': isNumber(field),
                 'data-table__sticky-left': index === 0,
@@ -37,6 +38,7 @@
             <th
               v-if="canEdit"
               class="data-table__actions-head data-table__sticky-right"
+              style="width: 112px"
               scope="col"
             >
               操作
@@ -149,13 +151,34 @@ function cellTitle(row, field) {
   if (isBlank(row[field.name])) return '空值'
   return String(row[field.name])
 }
+
+/**
+ * 按字段类型给紧凑列固定宽度，文本列保持自适应吸收剩余空间。
+ *
+ * 这样可以避免浏览器把每一列平均拉宽，导致表格在宽屏上松散失衡。
+ *
+ * @param {object} field 字段定义
+ * @returns {object|undefined} 列宽样式；文本类列返回 undefined
+ */
+function columnStyle(field) {
+  const widths = {
+    int: '96px',
+    decimal: '112px',
+    bool: '76px',
+    date: '120px',
+    datetime: '156px',
+    attachment: '96px',
+    select: '132px',
+  }
+  return widths[field.field_type] ? { width: widths[field.field_type] } : undefined
+}
 </script>
 
 <style scoped>
 .data-table {
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.72);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
   overflow: hidden;
 }
 
@@ -175,20 +198,23 @@ thead {
   position: sticky;
   top: 0;
   z-index: 3;
-  background: #f2f8ff;
-  backdrop-filter: blur(10px);
+  background: var(--paper-sunken);
 }
 
 th {
   position: relative;
   z-index: 3;
-  padding: 10px 14px;
+  height: 38px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--line);
   text-align: left;
-  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
   font-weight: 500;
+  letter-spacing: 0.08em;
   color: var(--ink-soft);
   white-space: nowrap;
+  text-transform: uppercase;
 }
 
 th.is-number {
@@ -210,7 +236,7 @@ th.is-number {
 td {
   position: relative;
   z-index: 1;
-  height: 48px;
+  height: 44px;
   padding: 0 14px;
   border-bottom: 1px solid var(--line);
   color: var(--ink);
@@ -227,11 +253,11 @@ td {
 }
 
 tbody tr:nth-child(even) {
-  background: rgba(47, 124, 246, 0.02);
+  background: transparent;
 }
 
 tbody tr:hover {
-  background: rgba(47, 124, 246, 0.03);
+  background: var(--paper-hover);
 }
 
 .data-table__sticky-left,
@@ -242,12 +268,12 @@ tbody tr:hover {
 th.data-table__sticky-left,
 th.data-table__sticky-right {
   z-index: 4;
-  background: #f2f8ff;
+  background: var(--paper-sunken);
 }
 
 td.data-table__sticky-left,
 td.data-table__sticky-right {
-  background: rgb(251, 253, 255);
+  background: var(--paper-raised);
 }
 
 .data-table__sticky-left {
@@ -264,12 +290,12 @@ td.data-table__sticky-right {
 
 tbody tr:nth-child(even) td.data-table__sticky-left,
 tbody tr:nth-child(even) td.data-table__sticky-right {
-  background: rgb(249, 252, 255);
+  background: var(--paper-raised);
 }
 
 tbody tr:hover td.data-table__sticky-left,
 tbody tr:hover td.data-table__sticky-right {
-  background: rgb(247, 251, 255);
+  background: var(--paper-hover);
 }
 
 tbody tr:last-child td {
@@ -289,6 +315,7 @@ td.is-number {
 .data-table__attachment {
   color: var(--accent);
   font-size: var(--text-xs);
+  font-family: var(--font-mono);
 }
 
 .data-table__actions-head {
@@ -300,7 +327,8 @@ td.is-number {
 }
 
 .data-table__actions button {
-  padding: 4px 6px;
+  min-height: 32px;
+  padding: 6px 8px;
   font-size: var(--text-xs);
   color: var(--accent);
   border-radius: var(--radius-sm);
@@ -318,7 +346,7 @@ td.is-number {
 }
 
 .data-table__actions button.is-danger:hover {
-  background: rgba(229, 72, 77, 0.08);
+  background: rgba(163, 43, 43, 0.08);
 }
 
 .data-table__loading {
@@ -333,9 +361,9 @@ td.is-number {
   border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.35),
-    rgba(255, 255, 255, 0.8),
-    rgba(255, 255, 255, 0.35)
+    var(--paper-sunken),
+    var(--paper-raised),
+    var(--paper-sunken)
   );
   background-size: 200% 100%;
   animation: table-shimmer 1.4s linear infinite;

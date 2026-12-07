@@ -794,14 +794,8 @@ defineExpose({ uploadFiles })
 
 .category__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: var(--space-2);
-}
-
-@media (min-width: 1280px) {
-  .category__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .category__empty {
