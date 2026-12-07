@@ -11,11 +11,11 @@
 
 ### Task1 P14-01 弹窗输入焦点（P1）
 
-- [ ] 先写失败 E2E：新建子分类 → 打开后 `activeElement` 是输入框；不点击直接输入
-- [ ] `CategoryView.closeMore({ restoreFocus })`：ESC=true，外部点击/`run(action)`=false
-- [ ] `PromptDialog` 打开后 `nextTick` + 下一帧双重聚焦并全选
-- [ ] 补分类页「重命名」「删除确认」焦点用例
-- [ ] 提交 `fix(frontend): Task1 弹窗输入焦点被菜单抢走`
+- [x] 先写失败 E2E：新建子分类 → 打开后 `activeElement` 是输入框；不点击直接输入
+- [x] `CategoryView.closeMore({ restoreFocus })`：ESC=true，外部点击/`run(action)`=false
+- [x] `PromptDialog` 打开后 `nextTick` + 下一帧双重聚焦并全选
+- [x] 补分类页「重命名」「删除确认」焦点用例
+- [x] 提交 `fix(frontend): Task1 弹窗输入焦点被菜单抢走`
 
 **验收**：3 条焦点 E2E 全绿；现有 ui-regression ESC 用例仍绿。
 

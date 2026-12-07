@@ -45,7 +45,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useUiStore } from '../store/ui'
 import { useFocusTrap } from '../composables/useFocusTrap'
 
@@ -55,15 +55,64 @@ const state = computed(() => ui.promptState)
 const dialog = ref(null)
 const input = ref(null)
 const value = ref('')
+let focusFrame = 0
 
-// 打开时填充默认值并聚焦
+/**
+ * 安排下一帧回调；jsdom 等环境没有 requestAnimationFrame 时退回定时器。
+ *
+ * @param {() => void} callback 帧回调
+ * @returns {number} 帧或定时器 ID
+ */
+function requestFrame(callback) {
+  if (typeof requestAnimationFrame === 'function') {
+    return requestAnimationFrame(callback)
+  }
+  return setTimeout(callback, 16)
+}
+
+/**
+ * 取消已安排的下一帧回调。
+ *
+ * @param {number} frameId 帧或定时器 ID
+ * @returns {void}
+ */
+function cancelFrame(frameId) {
+  if (!frameId) return
+  if (typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(frameId)
+  } else {
+    clearTimeout(frameId)
+  }
+}
+
+/**
+ * 聚焦输入框并全选当前值；弹层已关闭或元素不存在时静默跳过。
+ *
+ * @returns {void}
+ */
+function focusInput() {
+  const element = input.value
+  if (!element) return
+  element.focus()
+  element.select()
+}
+
+// 打开时填充默认值并聚焦；下一帧再兜底一次，防止父级 nextTick 抢焦点
 watch(state, async (current) => {
+  cancelFrame(focusFrame)
+  focusFrame = 0
   if (!current) return
   value.value = current.defaultValue || ''
   await nextTick()
-  input.value?.focus()
-  input.value?.select()
+  focusInput()
+  focusFrame = requestFrame(() => {
+    focusFrame = 0
+    // 用户若已在下一帧前开始输入，不要再 select 一次，避免打断键入
+    if (document.activeElement !== input.value) focusInput()
+  })
 })
+
+onBeforeUnmount(() => cancelFrame(focusFrame))
 
 // 焦点陷阱：ESC 取消，关闭后归还焦点
 useFocusTrap(dialog, computed(() => Boolean(state.value)), cancel)

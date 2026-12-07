@@ -38,7 +38,7 @@
             v-if="moreOpen"
             class="category__menu"
             role="menu"
-            @keydown.esc="closeMore"
+            @keydown.esc="closeMore({ restoreFocus: true })"
           >
             <button ref="firstMenuItem" type="button" role="menuitem" @click="run(createSubCategory)">新建子分类</button>
             <button type="button" role="menuitem" @click="run(uploadDocument)">上传文档</button>
@@ -568,9 +568,9 @@ async function removeChild(child) {
   }
 }
 
-// 菜单动作统一关闭菜单
+// 菜单动作统一关闭菜单：动作通常会打开弹窗，不能再把焦点抢回「更多」按钮
 function run(action) {
-  closeMore()
+  closeMore({ restoreFocus: false })
   action()
 }
 
@@ -583,9 +583,19 @@ async function toggleMore() {
   }
 }
 
-// 关闭更多菜单并把焦点还给“更多”按钮
-function closeMore() {
+/**
+ * 关闭更多菜单。
+ *
+ * 仅当调用方明确要求时才把焦点还给「更多」按钮：ESC 需要保留键盘可达性，
+ * 而外部点击或菜单动作往往紧接着打开 PromptDialog / ConfirmDialog，
+ * 此时抢焦点会导致输入框无法直接键入。
+ *
+ * @param {{ restoreFocus?: boolean }} [options] 关闭选项
+ * @returns {void}
+ */
+function closeMore({ restoreFocus = false } = {}) {
   moreOpen.value = false
+  if (!restoreFocus) return
   nextTick(() => {
     document.querySelector('.category__actions .button--ghost')?.focus()
   })
@@ -604,9 +614,9 @@ function onEmptyAction() {
 
 // 点击空白处关闭更多菜单
 function onDocumentClick(event) {
-  if (!event.target.closest('.category__actions')) {
-    closeMore()
-  }
+  if (!moreOpen.value) return
+  if (event.target.closest('.category__actions')) return
+  closeMore({ restoreFocus: false })
 }
 
 onMounted(() => {
