@@ -97,3 +97,25 @@ E2E               25 passed / 0 skipped（此前 180s 超时）
 按这个标准，`disk_free` 也值得再想一层：磁盘剩 1.5GB 时服务仍可用，
 所以它进 warnings 是对的；但如果真降到 0，写库会失败，
 那时 `db` 检查自然会失败，降级由可用性项兜住，逻辑仍然自洽。
+
+## 七、连带发现：E2E 清理钩子位置错误
+
+排查上传文件增长时发现 `backend/uploads` 多了 2 份文件（`sample.docx` / `sample.pdf`），
+`ds_system_e2e` 残留 12 个节点 + 2 个文档。
+
+**根因**：清理钩子写在 `frontend/e2e/smoke.spec.js` 的 `test.afterAll` 里。
+Playwright 的 `afterAll` 是**按文件**执行的 —— smoke 跑完清一次，
+之后 `ui-regression.spec.js` 又造数据，再没人清。
+
+**修复**：移到 `playwright.config.js` 的 `globalTeardown`
+（新增 `frontend/e2e/global-teardown.js`），无论跑几个 spec、顺序如何，收尾只执行一次。
+
+**验证**：
+
+```text
+跑前 uploads 1725 → 跑后 uploads 1725（零增长）
+ds_system_e2e: nodes 0 / documents 0 / table_meta 0 / users 1(admin)
+```
+
+顺带说明：`e2e_cleanup` 本身的逻辑是对的（dry-run 与 `--apply` 都正确识别 12 个节点），
+错的只是**调用时机**。这也是为什么修复只改了钩子位置，没动清理逻辑。

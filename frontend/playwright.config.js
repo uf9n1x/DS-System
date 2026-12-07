@@ -10,6 +10,8 @@ const PYTHON = resolve(REPO_ROOT, '.venv', 'Scripts', 'python.exe')
 
 export default defineConfig({
   testDir: './e2e',
+  // 全局收尾：所有 spec 跑完后统一清理，避免按文件 afterAll 漏清
+  globalTeardown: './e2e/global-teardown.js',
   fullyParallel: false,
   workers: 1,
   timeout: 30000,

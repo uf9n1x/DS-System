@@ -1,13 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
-import { resolve } from 'node:path'
 
 const ADMIN_PASSWORD = process.env.DS_ADMIN_PASSWORD
 const E2E_USER_PASSWORD = '{{SECRET_e2euser1}}'
-const REPO_ROOT = process.cwd().endsWith('frontend')
-  ? resolve(process.cwd(), '..')
-  : process.cwd()
-const PYTHON = resolve(REPO_ROOT, '.venv', 'Scripts', 'python.exe')
 
 test.skip(!ADMIN_PASSWORD, '需要设置 DS_ADMIN_PASSWORD 才能运行 E2E')
 
@@ -158,15 +152,8 @@ test.beforeAll(async ({ request }) => {
   expect(grant.ok()).toBeTruthy()
 })
 
-test.afterAll(async ({ request }) => {
-  if (!ADMIN_PASSWORD) return
-  // E2E 使用独立库；结束后物理清理测试用户、组与节点（默认 dry-run，需 --apply）
-  execFileSync(PYTHON, ['-m', 'backend.scripts.e2e_cleanup', '--apply'], {
-    cwd: REPO_ROOT,
-    stdio: 'pipe',
-    env: { ...process.env },
-  })
-})
+// 清理已移到 playwright.config.js 的 globalTeardown：
+// 原先挂在这里会随文件执行顺序漏清后续 spec 造的数据（2026-12-07 修）。
 
 test('管理员登录后看到分类树', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD)
