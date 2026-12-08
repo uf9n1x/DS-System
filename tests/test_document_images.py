@@ -85,6 +85,16 @@ def test_verify_rejects_expired(app, document):
     ) is False
 
 
+def test_verify_rejects_non_ascii_signature(app, document):
+    """非 ASCII 签名直接判失败，不能抛 TypeError。"""
+    import time
+
+    doc, _ = document
+    assert verify_image_signature(
+        doc.id, 'abc12345.png', int(time.time()) + 60, '篡改',
+    ) is False
+
+
 def test_list_document_images_returns_names(app, document):
     """列出已上传图片名。"""
     doc, user = document

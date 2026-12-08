@@ -464,3 +464,108 @@ def test_read_image_requires_valid_signature_not_jwt(client, login, make_user):
     assert client.get(url).status_code == 200
     assert client.get(f"{url.split('?')[0]}?exp=1&sig=bad").status_code == 403
     assert client.get(url.split('?')[0]).status_code == 403
+
+
+def test_read_image_with_non_ascii_signature_returns_403(client, login, make_user):
+    """非 ASCII 签名按无效签名返回 403，而不是 500。"""
+    from urllib.parse import parse_qs, urlencode, urlparse
+
+    admin = make_user('imgnonascii', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    document = _document(client, headers, category['id'])
+    uploaded = client.post(
+        f"/api/documents/{document['id']}/images",
+        data={'file': (BytesIO(b'png'), 'a.png')},
+        headers=headers, content_type='multipart/form-data',
+    )
+    parsed = urlparse(uploaded.get_json()['image']['url'])
+    exp = parse_qs(parsed.query)['exp'][0]
+    bad_url = f"{parsed.path}?{urlencode({'exp': exp, 'sig': '篡改'})}"
+
+    response = client.get(bad_url)
+
+    assert response.status_code == 403
+
+
+def test_image_upload_requires_edit_permission(client, login, make_user):
+    """仅 view 权限的普通用户不能上传图片。"""
+    admin = make_user('imgviewadmin', role='admin')
+    viewer = make_user('imgviewer')
+    admin_headers = login(admin)
+    category = _category(client, admin_headers)
+    document = _document(client, admin_headers, category['id'])
+    client.post(f"/api/nodes/{category['id']}/acl", json={
+        'principal_type': 'user',
+        'principal_id': viewer.id,
+        'permission': 'view',
+    }, headers=admin_headers)
+
+    response = client.post(
+        f"/api/documents/{document['id']}/images",
+        data={'file': (BytesIO(b'png'), 'viewer.png')},
+        headers=login(viewer), content_type='multipart/form-data',
+    )
+
+    assert response.status_code == 403
+    assert '权限' in response.get_json()['error']
+
+
+def test_image_sign_denied_without_any_permission(client, login, make_user):
+    """无文档权限的用户不能批量换签。"""
+    admin = make_user('imgsignadmin', role='admin')
+    outsider = make_user('imgsignoutsider')
+    admin_headers = login(admin)
+    category = _category(client, admin_headers)
+    document = _document(client, admin_headers, category['id'])
+
+    response = client.post(
+        f"/api/documents/{document['id']}/images/sign",
+        headers=login(outsider),
+    )
+
+    assert response.status_code == 403
+    assert '权限' in response.get_json()['error']
+
+
+def test_image_upload_records_audit(client, login, make_user):
+    """上传图片写入 document.image.upload 审计。"""
+    from backend.models.audit import AuditLog
+
+    admin = make_user('imgaudit', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    document = _document(client, headers, category['id'])
+    uploaded = client.post(
+        f"/api/documents/{document['id']}/images",
+        data={'file': (BytesIO(b'png'), 'audit.png')},
+        headers=headers, content_type='multipart/form-data',
+    )
+    assert uploaded.status_code == 201
+    image = uploaded.get_json()['image']
+
+    log = AuditLog.query.filter_by(
+        action='document.image.upload', target_id=document['id'],
+    ).one()
+
+    assert log.target_type == 'document'
+    assert log.user_id == admin.id
+    assert log.detail == {'name': image['name'], 'size': image['size']}
+
+
+def test_read_image_missing_file_and_expired_signature(
+    client, login, make_user
+):
+    """合法签名但文件缺失返回 404；过期签名返回 403。"""
+    from backend.services.document_images import sign_image_url
+
+    admin = make_user('imgedge', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    document = _document(client, headers, category['id'])
+
+    missing = sign_image_url(document['id'], 'abc12345.png')
+    expired = sign_image_url(document['id'], 'abc12345.png', ttl=-1)
+
+    assert client.get(missing).status_code == 404
+    assert client.get(expired).status_code == 403

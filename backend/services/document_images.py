@@ -31,6 +31,7 @@ IMAGE_EXTENSIONS = {
     'webp': 'image/webp',
 }
 _NAME_RE = re.compile(r'^[A-Za-z0-9_-]{8,64}\.(png|jpe?g|gif|webp)$')
+_SIG_RE = re.compile(r'[0-9a-fA-F]{64}')
 
 
 def _secret():
@@ -180,7 +181,10 @@ def verify_image_signature(document_id, name, exp, sig):
     if exp_value < int(time.time()):
         return False
     expected = _signature(document_id, name, exp_value)
-    return hmac.compare_digest(expected, str(sig))
+    sig_text = str(sig)
+    if not _SIG_RE.fullmatch(sig_text):
+        return False
+    return hmac.compare_digest(expected, sig_text)
 
 
 def list_document_images(document):
