@@ -1,0 +1,222 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+
+const {
+  state, toast, refresh, documentsApi,
+} = vi.hoisted(() => {
+  const storeState = {
+    document: null,
+    selectedVersionId: null,
+    content: '',
+    loading: false,
+    load: vi.fn(),
+    selectVersion: vi.fn(),
+  }
+  return {
+    state: storeState,
+    toast: vi.fn(),
+    refresh: vi.fn(),
+    documentsApi: {
+      resignImages: vi.fn(),
+      previewBlob: vi.fn(),
+      saveContent: vi.fn(),
+      uploadVersion: vi.fn(),
+      downloadBlob: vi.fn(),
+      rollback: vi.fn(),
+      update: vi.fn(),
+      remove: vi.fn(),
+    },
+  }
+})
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { documentId: '9' } }),
+  useRouter: () => ({ push: vi.fn() }),
+}))
+
+vi.mock('../src/api/documents', () => ({ documentsApi }))
+
+vi.mock('../src/api/client', () => ({
+  errorMessage: (error, fallback = '操作失败') => (
+    error?.response?.data?.error || fallback
+  ),
+  saveBlob: vi.fn(),
+}))
+
+vi.mock('../src/store/document', () => ({
+  useDocumentStore: () => state,
+}))
+
+vi.mock('../src/store/tree', () => ({
+  useTreeStore: () => ({ refresh }),
+}))
+
+vi.mock('../src/store/ui', () => ({
+  useUiStore: () => ({ toast, confirm: vi.fn(), prompt: vi.fn() }),
+}))
+
+const DocumentView = (await import('../src/views/DocumentView.vue')).default
+
+const OLD_SIG = 'a'.repeat(64)
+const NEW_SIG = 'b'.repeat(64)
+const OTHER_SIG = 'c'.repeat(64)
+const OLD_URL = `/api/documents/9/images/a.png?exp=1&sig=${OLD_SIG}`
+const NEW_URL = `/api/documents/9/images/a.png?exp=2&sig=${NEW_SIG}`
+const DOC10_OLD_URL = `/api/documents/10/images/b.png?exp=1&sig=${OLD_SIG}`
+const DOC10_NEW_URL = `/api/documents/10/images/b.png?exp=2&sig=${OTHER_SIG}`
+
+/**
+ * 构造文档详情对象。
+ *
+ * @param {number} id 文档 ID
+ * @param {number} versionId 当前版本 ID
+ * @param {string} filename 当前文件名
+ * @param {string} content 当前正文
+ * @returns {object} 文档详情
+ */
+function makeDocument(id, versionId, filename, content) {
+  return {
+    id,
+    title: `文档${id}`,
+    permission: 'edit',
+    can_preview: true,
+    can_edit_text: true,
+    current_version: {
+      id: versionId,
+      filename,
+      content_text: content,
+    },
+    versions: [{ id: versionId, filename }],
+  }
+}
+
+/**
+ * 创建可手动 resolve 的 Promise。
+ *
+ * @returns {{promise: Promise, resolve: Function}} 延迟对象
+ */
+function deferred() {
+  let resolve
+  const promise = new Promise((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+/**
+ * 挂载文档页；默认桩掉版本时间线，阅读器按用例决定是否桩掉。
+ *
+ * @param {object} options 挂载选项
+ * @returns {object} Vue Test Utils 包装器
+ */
+function mountView(options = {}) {
+  return mount(DocumentView, {
+    props: { documentId: options.documentId || '9' },
+    global: {
+      stubs: {
+        VersionTimeline: true,
+        ...(options.stubReader ? { DocumentReader: true } : {}),
+      },
+    },
+  })
+}
+
+describe('DocumentView 图片签名刷新', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    state.document = makeDocument(9, 3, 'note.md', `![图](${OLD_URL})`)
+    state.selectedVersionId = 3
+    state.content = `![图](${OLD_URL})`
+    state.loading = false
+    state.load.mockImplementation(async (id) => {
+      state.loading = true
+      if (String(id) === '10') {
+        const content = `![另一图](${DOC10_OLD_URL})`
+        state.document = makeDocument(10, 5, 'other.md', content)
+        state.selectedVersionId = 5
+        state.content = content
+      }
+      state.loading = false
+    })
+    documentsApi.previewBlob.mockRejectedValue(new Error('no preview'))
+    documentsApi.resignImages.mockResolvedValue({ data: { images: [] } })
+  })
+
+  it('换签替换正文图片但跳过 fenced code 与行内代码', async () => {
+    state.content = [
+      `![图](${OLD_URL})`,
+      '',
+      '```md',
+      `![示例](${OLD_URL})`,
+      '```',
+      '',
+      `行内 \`${OLD_URL}\` 示例`,
+    ].join('\n')
+    documentsApi.resignImages.mockResolvedValue({
+      data: { images: [{ name: 'a.png', url: NEW_URL }] },
+    })
+
+    mountView()
+    await flushPromises()
+
+    expect(state.content).toContain(`![图](${NEW_URL})`)
+    expect(state.content).toContain(`![示例](${OLD_URL})`)
+    expect(state.content).toContain(`行内 \`${OLD_URL}\` 示例`)
+    expect(documentsApi.saveContent).not.toHaveBeenCalled()
+  })
+
+  it('换签返回前切换版本时丢弃旧响应', async () => {
+    const pending = deferred()
+    const original = state.content
+    documentsApi.resignImages.mockReturnValue(pending.promise)
+    const wrapper = mountView({ stubReader: true })
+    await flushPromises()
+
+    expect(wrapper.find('.document__body').exists()).toBe(false)
+    state.selectedVersionId = 4
+    pending.resolve({ data: { images: [{ name: 'a.png', url: NEW_URL }] } })
+    await flushPromises()
+
+    expect(state.content).toBe(original)
+    expect(wrapper.find('.document__body').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('换签返回前切换文档时丢弃旧响应与旧代次', async () => {
+    const pending = deferred()
+    documentsApi.resignImages.mockImplementation((id) => (
+      String(id) === '9'
+        ? pending.promise
+        : Promise.resolve({ data: { images: [{ name: 'b.png', url: DOC10_NEW_URL }] } })
+    ))
+    const wrapper = mountView({ stubReader: true })
+    await flushPromises()
+
+    await wrapper.setProps({ documentId: '10' })
+    wrapper.vm.load()
+    await flushPromises()
+    expect(state.content).toBe(`![另一图](${DOC10_NEW_URL})`)
+
+    pending.resolve({ data: { images: [{ name: 'a.png', url: NEW_URL }] } })
+    await flushPromises()
+
+    expect(state.content).toBe(`![另一图](${DOC10_NEW_URL})`)
+    expect(state.content).not.toContain(NEW_URL)
+    wrapper.unmount()
+  })
+
+  it('换签完成前不渲染编辑入口', async () => {
+    const pending = deferred()
+    documentsApi.resignImages.mockReturnValue(pending.promise)
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('[data-action="edit"]').exists()).toBe(false)
+
+    pending.resolve({ data: { images: [] } })
+    await flushPromises()
+    expect(wrapper.find('[data-action="edit"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+})

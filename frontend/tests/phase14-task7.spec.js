@@ -2,9 +2,14 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DocumentReader from '../src/components/DocumentReader.vue'
-import { renderMarkdown } from '../src/utils/markdown'
+import {
+  isRenderableImageSource,
+  renderMarkdown,
+} from '../src/utils/markdown'
 
 const DATA_IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='
+const VALID_SIG = 'a'.repeat(64)
+const SIGNED_IMAGE = `/api/documents/1/images/abc12345.png?exp=1&sig=${VALID_SIG}`
 
 /**
  * 把渲染结果解析为 DOM 容器，便于断言标签与属性。
@@ -76,12 +81,12 @@ describe('P14-07 Markdown 渲染', () => {
 
   it('签名图片 URL 正常渲染为 img', () => {
     const root = parse(renderMarkdown(
-      '![图](/api/documents/1/images/abc12345.png?exp=1&sig=x)',
+      `![图](${SIGNED_IMAGE})`,
     ))
 
     expect(root.querySelector('img')).not.toBeNull()
     expect(root.querySelector('img').getAttribute('src'))
-      .toBe('/api/documents/1/images/abc12345.png?exp=1&sig=x')
+      .toBe(SIGNED_IMAGE)
     expect(root.textContent).not.toContain('相对路径图片')
   })
 
@@ -89,12 +94,36 @@ describe('P14-07 Markdown 渲染', () => {
     const root = parse(renderMarkdown([
       '![协议相对](//evil.example/a.png)',
       '',
-      '![穿越](/api/documents/1/images/../secret.png?exp=1&sig=x)',
+      `![穿越](/api/documents/1/images/../secret.png?exp=1&sig=${VALID_SIG})`,
       '',
       '![脚本](javascript:alert(1))',
     ].join('\n')))
 
     expect(root.querySelector('img')).toBeNull()
+  })
+
+  it('签名图片 URL 严格校验查询参数与路径边界', () => {
+    expect(isRenderableImageSource(SIGNED_IMAGE)).toBe(true)
+    expect(isRenderableImageSource(
+      `/api/documents/1/images/abc12345.png?sig=${VALID_SIG}&exp=1`
+    )).toBe(true)
+
+    const invalid = [
+      `/api/documents/1/images/abc12345.png?exp=1&sig=x`,
+      `/api/documents/1/images/abc12345.png?exp=abc&sig=${VALID_SIG}`,
+      `/api/documents/1/images/abc12345.png?exp=1&sig=${VALID_SIG}&x=1`,
+      `/api/documents/1/images/abc12345.PNG?exp=1&sig=${VALID_SIG}`,
+      `/api/documents/1/images/%2e%2e/abc12345.png?exp=1&sig=${VALID_SIG}`,
+      `/api/documents/1/images/../abc12345.png?exp=1&sig=${VALID_SIG}`,
+      `/api/documents/1/images/a\\b.png?exp=1&sig=${VALID_SIG}`,
+      `/api/documents/1/images/a@b.png?exp=1&sig=${VALID_SIG}`,
+      `/api/documents/1/images/a#b.png?exp=1&sig=${VALID_SIG}`,
+      '//evil.example/a.png',
+      'javascript:alert(1)',
+    ]
+    invalid.forEach((src) => {
+      expect(isRenderableImageSource(src)).toBe(false)
+    })
   })
 
   it('data URI 图片保留并带 lazy/no-referrer', () => {
@@ -174,6 +203,21 @@ describe('P14-07 DocumentReader 只读预览', () => {
     expect(wrapper.emitted('update:modelValue')[0]).toEqual(['# 标题\n\n新正文'])
     expect(wrapper.emitted('save')[0]).toEqual(['# 标题\n\n新正文'])
 
+    wrapper.unmount()
+  })
+
+  it('暴露 isEditing 反映正文编辑态', async () => {
+    const wrapper = mount(DocumentReader, {
+      props: {
+        document: { can_preview: true, can_edit_text: true },
+        version: { id: 4, filename: '可编辑.md' },
+        modelValue: '# 标题',
+      },
+    })
+
+    expect(wrapper.vm.isEditing()).toBe(false)
+    await wrapper.get('[data-action="edit"]').trigger('click')
+    expect(wrapper.vm.isEditing()).toBe(true)
     wrapper.unmount()
   })
 })

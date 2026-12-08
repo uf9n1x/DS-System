@@ -20,17 +20,40 @@ const ALLOWED_ATTR = [
 ]
 
 /**
- * 判断图片地址是否为可渲染的外链或内嵌图片。
+ * 校验文档内嵌图片签名 URL 的路径与查询参数。
+ *
+ * 只接受后端实际生成的相对地址：
+ * `/api/documents/<id>/images/<name>?exp=<数字>&sig=<64位hex>`。
+ * 查询参数允许顺序变化，但不允许额外参数。
+ *
+ * @param {string} value 待校验地址
+ * @returns {boolean} 是否为合法签名图片地址
+ */
+function isSignedDocumentImage(value) {
+  const match = /^\/api\/documents\/(\d+)\/images\/([A-Za-z0-9_-]+\.(png|jpe?g|gif|webp))\?([^#]*)$/
+    .exec(value)
+  if (!match) return false
+  const params = new URLSearchParams(match[4])
+  const keys = [...params.keys()]
+  if (keys.length !== 2) return false
+  if (params.getAll('exp').length !== 1 || params.getAll('sig').length !== 1) {
+    return false
+  }
+  return /^\d+$/.test(params.get('exp') || '')
+    && /^[0-9a-fA-F]{64}$/.test(params.get('sig') || '')
+}
+
+/**
+ * 判断图片地址是否为可渲染的外链、内嵌图片或文档签名图片。
  *
  * @param {string} src 图片地址
  * @returns {boolean} 是否允许输出 <img>
  */
-function isRenderableImageSource(src) {
+export function isRenderableImageSource(src) {
   const value = (src || '').trim()
   return /^https?:\/\//i.test(value)
     || /^data:image\//i.test(value)
-    // 文档内嵌图片：/api/documents/<id>/images/<name>?exp=&sig=
-    || /^\/api\/documents\/\d+\/images\/[A-Za-z0-9_-]+\.(png|jpe?g|gif|webp)\?/.test(value)
+    || isSignedDocumentImage(value)
 }
 
 /**

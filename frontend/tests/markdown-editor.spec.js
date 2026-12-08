@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 
 const instances = []
@@ -24,6 +24,8 @@ vi.mock('vditor', () => ({
       this.getValueCalls = 0
       this.setValueCalls = []
       this.destroyCalls = 0
+      this.insertedMd = []
+      this.tipMessages = []
       instances.push(this)
     }
 
@@ -41,6 +43,18 @@ vi.mock('vditor', () => ({
       this.destroyCalls += 1
     }
 
+    async uploadFiles(files) {
+      const result = await this.options.upload.handler(files)
+      if (typeof result === 'string') {
+        this.tipMessages.push(result)
+      }
+    }
+
+    insertMD(md) {
+      this.insertedMd.push(md)
+      this.value = `${this.value}${md}`
+    }
+
     triggerAfter() {
       this.options.after()
     }
@@ -50,8 +64,14 @@ vi.mock('vditor', () => ({
 vi.mock('vditor/dist/index.css', () => ({}))
 
 const MarkdownEditor = (await import('../src/components/MarkdownEditor.vue')).default
+const SIGNED_URL = `/api/documents/1/images/a.png?exp=1&sig=${'a'.repeat(64)}`
 
 describe('MarkdownEditor', () => {
+  beforeEach(() => {
+    uploadImage.mockReset()
+    resignImages.mockReset()
+  })
+
   it('用本地 cdn 初始化，避免断网白屏', () => {
     mount(MarkdownEditor, { props: { modelValue: '# 标题' } })
     expect(instances.at(-1).options.cdn).toBe('/assets/vditor')
@@ -139,28 +159,78 @@ describe('MarkdownEditor', () => {
     ])
   })
 
-  it('图片上传成功后返回可直接插入的 URL', async () => {
+  it('通过 Vditor 上传入口插入图片并同步 Markdown', async () => {
     uploadImage.mockResolvedValue({
-      data: { image: { url: '/api/documents/1/images/a.png?exp=1&sig=x' } },
+      data: { image: { url: SIGNED_URL } },
     })
-    mount(MarkdownEditor, { props: { modelValue: '', documentId: '1' } })
-    const handler = instances.at(-1).options.upload.handler
+    const wrapper = mount(MarkdownEditor, {
+      props: { modelValue: '', documentId: '1' },
+    })
+    const instance = instances.at(-1)
+    instance.triggerAfter()
 
-    const result = await handler([new File(['x'], 'a.png', { type: 'image/png' })])
+    await instance.uploadFiles([
+      new File(['x'], 'a[b].PNG', { type: '' }),
+    ])
 
     expect(uploadImage).toHaveBeenCalledWith('1', expect.any(File))
-    expect(result).toContain('/api/documents/1/images/a.png')
+    expect(instance.tipMessages).toEqual([])
+    expect(instance.insertedMd).toEqual([`![a\\[b\\]](${SIGNED_URL})`])
+    expect(wrapper.emitted('update:modelValue').at(-1)[0])
+      .toContain(SIGNED_URL)
   })
 
-  it('图片上传失败时返回错误文案而不是抛出', async () => {
+  it('图片上传失败时显示文案且不插入图片', async () => {
     uploadImage.mockRejectedValue({
       response: { data: { error: '单张图片不能超过 5MB' } },
     })
-    mount(MarkdownEditor, { props: { modelValue: '', documentId: '1' } })
-    const handler = instances.at(-1).options.upload.handler
+    const wrapper = mount(MarkdownEditor, {
+      props: { modelValue: '', documentId: '1' },
+    })
+    const instance = instances.at(-1)
+    instance.triggerAfter()
 
-    const result = await handler([new File(['x'], 'big.png', { type: 'image/png' })])
+    await instance.uploadFiles([
+      new File(['x'], 'big.png', { type: 'image/png' }),
+    ])
 
-    expect(result).toBe('单张图片不能超过 5MB')
+    expect(instance.tipMessages).toEqual(['单张图片不能超过 5MB'])
+    expect(instance.insertedMd).toEqual([])
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('超过 5MB 的图片直接提示且不发请求', async () => {
+    const wrapper = mount(MarkdownEditor, {
+      props: { modelValue: '', documentId: '1' },
+    })
+    const instance = instances.at(-1)
+    instance.triggerAfter()
+    const file = new File(['x'], 'big.png', { type: 'image/png' })
+    Object.defineProperty(file, 'size', { value: 5 * 1024 * 1024 + 1 })
+
+    await instance.uploadFiles([file])
+
+    expect(uploadImage).not.toHaveBeenCalled()
+    expect(instance.tipMessages).toEqual(['单张图片不能超过 5MB'])
+    expect(instance.insertedMd).toEqual([])
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('错误 MIME 类型直接提示且不发请求', async () => {
+    const wrapper = mount(MarkdownEditor, {
+      props: { modelValue: '', documentId: '1' },
+    })
+    const instance = instances.at(-1)
+    instance.triggerAfter()
+
+    await instance.uploadFiles([
+      new File(['x'], 'evil.png', { type: 'image/svg+xml' }),
+    ])
+
+    expect(uploadImage).not.toHaveBeenCalled()
+    expect(instance.tipMessages)
+      .toEqual(['只允许 png/jpg/jpeg/gif/webp 图片'])
+    expect(instance.insertedMd).toEqual([])
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 })

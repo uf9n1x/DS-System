@@ -47,7 +47,7 @@
       正文索引失败，全文搜索可能不完整
     </p>
 
-    <div v-if="store.loading" class="document__loading" aria-hidden="true">
+    <div v-if="store.loading || loadPending" class="document__loading" aria-hidden="true">
       <div class="document__skeleton" />
       <div class="document__skeleton document__skeleton--side" />
     </div>
@@ -122,6 +122,10 @@ const hasMoreActions = computed(() => canEdit.value || canManage.value)
 const permissionLabel = computed(() => toPermissionLabel(store.document?.permission))
 const previewUrl = ref('')
 let previewObjectUrl = ''
+// 加载、预览与换签全部完成前保持骨架屏，禁止提前进入编辑
+const loadPending = ref(true)
+// 每次加载自增，用于丢弃路由/版本切换后返回的旧响应
+let loadGeneration = 0
 // 文档阅读器暴露的脏状态与版本切换确认能力
 const readerRef = ref(null)
 
@@ -222,17 +226,112 @@ async function onVersionDrop(event) {
 }
 
 /**
+ * 判断异步换签响应是否仍属于当前文档、版本与加载代次。
+ *
+ * @param {number} generation 请求发起时的加载代次
+ * @param {string} documentId 请求发起时的文档 ID
+ * @param {number|string|null} selectedVersionId 请求发起时选中的版本
+ * @param {number|string|null} currentVersionId 请求发起时的当前版本
+ * @returns {boolean} 上下文仍一致时为 true
+ */
+function isCurrentSignatureContext(
+  generation, documentId, selectedVersionId, currentVersionId,
+) {
+  return generation === loadGeneration
+    && String(props.documentId) === String(documentId)
+    && String(store.selectedVersionId) === String(selectedVersionId)
+    && String(store.document?.current_version?.id) === String(currentVersionId)
+}
+
+/**
+ * 在行内代码之外执行文本替换。
+ *
+ * 按反引号长度匹配结束标记，避免把 `...` 包裹的示例 URL 改掉。
+ *
+ * @param {string} line 单行正文
+ * @param {(segment: string) => string} replacer 普通文本替换器
+ * @returns {string} 替换后的行
+ */
+function replaceOutsideInlineCode(line, replacer) {
+  let result = ''
+  let index = 0
+  let plainStart = 0
+  while (index < line.length) {
+    if (line[index] !== '`') {
+      index += 1
+      continue
+    }
+    let run = 1
+    while (line[index + run] === '`') run += 1
+    const marker = '`'.repeat(run)
+    const end = line.indexOf(marker, index + run)
+    if (end === -1) {
+      index += run
+      continue
+    }
+    result += replacer(line.slice(plainStart, index))
+    result += line.slice(index, end + run)
+    index = end + run
+    plainStart = index
+  }
+  result += replacer(line.slice(plainStart))
+  return result
+}
+
+/**
+ * 替换正文中的签名图片 URL，跳过 fenced code block 与行内代码。
+ *
+ * @param {string} content Markdown 正文
+ * @param {Map<string, string>} urlByName 文件名到新签名 URL 的映射
+ * @returns {string} 替换后的正文
+ */
+function replaceSignedImageUrls(content, urlByName) {
+  let fence = null
+  const lines = String(content || '').split('\n')
+  const replaced = lines.map((line) => {
+    const marker = /^(`{3,}|~{3,})/.exec(line.trimStart())
+    if (marker) {
+      const char = marker[1][0]
+      if (!fence) {
+        fence = { char, length: marker[1].length }
+        return line
+      }
+      if (char === fence.char && marker[1].length >= fence.length) {
+        fence = null
+      }
+      return line
+    }
+    if (fence) return line
+    return replaceOutsideInlineCode(line, (segment) => segment.replace(
+      /\/api\/documents\/\d+\/images\/([A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp))\?exp=\d+&sig=[0-9a-fA-F]{64}/g,
+      (full, name) => urlByName.get(name) || full,
+    ))
+  })
+  return replaced.join('\n')
+}
+
+/**
  * 加载文档详情、预览资源，并刷新正文图片签名。
+ *
+ * 加载完成前保持骨架屏，避免用户提前进入编辑后草稿被换签覆盖。
  *
  * @returns {Promise<void>}
  */
 async function load() {
+  const generation = ++loadGeneration
+  loadPending.value = true
   try {
     await store.load(props.documentId)
+    if (generation !== loadGeneration) return
     await refreshPreview()
-    await refreshImageSignatures()
+    if (generation !== loadGeneration) return
+    await refreshImageSignatures(generation)
   } catch (error) {
-    ui.toast(errorMessage(error, '加载文档失败'), 'error')
+    if (generation === loadGeneration) {
+      ui.toast(errorMessage(error, '加载文档失败'), 'error')
+    }
+  } finally {
+    if (generation === loadGeneration) loadPending.value = false
   }
 }
 
@@ -240,36 +339,35 @@ async function load() {
  * 进入文档时批量换发图片签名 URL，避免 24 小时过期后正文图片失效。
  *
  * 仅处理可编辑的 Markdown/TXT 当前版本；历史版本只读，不做换签。
+ * 响应返回后复核文档、版本与代次，并跳过正在编辑的阅读器。
  * 换签结果只更新展示用内容，不触发保存或生成新版本。
  *
+ * @param {number} generation 当前加载代次
  * @returns {Promise<void>}
  */
-async function refreshImageSignatures() {
+async function refreshImageSignatures(generation) {
   if (!store.document?.can_edit_text) return
-  const currentId = store.document?.current_version?.id
-  if (store.selectedVersionId !== currentId) return
+  const documentId = props.documentId
+  const selectedVersionId = store.selectedVersionId
+  const currentVersionId = store.document?.current_version?.id
+  if (String(selectedVersionId) !== String(currentVersionId)) return
   const filename = store.document?.current_version?.filename || ''
   if (!/\.(md|markdown|txt)$/i.test(filename)) return
 
   try {
-    const { data } = await documentsApi.resignImages(props.documentId)
+    const { data } = await documentsApi.resignImages(documentId)
+    if (!isCurrentSignatureContext(
+      generation, documentId, selectedVersionId, currentVersionId,
+    )) return
+    if (!store.document?.can_edit_text) return
+    if (readerRef.value?.isEditing?.()) return
+
     const urlByName = new Map(
       (data.images || []).map((item) => [item.name, item.url])
     )
-    let content = store.content || ''
-    let changed = false
-    content = content.replace(
-      /\/api\/documents\/\d+\/images\/([A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp))\?[^)\s]*/g,
-      (full, name) => {
-        const next = urlByName.get(name)
-        if (next && next !== full) {
-          changed = true
-          return next
-        }
-        return full
-      },
-    )
-    if (changed) store.content = content
+    const content = store.content || ''
+    const next = replaceSignedImageUrls(content, urlByName)
+    if (next !== content) store.content = next
   } catch {
     // 换签失败不阻断阅读，正文与旧链接保持原样
   }
@@ -431,7 +529,7 @@ onBeforeUnmount(() => {
   releasePreview()
 })
 
-defineExpose({ sameExtension, onVersionDrop })
+defineExpose({ sameExtension, onVersionDrop, load })
 </script>
 
 <style scoped>

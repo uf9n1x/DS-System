@@ -255,8 +255,19 @@ async function requestVersionChange(versionId) {
   })
 }
 
-// 向父组件暴露版本切换前的脏检查
-defineExpose({ requestVersionChange })
+/**
+ * 返回阅读器当前是否处于正文编辑态。
+ *
+ * 父组件在异步换签返回后用它做防御：用户已经在编辑时不得覆盖正文。
+ *
+ * @returns {boolean} 是否正在编辑
+ */
+function isEditing() {
+  return editing.value
+}
+
+// 向父组件暴露版本切换脏检查与编辑态查询
+defineExpose({ requestVersionChange, isEditing })
 
 // 内容变化时更新脏标记：与最后保存的正文不同即为脏
 watch(draft, (value) => {

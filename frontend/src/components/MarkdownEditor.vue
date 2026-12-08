@@ -26,6 +26,16 @@ let disposed = false
 // 外部同步内容时置位，避免 setValue 触发的 input 回调再次上抛
 let syncing = false
 
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+const ALLOWED_IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/gif',
+  'image/webp',
+])
+
 /**
  * 归一化 Markdown 末尾自动换行。
  *
@@ -80,20 +90,86 @@ function applyPendingValue() {
 }
 
 /**
- * 上传一张 Markdown 内嵌图片并返回可插入正文的签名 URL。
+ * 取文件名的小写扩展名（不含点）。
  *
- * Vditor 要求上传回调失败时返回字符串文案而非抛出异常；
- * 成功时返回的 URL 会被编辑器直接写入图片节点。
+ * @param {string} name 文件名
+ * @returns {string} 小写扩展名，无扩展名时为空串
+ */
+function imageExtension(name) {
+  const match = /\.([^.]+)$/.exec(name || '')
+  return match ? match[1].toLowerCase() : ''
+}
+
+/**
+ * 判断上传文件是否符合插图白名单。
+ *
+ * @param {File} file 待上传文件
+ * @returns {boolean} 扩展名合法且 MIME 为空或属于允许集合
+ */
+function isAllowedImageFile(file) {
+  if (!ALLOWED_IMAGE_EXTENSIONS.has(imageExtension(file?.name))) return false
+  const type = String(file?.type || '').toLowerCase()
+  return !type || ALLOWED_IMAGE_TYPES.has(type)
+}
+
+/**
+ * 生成 Markdown 图片 alt 文本，转义方括号并压平换行。
+ *
+ * @param {string} filename 原始文件名
+ * @returns {string} 可安全放入 `![alt](url)` 的文本
+ */
+function imageAltText(filename) {
+  const base = String(filename || '').replace(/\.[^.]+$/, '') || '图片'
+  return base
+    .replace(/\\/g, '\\\\')
+    .replace(/\[/g, '\\[')
+    .replace(/\]/g, '\\]')
+    .replace(/[\r\n]+/g, ' ')
+    .trim() || '图片'
+}
+
+/**
+ * 把编辑器最新内容同步给父组件，供脏标记与保存流程使用。
+ *
+ * @returns {void}
+ */
+function syncEditorValue() {
+  if (!vditor) return
+  const next = normalizeMarkdown(vditor.getValue())
+  if (next === normalizeMarkdown(props.modelValue)) return
+  emit('update:modelValue', next)
+}
+
+/**
+ * 上传一张 Markdown 内嵌图片并插入到正文。
+ *
+ * Vditor 4.0.1 的 upload/index.ts 会将 handler 返回的字符串视为错误提示，
+ * 因此成功时必须返回 null，并在此处显式插入图片、同步正文。
  *
  * @param {File[]} files Vditor 传入的文件列表
- * @returns {Promise<string>} 签名图片 URL 或错误文案
+ * @returns {Promise<string|null>} 失败文案；成功返回 null
  */
 async function handleUpload(files) {
   const file = files?.[0]
   if (!file) return '未选择图片'
+  if (file.size > MAX_UPLOAD_BYTES) return '单张图片不能超过 5MB'
+  if (!isAllowedImageFile(file)) return '只允许 png/jpg/jpeg/gif/webp 图片'
   try {
     const { data } = await documentsApi.uploadImage(props.documentId, file)
-    return data.image.url
+    const url = data?.image?.url
+    if (typeof url !== 'string' || !url) return '图片上传失败'
+    if (disposed) return null
+    if (!ready || !vditor) return '编辑器尚未就绪'
+
+    const markdown = `![${imageAltText(file.name)}](${url})`
+    syncing = true
+    try {
+      vditor.insertMD(markdown)
+    } finally {
+      syncing = false
+    }
+    syncEditorValue()
+    return null
   } catch (error) {
     return errorMessage(error, '图片上传失败')
   }
