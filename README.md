@@ -166,6 +166,32 @@ $env:ADMIN_PASSWORD='当前管理员密码'
 .\.venv\Scripts\python.exe -m backend.scripts.seed_demo
 ```
 
+### 6. 启动演示站（局域网可访问）
+
+演示站复用 `ds_system_demo_test` / `ds_data_demo_test` 与
+`backend/uploads_demo_test`，**不重建、不清空任何数据**，适合给客户或同事长期访问。
+
+```powershell
+$env:DEMO_HOST='0.0.0.0'   # 默认值，监听全部网卡
+$env:DEMO_PORT='5010'      # 默认值
+.\.venv\Scripts\python.exe backend\scripts\demo_server.py
+```
+
+启动后本机访问 `http://127.0.0.1:5010`，局域网内其他机器访问
+`http://<本机局域网IP>:5010`（用 `ipconfig` 查看 IPv4 地址）。
+
+注意事项：
+
+- 演示启动器只接受以 `_test` / `_e2e` / `_probe` / `_bench` 结尾的库名，指向
+  `ds_system` / `ds_data` 会直接拒绝，不会建立连接。
+- 不要用 `run_e2e_server.py` 当日常演示服务：它每次启动都会 `DROP` 并重建 E2E 库。
+- 其他机器访问不了时，先确认两台机器在同一网段，再以管理员身份放行端口：
+
+```powershell
+New-NetFirewallRule -DisplayName "DS-System Demo 5010" -Direction Inbound `
+  -Protocol TCP -LocalPort 5010 -Action Allow -Profile Private,Domain
+```
+
 ## 配置说明
 
 配置优先级：环境变量 > 项目根 `.env` > `backend/config.py` 默认值。
@@ -217,9 +243,9 @@ npm run test:e2e
 
 当前基线（2026-12-08）：
 
-- pytest **460 passed**
+- pytest **463 passed**
 - Vitest **86 passed / 21 files**
-- E2E **50 passed / 0 skipped**
+- E2E **51 passed / 0 skipped**
 - `npm run build` 通过
 
 测试铁律见 `AGENTS.md` 第十节：破坏性测试必须先装间谍；业务库 `ds_system` / `ds_data` 只允许只读核对。

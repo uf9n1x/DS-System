@@ -183,6 +183,34 @@ def test_e2e_scripts_disable_scheduler():
     assert run_e2e_server._create_app().config['DISABLE_SCHEDULER'] is True
 
 
+def test_demo_server_refuses_business_db_without_creating_app(monkeypatch):
+    """演示启动器指向业务库时必须拒绝，且不创建应用、不建立连接。"""
+    from backend.scripts import demo_server
+
+    monkeypatch.setattr(demo_server, 'SYSTEM_DB', 'ds_system')
+    monkeypatch.setattr(demo_server, 'DATA_DB', 'ds_data')
+
+    calls = []
+
+    def _spy(config=None, **kwargs):
+        calls.append((config, kwargs))
+        raise AssertionError('护栏未生效：禁止创建应用（会建立数据库连接）')
+
+    monkeypatch.setattr(demo_server, 'create_app', _spy)
+
+    with pytest.raises(UnsafeDatabaseError):
+        demo_server.create_demo_app()
+    assert calls == []
+
+
+def test_demo_server_defaults_to_lan_binding():
+    """演示启动器默认监听全部网卡，便于局域网访问。"""
+    from backend.scripts import demo_server
+
+    assert demo_server.HOST == '0.0.0.0'
+    assert demo_server.PORT == 5010
+
+
 def test_conftest_rejects_business_db_as_test_db(monkeypatch):
     """环境层兜底：TEST_DB_NAME 指向业务库时收集阶段就失败。"""
     import importlib
