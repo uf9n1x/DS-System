@@ -122,6 +122,8 @@ const hasMoreActions = computed(() => canEdit.value || canManage.value)
 const permissionLabel = computed(() => toPermissionLabel(store.document?.permission))
 const previewUrl = ref('')
 let previewObjectUrl = ''
+// 每次预览请求自增；异步返回后据此丢弃被版本/文档切换淘汰的旧响应
+let previewGeneration = 0
 // 加载、预览与换签全部完成前保持骨架屏，禁止提前进入编辑
 const loadPending = ref(true)
 // 每次加载自增，用于丢弃路由/版本切换后返回的旧响应
@@ -375,16 +377,19 @@ async function refreshImageSignatures(generation) {
 
 // 预览同样需要鉴权，取回 Blob 后转成本地 URL
 async function refreshPreview() {
+  const generation = ++previewGeneration
   releasePreview()
-  if (!currentVersion.value?.id) return
+  const versionId = currentVersion.value?.id
+  if (!versionId) return
   try {
-    const blob = await documentsApi.previewBlob(
-      props.documentId, currentVersion.value.id
-    )
+    const blob = await documentsApi.previewBlob(props.documentId, versionId)
+    // 快速切换版本/文档时，旧预览响应不得创建或覆盖当前预览 URL
+    if (generation !== previewGeneration) return
+    if (String(currentVersion.value?.id) !== String(versionId)) return
     previewObjectUrl = URL.createObjectURL(blob)
     previewUrl.value = previewObjectUrl
   } catch {
-    previewUrl.value = ''
+    if (generation === previewGeneration) previewUrl.value = ''
   }
 }
 
@@ -526,6 +531,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   document.removeEventListener('click', onDocumentClick)
+  // 令未返回的预览响应失效，避免卸载后创建无人释放的 ObjectURL
+  previewGeneration += 1
   releasePreview()
 })
 

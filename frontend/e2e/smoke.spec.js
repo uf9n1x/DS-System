@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { typeIntoEditor } from './helpers.js'
 
 const ADMIN_PASSWORD = process.env.DS_ADMIN_PASSWORD
 const E2E_USER_PASSWORD = '{{SECRET_e2euser1}}'
@@ -120,8 +121,8 @@ test.beforeAll(async ({ request }) => {
       parent_id: String(state.rootId),
       title: state.documentName,
       file: {
-        name: 'e2e.txt',
-        mimeType: 'text/plain',
+        name: 'e2e.md',
+        mimeType: 'text/markdown',
         buffer: Buffer.from('E2E 文档正文'),
       },
     },
@@ -198,7 +199,9 @@ test('文档详情可打开', async ({ page }) => {
   await expect(page.getByRole('heading', { name: state.documentName })).toBeVisible()
   await expect(page.getByText(/E2E 文档正文/).first()).toBeVisible()
   await page.getByRole('button', { name: '编辑' }).click()
-  await expect(page.locator('textarea[aria-label="正文"]')).toHaveValue(/E2E 文档正文/)
+  await expect(
+    page.locator('[data-test="md-editor"] [contenteditable="true"][aria-label="正文"]'),
+  ).toContainText(/E2E 文档正文/)
 })
 
 test('文档可编辑保存并生成新版本', async ({ page }) => {
@@ -207,8 +210,10 @@ test('文档可编辑保存并生成新版本', async ({ page }) => {
   await expect(page.getByText('v1').first()).toBeVisible()
 
   await page.getByRole('button', { name: '编辑' }).click()
-  const editor = page.locator('textarea[aria-label="正文"]')
-  await editor.fill('E2E 文档正文（已编辑）')
+  const editor = page.locator(
+    '[data-test="md-editor"] [contenteditable="true"][aria-label="正文"]',
+  )
+  await typeIntoEditor(editor, 'E2E 文档正文（已编辑）')
   await page.getByRole('button', { name: '保存' }).click()
 
   await expect(page.getByText('v2').first()).toBeVisible()

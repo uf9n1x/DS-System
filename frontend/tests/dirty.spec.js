@@ -7,9 +7,40 @@ import DocumentReader from '../src/components/DocumentReader.vue'
 import RowDrawer from '../src/components/RowDrawer.vue'
 import { DIRTY_MESSAGE, isAnyDirty, useDirtyGuard } from '../src/utils/dirty'
 
+const { vditorInstances } = vi.hoisted(() => ({ vditorInstances: [] }))
+
+vi.mock('vditor', () => ({
+  default: class FakeVditor {
+    constructor(element, options) {
+      this.element = element
+      this.options = options
+      this.value = options.value || ''
+      element.innerHTML = '<div class="vditor"><div contenteditable="true"></div></div>'
+      vditorInstances.push(this)
+    }
+
+    getValue() {
+      return this.value
+    }
+
+    setValue(next) {
+      this.value = next
+    }
+
+    destroy() {}
+
+    triggerAfter() {
+      this.options.after()
+    }
+  },
+}))
+
+vi.mock('vditor/dist/index.css', () => ({}))
+
 describe('dirty guard', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    vditorInstances.length = 0
   })
 
   it('registers, marks dirty and unregisters without Pinia', () => {
@@ -53,7 +84,11 @@ describe('dirty guard', () => {
     useUiStore().confirm = confirm
 
     await wrapper.get('[data-action="edit"]').trigger('click')
-    await wrapper.get('textarea').setValue('未保存草稿')
+    const instance = vditorInstances.at(-1)
+    instance.triggerAfter()
+    instance.value = '未保存草稿'
+    instance.options.input('未保存草稿')
+    await wrapper.vm.$nextTick()
     const allowed = await wrapper.vm.requestVersionChange(1)
     expect(allowed).toBe(false)
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
@@ -61,7 +96,8 @@ describe('dirty guard', () => {
       cancelText: '留在本页',
       confirmText: '放弃修改离开',
     }))
-    expect(wrapper.get('textarea').element.value).toBe('未保存草稿')
+    expect(wrapper.get('[data-test="md-editor"]').exists()).toBe(true)
+    expect(wrapper.get('.reader__count').text()).toBe('5 字')
     expect(isAnyDirty()).toBe(true)
     wrapper.unmount()
     expect(isAnyDirty()).toBe(false)

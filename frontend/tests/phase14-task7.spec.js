@@ -1,11 +1,41 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DocumentReader from '../src/components/DocumentReader.vue'
 import {
   isRenderableImageSource,
   renderMarkdown,
 } from '../src/utils/markdown'
+
+const { vditorInstances } = vi.hoisted(() => ({ vditorInstances: [] }))
+
+vi.mock('vditor', () => ({
+  default: class FakeVditor {
+    constructor(element, options) {
+      this.element = element
+      this.options = options
+      this.value = options.value || ''
+      element.innerHTML = '<div class="vditor"><div contenteditable="true"></div></div>'
+      vditorInstances.push(this)
+    }
+
+    getValue() {
+      return this.value
+    }
+
+    setValue(next) {
+      this.value = next
+    }
+
+    destroy() {}
+
+    triggerAfter() {
+      this.options.after()
+    }
+  },
+}))
+
+vi.mock('vditor/dist/index.css', () => ({}))
 
 const DATA_IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='
 const VALID_SIG = 'a'.repeat(64)
@@ -195,10 +225,13 @@ describe('P14-07 DocumentReader 只读预览', () => {
     })
 
     await wrapper.get('[data-action="edit"]').trigger('click')
-    const textarea = wrapper.get('textarea')
-    expect(textarea.element.value).toBe('# 标题\n\n旧正文')
-
-    await textarea.setValue('# 标题\n\n新正文')
+    expect(wrapper.find('textarea').exists()).toBe(false)
+    const instance = vditorInstances.at(-1)
+    expect(instance.value).toBe('# 标题\n\n旧正文')
+    instance.triggerAfter()
+    instance.value = '# 标题\n\n新正文'
+    instance.options.input('# 标题\n\n新正文')
+    await wrapper.vm.$nextTick()
     await wrapper.get('[data-action="save"]').trigger('click')
     expect(wrapper.emitted('update:modelValue')[0]).toEqual(['# 标题\n\n新正文'])
     expect(wrapper.emitted('save')[0]).toEqual(['# 标题\n\n新正文'])

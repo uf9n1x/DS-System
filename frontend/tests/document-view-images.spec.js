@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { reactive } from 'vue'
 
 const {
-  state, toast, refresh, documentsApi,
+  rawState, toast, refresh, documentsApi,
 } = vi.hoisted(() => {
   const storeState = {
     document: null,
@@ -14,7 +15,7 @@ const {
     selectVersion: vi.fn(),
   }
   return {
-    state: storeState,
+    rawState: storeState,
     toast: vi.fn(),
     refresh: vi.fn(),
     documentsApi: {
@@ -29,6 +30,9 @@ const {
     },
   }
 })
+
+// DocumentView 依赖 Pinia 的响应式状态，测试用 reactive 复刻，保证 watch/computed 生效
+const state = reactive(rawState)
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { documentId: '9' } }),
@@ -57,6 +61,7 @@ vi.mock('../src/store/ui', () => ({
 }))
 
 const DocumentView = (await import('../src/views/DocumentView.vue')).default
+const mountedWrappers = []
 
 const OLD_SIG = 'a'.repeat(64)
 const NEW_SIG = 'b'.repeat(64)
@@ -111,7 +116,7 @@ function deferred() {
  * @returns {object} Vue Test Utils 包装器
  */
 function mountView(options = {}) {
-  return mount(DocumentView, {
+  const wrapper = mount(DocumentView, {
     props: { documentId: options.documentId || '9' },
     global: {
       stubs: {
@@ -120,11 +125,19 @@ function mountView(options = {}) {
       },
     },
   })
+  mountedWrappers.push(wrapper)
+  return wrapper
 }
 
 describe('DocumentView 图片签名刷新', () => {
+  afterEach(() => {
+    mountedWrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
     state.document = makeDocument(9, 3, 'note.md', `![图](${OLD_URL})`)
     state.selectedVersionId = 3
     state.content = `![图](${OLD_URL})`
@@ -180,7 +193,6 @@ describe('DocumentView 图片签名刷新', () => {
 
     expect(state.content).toBe(original)
     expect(wrapper.find('.document__body').exists()).toBe(true)
-    wrapper.unmount()
   })
 
   it('换签返回前切换文档时丢弃旧响应与旧代次', async () => {
@@ -203,7 +215,6 @@ describe('DocumentView 图片签名刷新', () => {
 
     expect(state.content).toBe(`![另一图](${DOC10_NEW_URL})`)
     expect(state.content).not.toContain(NEW_URL)
-    wrapper.unmount()
   })
 
   it('换签完成前不渲染编辑入口', async () => {
@@ -217,6 +228,35 @@ describe('DocumentView 图片签名刷新', () => {
     pending.resolve({ data: { images: [] } })
     await flushPromises()
     expect(wrapper.find('[data-action="edit"]').exists()).toBe(true)
-    wrapper.unmount()
+  })
+
+  it('快速切换版本时丢弃旧预览响应且不覆盖新 URL', async () => {
+    state.document = makeDocument(9, 3, 'a.png', '')
+    state.document.versions = [
+      { id: 3, filename: 'a.png' },
+      { id: 4, filename: 'a.png' },
+    ]
+    const first = deferred()
+    const second = deferred()
+    documentsApi.previewBlob.mockImplementation((documentId, versionId) => (
+      Number(versionId) === 3 ? first.promise : second.promise
+    ))
+    URL.createObjectURL
+      .mockReturnValueOnce('blob:new')
+      .mockReturnValueOnce('blob:old')
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    state.selectedVersionId = 4
+    await flushPromises()
+    second.resolve(new Blob(['new']))
+    await flushPromises()
+    first.resolve(new Blob(['old']))
+    await flushPromises()
+
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('.reader__media img').attributes('src')).toBe('blob:new')
+    expect(URL.revokeObjectURL).not.toHaveBeenCalledWith('blob:new')
   })
 })

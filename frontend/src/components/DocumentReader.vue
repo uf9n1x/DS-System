@@ -42,9 +42,15 @@
         <div ref="pdfContainer" class="reader__pdf-pages" />
       </template>
     </div>
-    <div v-else-if="isTextPreview" class="reader__text">
+    <div v-else-if="isTextPreview" class="reader__text" @input="syncEditorDraft">
+      <MarkdownEditor
+        v-if="editing && isMarkdown"
+        ref="mdEditor"
+        v-model="draft"
+        :document-id="document?.id"
+      />
       <textarea
-        v-if="editing"
+        v-else-if="editing"
         v-model="draft"
         class="reader__textarea"
         aria-label="正文"
@@ -71,6 +77,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useUiStore } from '../store/ui'
 import EmptyState from './EmptyState.vue'
+import MarkdownEditor from './MarkdownEditor.vue'
 import { DIRTY_MESSAGE, useDirtyGuard } from '../utils/dirty'
 import {
   PDF_MAX_PAGES,
@@ -93,6 +100,23 @@ const emit = defineEmits(['update:modelValue', 'save', 'download'])
 const editing = ref(false)
 const draft = ref('')
 const dirtyGuard = useDirtyGuard('document-reader')
+// Markdown 编辑器的组件引用：保存时优先读取其内部实时值
+const mdEditor = ref(null)
+
+/**
+ * 把 Markdown 编辑器的实时内容同步到草稿。
+ *
+ * Vditor 的 input 回调默认有 800ms 防抖，若只依赖它，"输入后立即离开"会漏掉
+ * 脏标记。原生 input 事件冒泡到阅读器后同步读取 getValue，保证脏状态即时更新。
+ *
+ * @returns {void}
+ */
+function syncEditorDraft() {
+  if (!editing.value || !isMarkdown.value) return
+  const content = mdEditor.value?.getValue?.()
+  if (typeof content !== 'string') return
+  if (content !== draft.value) draft.value = content
+}
 
 const isImage = computed(() => /\.(jpe?g|png)$/i.test(props.version?.filename || ''))
 const isDocxPreview = computed(() => isDocx(props.version?.filename))
@@ -232,8 +256,12 @@ function cancel() {
 
 // 保存正文
 function save() {
-  emit('update:modelValue', draft.value)
-  emit('save', draft.value)
+  // 以编辑器实时值为准：input 回调可能因输入法组合未结束而滞后。
+  // 非 Markdown（txt）没有 mdEditor，回落到 draft。
+  const content = mdEditor.value?.getValue?.() ?? draft.value
+  draft.value = content
+  emit('update:modelValue', content)
+  emit('save', content)
 }
 
 /**
@@ -444,9 +472,17 @@ watch(draft, (value) => {
 }
 
 .reader__text {
+  display: flex;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.reader__text > .reader__textarea,
+.reader__text > .reader__prose,
+.reader__text > .md-editor {
+  flex: 1;
 }
 
 .reader__prose {

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { typeIntoEditor } from './helpers.js'
 
 const ADMIN_PASSWORD = process.env.DS_ADMIN_PASSWORD
 
@@ -67,7 +68,9 @@ async function openEditor(page) {
   await page.goto(`/document/${state.documentId}`)
   await expect(page.locator('.timeline__item.is-current .timeline__no')).not.toHaveText('v1')
   await page.getByRole('button', { name: '编辑' }).click()
-  const editor = page.locator('textarea[aria-label="正文"]')
+  const editor = page.locator(
+    '[data-test="md-editor"] [contenteditable="true"][aria-label="正文"]',
+  )
   await expect(editor).toBeVisible()
   return editor
 }
@@ -75,7 +78,7 @@ async function openEditor(page) {
 test('编辑后点侧栏：留在本页时草稿与编辑态都保留', async ({ page }) => {
   await login(page)
   const editor = await openEditor(page)
-  await editor.fill('未保存草稿一')
+  await typeIntoEditor(editor, '未保存草稿一')
 
   let dialogMessage = ''
   page.once('dialog', async (dialog) => {
@@ -86,14 +89,14 @@ test('编辑后点侧栏：留在本页时草稿与编辑态都保留', async ({
 
   await expect.poll(() => dialogMessage).toBe('有未保存的修改，确定离开？')
   await expect(page).toHaveURL(new RegExp(`/document/${state.documentId}`))
-  await expect(editor).toHaveValue('未保存草稿一')
+  await expect(editor).toContainText('未保存草稿一')
   await expect(page.getByRole('button', { name: '保存' })).toBeVisible()
 })
 
 test('编辑中切换版本：取消后版本不变且草稿保留', async ({ page }) => {
   await login(page)
   const editor = await openEditor(page)
-  await editor.fill('版本切换草稿')
+  await typeIntoEditor(editor, '版本切换草稿')
 
   const selectedBefore = await page
     .locator('.timeline__item.is-selected .timeline__no')
@@ -108,14 +111,14 @@ test('编辑中切换版本：取消后版本不变且草稿保留', async ({ pa
   await expect(page.locator('.timeline__item.is-selected .timeline__no')).toHaveText(
     selectedBefore,
   )
-  await expect(editor).toHaveValue('版本切换草稿')
+  await expect(editor).toContainText('版本切换草稿')
   await expect(page.getByRole('button', { name: '保存' })).toBeVisible()
 })
 
 test('编辑后放弃修改离开：跳转成功且重新进入仍是旧内容', async ({ page }) => {
   await login(page)
   const editor = await openEditor(page)
-  await editor.fill('这份草稿应当被放弃')
+  await typeIntoEditor(editor, '这份草稿应当被放弃')
 
   let dialogMessage = ''
   page.once('dialog', async (dialog) => {
@@ -134,7 +137,7 @@ test('编辑后放弃修改离开：跳转成功且重新进入仍是旧内容',
 test('保存成功后离开不再弹出确认', async ({ page }) => {
   await login(page)
   const editor = await openEditor(page)
-  await editor.fill('保存后的正文')
+  await typeIntoEditor(editor, '保存后的正文')
   const saveRequest = page.waitForRequest((request) => (
     request.method() === 'PUT' && request.url().includes(`/api/documents/${state.documentId}/content`)
   ))
