@@ -166,6 +166,7 @@ cython_debug/
 # Uploads directory
 backend/uploads/
 backend/uploads_demo_test/
+backend/uploads_e2e/
 
 # 数据库备份与旧库导出（含真实业务数据，禁止入库）
 backups/

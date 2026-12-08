@@ -22,6 +22,17 @@ E2E_SYSTEM_DB = os.getenv('E2E_SYSTEM_DB', 'ds_system_e2e')
 E2E_DATA_DB = os.getenv('E2E_DATA_DB', 'ds_data_e2e')
 E2E_ADMIN_USERNAME = os.getenv('E2E_ADMIN_USERNAME', 'admin')
 E2E_ADMIN_PASSWORD = os.getenv('DS_ADMIN_PASSWORD')
+# E2E 必须使用独立上传目录：清理按节点名删除文档时，不能触碰业务 uploads
+E2E_UPLOAD_FOLDER = os.getenv(
+    'E2E_UPLOAD_FOLDER',
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)
+        ))),
+        'backend',
+        'uploads_e2e',
+    ),
+)
 
 
 def _database_config(name):
@@ -36,6 +47,7 @@ def _create_app():
         'SQLALCHEMY_BINDS': {
             DATASHARE_DB_BIND: build_mysql_uri(_database_config(E2E_DATA_DB)),
         },
+        'UPLOAD_FOLDER': E2E_UPLOAD_FOLDER,
         'DISABLE_SCHEDULER': True,
     })
 

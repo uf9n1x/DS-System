@@ -29,6 +29,17 @@ from backend.utils.paths import get_upload_folder
 
 E2E_SYSTEM_DB = os.getenv('E2E_SYSTEM_DB', 'ds_system_e2e')
 E2E_DATA_DB = os.getenv('E2E_DATA_DB', 'ds_data_e2e')
+# E2E 必须使用独立上传目录：按 E2E% 节点删除文档时，不能触碰业务 uploads
+E2E_UPLOAD_FOLDER = os.getenv(
+    'E2E_UPLOAD_FOLDER',
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)
+        ))),
+        'backend',
+        'uploads_e2e',
+    ),
+)
 # E2E 用例会造多种前缀的用户：e2euser*（smoke）、e2edisabled*（状态筛选）、
 # e2eview*（只读视角）。只匹配 e2euser 会漏删（阶段十一 P11-008）。
 # 阶段十四新增：授权面板（e2eacl*）与只读 Markdown 预览（e2eprober*）用例用户
@@ -55,14 +66,38 @@ def _create_app():
         'SQLALCHEMY_BINDS': {
             DATASHARE_DB_BIND: build_mysql_uri(_database_config(E2E_DATA_DB)),
         },
+        'UPLOAD_FOLDER': E2E_UPLOAD_FOLDER,
         'DISABLE_SCHEDULER': True,
     })
+
+
+def _assert_e2e_upload_folder():
+    """
+    校验当前上传目录不是业务 backend/uploads，避免清理误删真实图片。
+
+    为什么需要：E2E 与业务共用上传目录时，按 E2E% 节点删除文档会连带
+    删除同 ID 业务文档的 images 目录。该断言在任何删除动作前执行。
+
+    Raises:
+        UnsafeDatabaseError: 上传目录解析为业务 uploads 时。
+    """
+    upload_folder = os.path.realpath(get_upload_folder())
+    business_folder = os.path.realpath(
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     'uploads')
+    )
+    if upload_folder == business_folder:
+        raise UnsafeDatabaseError(
+            'E2E 清理拒绝使用业务上传目录 backend/uploads；'
+            '请设置 E2E_UPLOAD_FOLDER 指向独立目录。'
+        )
 
 
 def _purge_nodes(nodes):
     """物理删除节点及其表、文档、附件、ACL 与访问申请。"""
     if not nodes:
         return 0
+    _assert_e2e_upload_folder()
     node_ids = [node.id for node in nodes]
     meta_rows = TableMeta.query.filter(TableMeta.node_id.in_(node_ids)).all()
     for meta in meta_rows:

@@ -183,6 +183,49 @@ def test_e2e_scripts_disable_scheduler():
     assert run_e2e_server._create_app().config['DISABLE_SCHEDULER'] is True
 
 
+def test_e2e_scripts_use_isolated_upload_folder():
+    """E2E 后端与清理脚本必须使用独立上传目录，不能指向业务 uploads。"""
+    import os
+
+    from backend.scripts import e2e_cleanup, run_e2e_server
+
+    business = os.path.realpath(
+        os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'backend',
+            'uploads',
+        )
+    )
+    for module in (e2e_cleanup, run_e2e_server):
+        configured = module._create_app().config['UPLOAD_FOLDER']
+        assert os.path.realpath(configured) != business
+        assert os.path.realpath(configured).endswith('uploads_e2e')
+
+
+def test_e2e_cleanup_refuses_business_upload_folder(monkeypatch):
+    """清理动作在业务上传目录上必须直接拒绝，且不触碰任何节点。"""
+    import os
+
+    from backend.scripts import e2e_cleanup
+
+    business = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        'backend',
+        'uploads',
+    )
+    monkeypatch.setattr(
+        e2e_cleanup, 'get_upload_folder', lambda: business,
+    )
+
+    class _Node:
+        """占位节点：若护栏失效，后续属性访问会立刻暴露问题。"""
+
+        id = 1
+
+    with pytest.raises(UnsafeDatabaseError):
+        e2e_cleanup._purge_nodes([_Node()])
+
+
 def test_demo_server_refuses_business_db_without_creating_app(monkeypatch):
     """演示启动器指向业务库时必须拒绝，且不创建应用、不建立连接。"""
     from backend.scripts import demo_server
