@@ -182,6 +182,9 @@ logs/
 frontend/test-results/
 frontend/playwright-report/
 
+# Vditor 离线资源（由 predev/prebuild 从 node_modules 复制）
+frontend/public/assets/vditor/
+
 # SQLite databases
 *.db
 *.sqlite
