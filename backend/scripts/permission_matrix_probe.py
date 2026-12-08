@@ -170,6 +170,12 @@ ENDPOINTS = [
      '/api/documents/{document_id}/versions/{version_id}/preview'),
     ('doc.rollback', 'POST',
      '/api/documents/{document_id}/versions/{version_id}/rollback'),
+    ('doc.image.upload', 'POST', '/api/documents/{document_id}/images', {
+        'data': {'file': ('probe.png', b'\x89PNG\r\n\x1a\n', 'image/png')},
+    }),
+    ('doc.image.sign', 'POST', '/api/documents/{document_id}/images/sign'),
+    ('doc.image.read', 'GET',
+     '/api/documents/{document_id}/images/probe0001.png?exp=1&sig=bad'),
     ('search', 'GET', '/api/search?q=探针'),
     ('search.hidden', 'GET', '/api/search?q=探针保密'),
     ('notifications.get', 'GET', '/api/notifications'),

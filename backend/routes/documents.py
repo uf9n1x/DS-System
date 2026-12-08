@@ -15,6 +15,14 @@ from ..services.document_files import (
     is_pdf,
     version_path,
 )
+from ..services.document_images import (
+    IMAGE_EXTENSIONS as _IMAGE_MIME,
+    image_path,
+    list_document_images,
+    save_document_image,
+    sign_image_url,
+    verify_image_signature,
+)
 from ..services.documents import (
     add_version,
     create_document,
@@ -268,3 +276,61 @@ def save_content(document_id):
     )
     db.session.commit()
     return jsonify({'version': version.to_dict(include_content=True)}), 200
+
+
+@bp.route('/<int:document_id>/images', methods=['POST'], strict_slashes=False)
+@jwt_required()
+def upload_document_image(document_id):
+    """上传 Markdown 内嵌图片，返回签名 URL。"""
+    user = get_current_user()
+    document = get_document(document_id, user, 'edit')
+    upload, filename = _read_upload()
+    saved = save_document_image(user, document, upload, filename)
+    record_audit(
+        'document.image.upload',
+        target_type='document',
+        target_id=document.id,
+        target_name=document.node.name,
+        detail={'name': saved['name'], 'size': saved['size']},
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({
+        'image': {
+            **saved,
+            'url': sign_image_url(document.id, saved['name']),
+        },
+    }), 201
+
+
+@bp.route('/<int:document_id>/images/sign', methods=['POST'], strict_slashes=False)
+@jwt_required()
+def resign_document_images(document_id):
+    """为文档已有图片批量换发签名 URL。"""
+    user = get_current_user()
+    document = get_document(document_id, user, 'view')
+    return jsonify({
+        'images': [
+            {'name': name, 'url': sign_image_url(document.id, name)}
+            for name in list_document_images(document)
+        ],
+    }), 200
+
+
+@bp.route(
+    '/<int:document_id>/images/<name>',
+    methods=['GET'],
+    strict_slashes=False,
+)
+def read_document_image(document_id, name):
+    """按签名读取图片；不校验 JWT，只校验签名与有效期。"""
+    exp = request.args.get('exp', type=int)
+    sig = request.args.get('sig', '')
+    if not verify_image_signature(document_id, name, exp, sig):
+        raise ApiError('图片链接无效或已过期', 403)
+    path = image_path(document_id, name)
+    if not os.path.exists(path):
+        raise ApiError('图片不存在', 404)
+    return send_file(path, mimetype=_IMAGE_MIME.get(
+        name.rsplit('.', 1)[-1].lower(), 'application/octet-stream',
+    ))

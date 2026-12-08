@@ -401,3 +401,66 @@ def test_purge_document_removes_versions_and_files(
 
     assert db_session.get(Document, document['id']) is None
     assert not __import__('os').path.exists(path)
+
+
+def test_upload_image_and_read_with_signature(client, login, make_user):
+    """上传图片返回签名 URL，签名可读、篡改 403。"""
+    admin = make_user('imgapi', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    document = _document(client, headers, category['id'])
+
+    uploaded = client.post(
+        f"/api/documents/{document['id']}/images",
+        data={'file': (BytesIO(b'\x89PNG\r\n\x1a\n'), 'p.png')},
+        headers=headers, content_type='multipart/form-data',
+    )
+    assert uploaded.status_code == 201
+    url = uploaded.get_json()['image']['url']
+
+    ok = client.get(url)
+    assert ok.status_code == 200
+    assert ok.mimetype == 'image/png'
+
+    broken = client.get(url.replace('sig=', 'sig=0'))
+    assert broken.status_code == 403
+
+
+def test_resign_returns_urls_for_existing_images(client, login, make_user):
+    """批量换签返回所有图片。"""
+    admin = make_user('imgapi2', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    document = _document(client, headers, category['id'])
+    client.post(
+        f"/api/documents/{document['id']}/images",
+        data={'file': (BytesIO(b'png'), 'a.png')},
+        headers=headers, content_type='multipart/form-data',
+    )
+
+    resigned = client.post(
+        f"/api/documents/{document['id']}/images/sign", headers=headers,
+    )
+    assert resigned.status_code == 200
+    images = resigned.get_json()['images']
+    assert len(images) == 1
+    assert images[0]['url'].startswith('/api/documents/')
+
+
+def test_read_image_requires_valid_signature_not_jwt(client, login, make_user):
+    """图片读取只校验签名：无 JWT 可读，签名错误 403。"""
+    admin = make_user('imgapi3', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    document = _document(client, headers, category['id'])
+    uploaded = client.post(
+        f"/api/documents/{document['id']}/images",
+        data={'file': (BytesIO(b'png'), 'a.png')},
+        headers=headers, content_type='multipart/form-data',
+    )
+    url = uploaded.get_json()['image']['url']
+
+    # 不带任何 Authorization 头也能读（<img> 的真实行为）
+    assert client.get(url).status_code == 200
+    assert client.get(f"{url.split('?')[0]}?exp=1&sig=bad").status_code == 403
+    assert client.get(url.split('?')[0]).status_code == 403
