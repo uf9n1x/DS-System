@@ -1,16 +1,12 @@
 /**
- * 文档预览渲染：docx → 净化后的 HTML，pdf → canvas。
+ * 文档预览渲染：docx → 接近 Word 原排版的页面，pdf → canvas。
  *
  * 为什么不用 iframe（二期 B3）：浏览器不支持 docx 内嵌渲染，PDF 又依赖
  * 各浏览器自带的查看器（内嵌 WebView 里常常直接触发下载或空白）。
  */
 
-/** docx 允许保留的元素白名单（mammoth 输出的子集） */
-const ALLOWED_TAGS = new Set([
-  'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
-  'UL', 'OL', 'LI', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH',
-  'STRONG', 'EM', 'U', 'S', 'BR', 'HR', 'IMG', 'BLOCKQUOTE', 'CODE', 'PRE',
-])
+/** docx 预览上限：超过该体积直接提示下载 */
+export const DOCX_MAX_BYTES = 20 * 1024 * 1024
 
 /** PDF 预览上限 */
 export const PDF_MAX_BYTES = 20 * 1024 * 1024
@@ -38,66 +34,35 @@ export function isDocx(filename) {
 }
 
 /**
- * 净化 mammoth 产出的 HTML。
+ * 把 docx 渲染为接近 Word 原排版的 HTML。
  *
- * 文档内容来自用户上传，直接 v-html 会有 XSS 风险。这里用 DOM 白名单重建：
- * 只保留 ALLOWED_TAGS，属性只保留 img 的 data:image/ 地址。
+ * 为什么用 docx-preview：mammoth 只保留语义结构，字体/字号/颜色/对齐/分页
+ * 全部丢失。docx-preview 直接解析 OOXML 并按样式表渲染，视觉更接近原文件。
  *
- * @param {string} html mammoth 输出
- * @returns {string} 净化后的 HTML
+ * @param {Blob|ArrayBuffer} source 文件内容
+ * @param {HTMLElement} container 正文容器
+ * @param {HTMLElement|null} styleContainer 样式容器，隔离 docx 样式避免污染全局
+ * @returns {Promise<void>}
  */
-export function sanitizeDocxHtml(html) {
-  if (!html) return ''
-  const source = document.createElement('template')
-  source.innerHTML = html
-  const target = document.createElement('div')
-
-  const walk = (node, parent) => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      parent.appendChild(document.createTextNode(node.nodeValue))
-      return
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return
-
-    const tag = node.tagName
-    if (!ALLOWED_TAGS.has(tag)) {
-      // 丢弃标签本身但保留文字，避免"整段消失"
-      node.childNodes.forEach((child) => walk(child, parent))
-      return
-    }
-    const clean = document.createElement(tag)
-    if (tag === 'IMG') {
-      const src = node.getAttribute('src') || ''
-      if (!/^data:image\//i.test(src)) return
-      clean.setAttribute('src', src)
-      const alt = node.getAttribute('alt')
-      if (alt) clean.setAttribute('alt', alt)
-    }
-    parent.appendChild(clean)
-    node.childNodes.forEach((child) => walk(child, clean))
+export async function renderDocxTo(source, container, styleContainer = null) {
+  const size = typeof source?.size === 'number' ? source.size : 0
+  if (size > DOCX_MAX_BYTES) {
+    throw new Error('docx 文件超过 20MB，请下载后查看')
   }
-
-  source.content.childNodes.forEach((child) => walk(child, target))
-  return target.innerHTML
-}
-
-/**
- * 把 docx 二进制转成可安全渲染的 HTML。
- *
- * @param {ArrayBuffer|Blob} source 文件内容
- * @returns {Promise<{html: string, messages: string[]}>} 结果
- */
-export async function renderDocx(source) {
-  const { default: mammoth } = await import('mammoth')
-  const buffer = source instanceof Blob ? await source.arrayBuffer() : source
-  const result = await mammoth.convertToHtml({ arrayBuffer: buffer })
-  const messages = (result.messages || [])
-    .map((item) => item.message)
-    .filter(Boolean)
-  return {
-    html: sanitizeDocxHtml(result.value || ''),
-    messages,
-  }
+  const { renderAsync } = await import('docx-preview')
+  container.innerHTML = ''
+  await renderAsync(source, container, styleContainer, {
+    className: 'docx',
+    inWrapper: true,
+    breakPages: true,
+    renderHeaders: true,
+    renderFooters: true,
+    renderFootnotes: true,
+    renderEndnotes: true,
+    renderComments: false,
+    renderAltChunks: false,
+    useBase64URL: true,
+  })
 }
 
 /**

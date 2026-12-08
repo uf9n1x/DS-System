@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mammothConvert = vi.fn()
+const renderAsync = vi.fn()
 const getDocument = vi.fn()
 
-vi.mock('mammoth', () => ({
-  default: { convertToHtml: (...args) => mammothConvert(...args) },
+vi.mock('docx-preview', () => ({
+  renderAsync: (...args) => renderAsync(...args),
 }))
 
 vi.mock('pdfjs-dist', () => ({
@@ -19,17 +19,17 @@ vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({
 }))
 
 const {
+  DOCX_MAX_BYTES,
   PDF_MAX_BYTES,
   PDF_MAX_PAGES,
   isDocx,
   isPdf,
-  renderDocx,
+  renderDocxTo,
   renderPdf,
-  sanitizeDocxHtml,
 } = await import('../src/utils/preview.js')
 
 beforeEach(() => {
-  mammothConvert.mockReset()
+  renderAsync.mockReset()
   getDocument.mockReset()
 })
 
@@ -43,61 +43,45 @@ describe('格式判定', () => {
   })
 })
 
-describe('docx HTML 净化', () => {
-  it('保留白名单标签', () => {
-    const html = sanitizeDocxHtml('<h1>标题</h1><p>正文<strong>加粗</strong></p><table><tr><td>格</td></tr></table>')
-    expect(html).toContain('<h1>标题</h1>')
-    expect(html).toContain('<strong>加粗</strong>')
-    expect(html).toContain('<td>格</td>')
+describe('renderDocxTo', () => {
+  it('超过 20MB 直接拒绝，不调用渲染器', async () => {
+    const blob = { size: DOCX_MAX_BYTES + 1 }
+    await expect(
+      renderDocxTo(blob, document.createElement('div')),
+    ).rejects.toThrow('20MB')
+    expect(renderAsync).not.toHaveBeenCalled()
   })
 
-  it('剥离 script 与内联事件属性', () => {
-    const html = sanitizeDocxHtml('<div><script>alert(1)</script><p onclick="alert(2)">安全</p></div>')
-    expect(html).not.toContain('script')
-    expect(html).not.toContain('onclick')
-    expect(html).toContain('安全')
+  it('渲染到正文容器，样式写入独立样式容器', async () => {
+    renderAsync.mockResolvedValue(undefined)
+    const body = document.createElement('div')
+    const style = document.createElement('div')
+
+    await renderDocxTo(new Blob(['x']), body, style)
+
+    expect(renderAsync).toHaveBeenCalledTimes(1)
+    expect(renderAsync.mock.calls[0][1]).toBe(body)
+    expect(renderAsync.mock.calls[0][2]).toBe(style)
   })
 
-  it('丢弃非 data:image 的 img 地址', () => {
-    const html = sanitizeDocxHtml('<img src="javascript:alert(1)"><img src="data:image/png;base64,AAA">')
-    expect(html).not.toContain('javascript:')
-    expect(html).toContain('data:image/png;base64,AAA')
+  it('关闭 altChunks 与批注，避免内嵌 HTML 注入', async () => {
+    renderAsync.mockResolvedValue(undefined)
+    await renderDocxTo(new Blob(['x']), document.createElement('div'))
+
+    const options = renderAsync.mock.calls[0][3]
+    expect(options.renderAltChunks).toBe(false)
+    expect(options.renderComments).toBe(false)
+    expect(options.useBase64URL).toBe(true)
   })
 
-  it('剥离 style 与 class，避免覆盖站点样式', () => {
-    const html = sanitizeDocxHtml('<p style="color:red" class="x">文字</p>')
-    expect(html).toBe('<p>文字</p>')
-  })
+  it('渲染前清空容器，避免版本切换残留', async () => {
+    renderAsync.mockResolvedValue(undefined)
+    const body = document.createElement('div')
+    body.innerHTML = '<p>旧版本</p>'
 
-  it('丢弃未知标签但保留其文字', () => {
-    const html = sanitizeDocxHtml('<marquee>跑马灯</marquee>')
-    expect(html).toBe('跑马灯')
-  })
+    await renderDocxTo(new Blob(['x']), body)
 
-  it('空输入返回空串', () => {
-    expect(sanitizeDocxHtml('')).toBe('')
-    expect(sanitizeDocxHtml(null)).toBe('')
-  })
-})
-
-describe('renderDocx', () => {
-  it('返回净化后的 html 与警告信息', async () => {
-    mammothConvert.mockResolvedValue({
-      value: '<h1>报告</h1><script>x</script>',
-      messages: [{ message: 'unsupported style' }, { message: null }],
-    })
-
-    const result = await renderDocx(new ArrayBuffer(8))
-
-    expect(result.html).toContain('<h1>报告</h1>')
-    expect(result.html).not.toContain('script')
-    expect(result.messages).toEqual(['unsupported style'])
-  })
-
-  it('接受 Blob 输入', async () => {
-    mammothConvert.mockResolvedValue({ value: '<p>blob</p>', messages: [] })
-    const result = await renderDocx(new Blob(['x']))
-    expect(result.html).toContain('blob')
+    expect(body.innerHTML).toBe('')
   })
 })
 

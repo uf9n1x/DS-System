@@ -23,10 +23,10 @@
         </EmptyState>
       </div>
       <template v-else>
-        <p v-if="docxMessages.length" class="reader__note">
-          有 {{ docxMessages.length }} 处格式未完全保留
-        </p>
-        <article class="reader__docx-body" v-html="docxHtml" />
+        <div class="reader__docx-body">
+          <div ref="docxBody" class="reader__docx-pages" />
+          <div ref="docxStyle" class="reader__docx-style" aria-hidden="true" />
+        </div>
       </template>
     </div>
     <div v-else-if="isPdfPreview" class="reader__media reader__pdf">
@@ -76,7 +76,7 @@ import {
   PDF_MAX_PAGES,
   isDocx,
   isPdf,
-  renderDocx,
+  renderDocxTo,
   renderPdf,
 } from '../utils/preview'
 import { renderMarkdown } from '../utils/markdown'
@@ -106,8 +106,8 @@ const isTextPreview = computed(() => Boolean(
 ))
 const renderedMarkdown = computed(() => renderMarkdown(props.modelValue))
 
-const docxHtml = ref('')
-const docxMessages = ref([])
+const docxBody = ref(null)
+const docxStyle = ref(null)
 const docxError = ref('')
 const pdfContainer = ref(null)
 const pdfError = ref('')
@@ -129,8 +129,8 @@ async function releasePdf() {
 // 按当前版本渲染预览：docx 转 HTML，pdf 转 canvas
 async function renderPreview() {
   const token = ++renderToken
-  docxHtml.value = ''
-  docxMessages.value = []
+  if (docxBody.value) docxBody.value.innerHTML = ''
+  if (docxStyle.value) docxStyle.value.innerHTML = ''
   docxError.value = ''
   pdfError.value = ''
   pdfPageCount.value = 0
@@ -144,14 +144,9 @@ async function renderPreview() {
     if (token !== renderToken) return
 
     if (isDocxPreview.value) {
-      const result = await renderDocx(blob)
+      if (!docxBody.value) return
+      await renderDocxTo(blob, docxBody.value, docxStyle.value)
       if (token !== renderToken) return
-      docxMessages.value = result.messages
-      if (!result.html) {
-        docxError.value = '该文档没有可显示的文本内容，请下载查看'
-        return
-      }
-      docxHtml.value = result.html
       return
     }
     if (isPdfPreview.value) {
@@ -174,7 +169,9 @@ async function renderPreview() {
         ? message
         : '无法预览该 PDF，请下载后查看'
     } else if (isDocxPreview.value) {
-      docxError.value = '无法预览该文档，请下载后查看'
+      docxError.value = message.includes('20MB')
+        ? message
+        : '无法预览该文档，请下载后查看'
     }
   }
 }
@@ -202,6 +199,8 @@ onBeforeUnmount(() => {
   renderToken += 1
   dirtyGuard.unregister()
   releasePdf()
+  if (docxBody.value) docxBody.value.innerHTML = ''
+  if (docxStyle.value) docxStyle.value.innerHTML = ''
 })
 
 // 进入编辑
@@ -324,6 +323,27 @@ watch(draft, (value) => {
   display: block;
   padding: 40px;
   overflow: auto;
+}
+
+.reader__docx-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.reader__docx-style {
+  display: none;
+}
+
+.reader__docx-body :deep(.docx-wrapper) {
+  background: transparent;
+  padding: 0;
+}
+
+.reader__docx-body :deep(.docx-wrapper > section.docx) {
+  margin: 0 auto var(--space-4);
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08);
 }
 
 .reader__docx-body {
@@ -592,6 +612,10 @@ watch(draft, (value) => {
 }
 
 @media (max-width: 767px) {
+  .reader__docx-body :deep(.docx-wrapper > section.docx) {
+    padding: 24px 16px !important;
+  }
+
   .reader__head {
     padding: 10px 16px;
   }

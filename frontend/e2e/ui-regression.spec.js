@@ -634,7 +634,6 @@ sys.stdout.buffer.write(buf.getvalue())
     const body = page.locator('.reader__docx-body')
     await expect(body).toBeVisible()
     await expect(body).toContainText('B3 预览验证标题')
-    await expect(body.locator('h1')).toHaveText('B3 预览验证标题')
     await expect(body.locator('table')).toHaveCount(1)
     // 净化断言：文档里的 <script> 不得变成真实脚本
     expect(await page.evaluate(() => window.__pwned)).toBeUndefined()
