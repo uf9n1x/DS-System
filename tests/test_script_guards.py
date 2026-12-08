@@ -226,6 +226,31 @@ def test_e2e_cleanup_refuses_business_upload_folder(monkeypatch):
         e2e_cleanup._purge_nodes([_Node()])
 
 
+def test_e2e_cleanup_refuses_business_upload_subfolder(monkeypatch):
+    """业务 uploads 的子目录同样拒绝，防止换名后仍写进业务上传树。"""
+    import os
+
+    from backend.scripts import e2e_cleanup
+
+    business = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        'backend',
+        'uploads',
+    )
+    monkeypatch.setattr(
+        e2e_cleanup, 'get_upload_folder',
+        lambda: os.path.join(business, 'e2e_subdir'),
+    )
+
+    class _Node:
+        """占位节点：若护栏失效，后续属性访问会立刻暴露问题。"""
+
+        id = 1
+
+    with pytest.raises(UnsafeDatabaseError):
+        e2e_cleanup._purge_nodes([_Node()])
+
+
 def test_demo_server_refuses_business_db_without_creating_app(monkeypatch):
     """演示启动器指向业务库时必须拒绝，且不创建应用、不建立连接。"""
     from backend.scripts import demo_server

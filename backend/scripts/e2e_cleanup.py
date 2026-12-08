@@ -86,7 +86,17 @@ def _assert_e2e_upload_folder():
         os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                      'uploads')
     )
-    if upload_folder == business_folder:
+    # 既拒绝完全相等，也拒绝业务 uploads 的子目录：
+    # 后者同样会写进业务上传树，清理时仍可能误删真实文件。
+    try:
+        inside_business = (
+            upload_folder == business_folder
+            or os.path.commonpath([upload_folder, business_folder]) == business_folder
+        )
+    except ValueError:
+        # 不同盘符时 commonpath 会抛错，此时必然不在业务目录内
+        inside_business = False
+    if inside_business:
         raise UnsafeDatabaseError(
             'E2E 清理拒绝使用业务上传目录 backend/uploads；'
             '请设置 E2E_UPLOAD_FOLDER 指向独立目录。'

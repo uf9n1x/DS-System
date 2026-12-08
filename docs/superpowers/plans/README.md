@@ -88,7 +88,7 @@
 
 - 状态：**已执行并验收**（2026-12-08），Task1–Task6 全部完成
 - 范围：docx 高保真预览、Markdown 所见即所得编辑、Markdown 插图（独立存储 + 签名 URL）
-- 结果：pytest **481 passed**、前端 Vitest **128 passed / 24 files**、E2E **54 passed / 0 skipped**、
+- 结果：pytest **484 passed**、前端 Vitest **128 passed / 24 files**、E2E **54 passed / 0 skipped**、
   `npm run test:contrast` 通过、`npm run build` 通过
 - 上传与业务库：测试侧 E2E 库清理后为空、无新增 E2E 残留；验收期间检测到用户并发手工操作，
   业务库 nodes 由 13 变为 14、`backend/uploads` 由 1750 变为 1756（审计日志可查，未删除用户数据）

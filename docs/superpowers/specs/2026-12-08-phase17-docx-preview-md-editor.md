@@ -148,7 +148,7 @@ Markdown 目前用 `<textarea>` 编辑，编辑态看不到排版效果，与"�
 
 | 项目 | 结果 |
 | --- | --- |
-| 后端 pytest | **481 passed**（串行，0 failed） |
+| 后端 pytest | **484 passed**（串行，0 failed） |
 | 前端 Vitest | **128 passed / 24 files** |
 | E2E 全量 | **54 passed / 0 skipped**（`--workers=1`） |
 | 对比度 | `npm run test:contrast` 通过；正文 15.39:1、次级 6.97:1、徽章 7.47:1 |

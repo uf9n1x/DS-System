@@ -48,6 +48,7 @@
         ref="mdEditor"
         v-model="draft"
         :document-id="document?.id"
+        :version-id="versionId || version?.id"
       />
       <textarea
         v-else-if="editing"
@@ -142,6 +143,7 @@ const MarkdownEditor = defineAsyncComponent({
 const props = defineProps({
   document: { type: Object, default: null },
   version: { type: Object, default: null },
+  versionId: { type: [String, Number], default: '' },
   modelValue: { type: String, default: '' },
   previewUrl: { type: String, default: '' },
 })
