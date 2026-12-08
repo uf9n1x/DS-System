@@ -83,6 +83,50 @@ describe('renderDocxTo', () => {
 
     expect(body.innerHTML).toBe('')
   })
+
+  it('渲染失败时错误向上传播，且容器不残留半成品', async () => {
+    renderAsync.mockRejectedValue(new Error('broken docx'))
+    const body = document.createElement('div')
+    body.innerHTML = '<p>旧版本</p>'
+
+    await expect(renderDocxTo(new Blob(['x']), body)).rejects.toThrow('broken docx')
+
+    expect(body.innerHTML).toBe('')
+  })
+
+  it('ArrayBuffer 无 size 字段时不会被误判超限', async () => {
+    renderAsync.mockResolvedValue(undefined)
+    const body = document.createElement('div')
+
+    await renderDocxTo(new ArrayBuffer(16), body)
+
+    expect(renderAsync).toHaveBeenCalledTimes(1)
+    expect(renderAsync.mock.calls[0][0]).toBeInstanceOf(ArrayBuffer)
+  })
+
+  it('渲染前清空样式容器，避免版本切换残留旧样式', async () => {
+    renderAsync.mockResolvedValue(undefined)
+    const body = document.createElement('div')
+    const style = document.createElement('div')
+    style.innerHTML = '<style>.old{color:red}</style>'
+
+    await renderDocxTo(new Blob(['x']), body, style)
+
+    expect(style.innerHTML).toBe('')
+  })
+
+  it('开启分页、页眉页脚脚注等关键排版选项', async () => {
+    renderAsync.mockResolvedValue(undefined)
+    await renderDocxTo(new Blob(['x']), document.createElement('div'))
+
+    const options = renderAsync.mock.calls[0][3]
+    expect(options.className).toBe('docx')
+    expect(options.inWrapper).toBe(true)
+    expect(options.breakPages).toBe(true)
+    expect(options.renderHeaders).toBe(true)
+    expect(options.renderFooters).toBe(true)
+    expect(options.renderFootnotes).toBe(true)
+  })
 })
 
 describe('renderPdf', () => {

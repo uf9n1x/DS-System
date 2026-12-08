@@ -51,6 +51,7 @@ export async function renderDocxTo(source, container, styleContainer = null) {
   }
   const { renderAsync } = await import('docx-preview')
   container.innerHTML = ''
+  if (styleContainer) styleContainer.innerHTML = ''
   await renderAsync(source, container, styleContainer, {
     className: 'docx',
     inWrapper: true,
