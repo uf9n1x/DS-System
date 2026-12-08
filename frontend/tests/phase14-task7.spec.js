@@ -225,6 +225,9 @@ describe('P14-07 DocumentReader 只读预览', () => {
     })
 
     await wrapper.get('[data-action="edit"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-test="md-editor"]').exists()).toBe(true)
+    })
     expect(wrapper.find('textarea').exists()).toBe(false)
     const instance = vditorInstances.at(-1)
     expect(instance.value).toBe('# 标题\n\n旧正文')

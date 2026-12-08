@@ -18,6 +18,8 @@ const state = {
   tableName: '',
   documentId: null,
   documentName: '',
+  mdDocumentId: null,
+  mdDocumentName: '',
   userId: null,
 }
 
@@ -55,6 +57,7 @@ test.beforeAll(async ({ request }) => {
   state.requestRootName = `E2E申请根-${suffix}`
   state.tableName = `E2E表-${suffix}`
   state.documentName = `E2E文档-${suffix}`
+  state.mdDocumentName = `E2E Markdown 文档-${suffix}`
 
   const root = await request.post('/api/nodes', {
     headers,
@@ -121,14 +124,29 @@ test.beforeAll(async ({ request }) => {
       parent_id: String(state.rootId),
       title: state.documentName,
       file: {
-        name: 'e2e.md',
-        mimeType: 'text/markdown',
+        name: 'e2e.txt',
+        mimeType: 'text/plain',
         buffer: Buffer.from('E2E 文档正文'),
       },
     },
   })
   expect(document.ok()).toBeTruthy()
   state.documentId = (await document.json()).document.id
+
+  const mdDocument = await request.post('/api/documents', {
+    headers,
+    multipart: {
+      parent_id: String(state.rootId),
+      title: state.mdDocumentName,
+      file: {
+        name: 'e2e.md',
+        mimeType: 'text/markdown',
+        buffer: Buffer.from('# E2E Markdown 正文'),
+      },
+    },
+  })
+  expect(mdDocument.ok()).toBeTruthy()
+  state.mdDocumentId = (await mdDocument.json()).document.id
 
   const user = await request.post('/api/admin/users', {
     headers,
@@ -199,9 +217,7 @@ test('文档详情可打开', async ({ page }) => {
   await expect(page.getByRole('heading', { name: state.documentName })).toBeVisible()
   await expect(page.getByText(/E2E 文档正文/).first()).toBeVisible()
   await page.getByRole('button', { name: '编辑' }).click()
-  await expect(
-    page.locator('[data-test="md-editor"] [contenteditable="true"][aria-label="正文"]'),
-  ).toContainText(/E2E 文档正文/)
+  await expect(page.locator('textarea[aria-label="正文"]')).toHaveValue(/E2E 文档正文/)
 })
 
 test('文档可编辑保存并生成新版本', async ({ page }) => {
@@ -210,14 +226,29 @@ test('文档可编辑保存并生成新版本', async ({ page }) => {
   await expect(page.getByText('v1').first()).toBeVisible()
 
   await page.getByRole('button', { name: '编辑' }).click()
-  const editor = page.locator(
-    '[data-test="md-editor"] [contenteditable="true"][aria-label="正文"]',
-  )
-  await typeIntoEditor(editor, 'E2E 文档正文（已编辑）')
+  const editor = page.locator('textarea[aria-label="正文"]')
+  await editor.fill('E2E 文档正文（已编辑）')
   await page.getByRole('button', { name: '保存' }).click()
 
   await expect(page.getByText('v2').first()).toBeVisible()
   await expect(page.getByText('E2E 文档正文（已编辑）')).toBeVisible()
+})
+
+test('Markdown 文档可编辑保存并生成新版本', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto(`/document/${state.mdDocumentId}`)
+  await expect(page.getByText('v1').first()).toBeVisible()
+
+  await page.getByRole('button', { name: '编辑' }).click()
+  const editor = page.locator(
+    '[data-test="md-editor"] [contenteditable="true"][aria-label="正文"]',
+  )
+  await expect(editor).toContainText(/E2E Markdown 正文/)
+  await typeIntoEditor(editor, 'E2E Markdown 正文（已编辑）')
+  await page.getByRole('button', { name: '保存' }).click()
+
+  await expect(page.getByText('v2').first()).toBeVisible()
+  await expect(page.getByText('E2E Markdown 正文（已编辑）')).toBeVisible()
 })
 
 test('文档下载走带鉴权的 Blob 请求', async ({ page }) => {

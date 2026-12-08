@@ -84,6 +84,9 @@ describe('dirty guard', () => {
     useUiStore().confirm = confirm
 
     await wrapper.get('[data-action="edit"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-test="md-editor"]').exists()).toBe(true)
+    })
     const instance = vditorInstances.at(-1)
     instance.triggerAfter()
     instance.value = '未保存草稿'

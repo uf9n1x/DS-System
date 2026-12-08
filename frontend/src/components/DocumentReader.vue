@@ -74,10 +74,11 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import {
+  computed, defineAsyncComponent, h, onBeforeUnmount, ref, watch,
+} from 'vue'
 import { useUiStore } from '../store/ui'
 import EmptyState from './EmptyState.vue'
-import MarkdownEditor from './MarkdownEditor.vue'
 import { DIRTY_MESSAGE, useDirtyGuard } from '../utils/dirty'
 import {
   PDF_MAX_PAGES,
@@ -87,6 +88,43 @@ import {
   renderPdf,
 } from '../utils/preview'
 import { renderMarkdown } from '../utils/markdown'
+
+// Markdown 编辑器只在进入编辑态时按需加载，避免 Vditor 主包与样式进入首屏
+const MarkdownEditor = defineAsyncComponent({
+  loader: () => import('./MarkdownEditor.vue'),
+  delay: 0,
+  loadingComponent: {
+    name: 'MarkdownEditorLoading',
+    render: () => h('div', {
+      class: 'reader__editor-loading',
+      'aria-hidden': 'true',
+    }),
+  },
+  errorComponent: {
+    name: 'MarkdownEditorError',
+    render: () => h('div', {
+      class: 'reader__editor-loading',
+      'aria-hidden': 'true',
+    }),
+  },
+  /**
+   * 编辑器 chunk 加载失败时自动重试一次，仍失败则展示空占位；
+   * 用户取消后重新进入编辑会重新挂载组件，从而再次尝试加载。
+   *
+   * @param {Error} error 加载异常
+   * @param {Function} retry 重试函数
+   * @param {Function} fail 标记失败函数
+   * @param {number} attempts 已尝试次数
+   * @returns {void}
+   */
+  onError(error, retry, fail, attempts) {
+    if (attempts <= 1) {
+      retry()
+    } else {
+      fail()
+    }
+  },
+})
 
 // 文档阅读器：图片、PDF/DOCX 内嵌预览与 txt/md 阅读编辑切换
 const props = defineProps({
@@ -483,6 +521,12 @@ watch(draft, (value) => {
 .reader__text > .reader__prose,
 .reader__text > .md-editor {
   flex: 1;
+}
+
+.reader__editor-loading {
+  flex: 1;
+  min-height: 460px;
+  background: var(--paper-raised);
 }
 
 .reader__prose {

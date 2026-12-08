@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import DocumentReader from '../src/components/DocumentReader.vue'
 import VersionTimeline from '../src/components/VersionTimeline.vue'
+import { isAnyDirty } from '../src/utils/dirty'
 
 const renderAsync = vi.fn()
 const { vditorInstances } = vi.hoisted(() => ({ vditorInstances: [] }))
@@ -72,6 +73,25 @@ function typeInEditor(instance, value) {
   instance.options.input(value)
 }
 
+/**
+ * 进入编辑态并等待按需加载的 Markdown 编辑器挂载完成。
+ *
+ * @param {object} wrapper DocumentReader 包装器
+ * @param {object} [options] 进入选项
+ * @param {boolean} [options.markdown] 是否等待 Markdown 编辑器挂载
+ * @returns {Promise<void>}
+ */
+async function enterEdit(wrapper, { markdown = true } = {}) {
+  await wrapper.get('[data-action="edit"]').trigger('click')
+  if (!markdown) {
+    await flushPromises()
+    return
+  }
+  await vi.waitFor(() => {
+    expect(wrapper.find('[data-test="md-editor"]').exists()).toBe(true)
+  })
+}
+
 beforeEach(() => {
   renderAsync.mockReset()
   vditorInstances.length = 0
@@ -99,7 +119,7 @@ describe('document components', () => {
     expect(wrapper.text()).toContain('第一版正文')
     expect(wrapper.find('textarea').exists()).toBe(false)
 
-    await wrapper.get('[data-action="edit"]').trigger('click')
+    await enterEdit(wrapper)
     expect(wrapper.find('textarea').exists()).toBe(false)
     const editor = wrapper.get('[data-test="md-editor"]')
     expect(editor.exists()).toBe(true)
@@ -122,7 +142,7 @@ describe('document components', () => {
       },
     })
 
-    await wrapper.get('[data-action="edit"]').trigger('click')
+    await enterEdit(wrapper)
     const instance = latestEditor()
     instance.triggerAfter()
     // 模拟输入法组合尚未结束：Vditor 内部值已更新，但 input 回调没有同步 draft
@@ -143,13 +163,62 @@ describe('document components', () => {
       },
     })
 
-    await wrapper.get('[data-action="edit"]').trigger('click')
+    await enterEdit(wrapper)
     const instance = latestEditor()
     instance.triggerAfter()
     instance.value = '输入后立即离开'
-    await wrapper.get('.reader__text').trigger('input')
+    const editable = wrapper.get('[data-test="md-editor"] [contenteditable="true"]')
+    editable.element.dispatchEvent(new Event('input', { bubbles: true }))
+    await wrapper.vm.$nextTick()
 
     expect(wrapper.get('.reader__count').text()).toBe('7 字')
+  })
+
+  it('编辑器实时值为空串时保存空内容而不是回落到旧草稿', async () => {
+    const wrapper = mount(DocumentReader, {
+      props: {
+        document: { can_preview: true, can_edit_text: true },
+        version: { id: 10, filename: '空文档.md' },
+        modelValue: '旧正文',
+      },
+    })
+
+    await enterEdit(wrapper)
+    const instance = latestEditor()
+    instance.triggerAfter()
+    instance.value = ''
+
+    await wrapper.get('[data-action="save"]').trigger('click')
+
+    expect(wrapper.emitted('save')[0]).toEqual([''])
+    expect(wrapper.emitted('update:modelValue')[0]).toEqual([''])
+  })
+
+  it('修改后恢复原正文会清除脏标记', async () => {
+    const wrapper = mount(DocumentReader, {
+      props: {
+        document: { can_preview: true, can_edit_text: true },
+        version: { id: 11, filename: '恢复.md' },
+        modelValue: '原始正文',
+      },
+    })
+
+    await enterEdit(wrapper)
+    const instance = latestEditor()
+    instance.triggerAfter()
+    const editable = wrapper.get('[data-test="md-editor"] [contenteditable="true"]')
+
+    instance.value = '临时修改'
+    editable.element.dispatchEvent(new Event('input', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(isAnyDirty()).toBe(true)
+
+    instance.value = '原始正文'
+    editable.element.dispatchEvent(new Event('input', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(isAnyDirty()).toBe(false)
+
+    wrapper.unmount()
   })
 
   it('txt 编辑态仍使用 textarea 且保存回落到 draft', async () => {
@@ -161,7 +230,7 @@ describe('document components', () => {
       },
     })
 
-    await wrapper.get('[data-action="edit"]').trigger('click')
+    await enterEdit(wrapper, { markdown: false })
     expect(wrapper.find('[data-test="md-editor"]').exists()).toBe(false)
     const textarea = wrapper.get('textarea[aria-label="正文"]')
     await textarea.setValue('第二行')
@@ -193,7 +262,7 @@ describe('document components', () => {
       },
     })
 
-    await wrapper.get('[data-action="edit"]').trigger('click')
+    await enterEdit(wrapper)
     const first = latestEditor()
     first.triggerAfter()
     typeInEditor(first, '未保存草稿')
@@ -202,7 +271,7 @@ describe('document components', () => {
     await wrapper.get('[data-action="edit"]').trigger('click')
     expect(wrapper.find('[data-test="md-editor"]').exists()).toBe(false)
 
-    await wrapper.get('[data-action="edit"]').trigger('click')
+    await enterEdit(wrapper)
     expect(latestEditor().value).toBe('原始正文')
   })
 
@@ -215,7 +284,7 @@ describe('document components', () => {
       },
     })
 
-    await wrapper.get('[data-action="edit"]').trigger('click')
+    await enterEdit(wrapper)
     const first = latestEditor()
     first.triggerAfter()
     typeInEditor(first, '第一版草稿')
@@ -227,7 +296,7 @@ describe('document components', () => {
     })
     expect(wrapper.find('[data-test="md-editor"]').exists()).toBe(false)
 
-    await wrapper.get('[data-action="edit"]').trigger('click')
+    await enterEdit(wrapper)
     expect(latestEditor().value).toBe('第二版')
   })
 
