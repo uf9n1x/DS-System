@@ -78,6 +78,31 @@ def test_deploy_readme_documents_ops_runbook():
     assert 'AUDIT_RETENTION_DAYS' in text
 
 
+def test_deploy_docs_cover_docker_and_offline():
+    """部署文档必须覆盖 Docker 一键部署与内网断网部署。"""
+    root_text = _read('deploy/README.md')
+    docker_text = _read('deploy/docker/README.md')
+    windows_text = _read('deploy/windows.md')
+    linux_text = _read('deploy/linux.md')
+
+    assert 'docker' in root_text.lower()
+    assert '内网断网部署' in root_text
+
+    assert 'docker save' in docker_text
+    assert 'docker load' in docker_text
+    assert 'docker-compose.offline.yml' in docker_text
+    assert '--no-build' in docker_text
+    assert '断网部署' in docker_text
+
+    assert '内网断网部署' in windows_text
+    assert 'uv pip download' in windows_text
+    assert '--no-index' in windows_text
+
+    assert '内网断网部署' in linux_text
+    assert 'apt-get install --download-only' in linux_text
+    assert '--no-index' in linux_text
+
+
 def test_no_hardcoded_credentials_in_drill_script():
     """演练脚本不得内置真实密码（只允许参数默认值占位）。"""
     text = _read('deploy/drill_restore.ps1')

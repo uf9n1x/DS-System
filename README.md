@@ -255,8 +255,23 @@ npm run test:e2e
 完整手册：
 
 - 部署总览：`deploy/README.md`
+- Docker 一键部署（推荐）：`deploy/docker/README.md`
 - Windows：`deploy/windows.md`
 - Linux：`deploy/linux.md`
+
+最小 Docker 流程（Linux 服务器）：
+
+```bash
+cd frontend && npm ci && npm run build && cd ..
+cd deploy/docker
+cp .env.example .env      # 修改密码与密钥
+docker compose up -d --build
+curl -fsS http://127.0.0.1:5010/api/auth/health
+```
+
+内网断网环境：先在联网机器构建镜像并 `docker save`，到服务器 `docker load` 后
+用 `docker compose -f docker-compose.yml -f docker-compose.offline.yml up -d --no-build`
+启动。完整步骤见 `deploy/docker/README.md` 的「断网部署」章节。
 
 最小生产流程（Windows）：
 

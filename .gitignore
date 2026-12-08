@@ -170,6 +170,10 @@ backend/uploads_demo_test/
 # 数据库备份与旧库导出（含真实业务数据，禁止入库）
 backups/
 deploy/.stage/
+deploy/docker/uploads/
+deploy/docker/backups/
+deploy/docker/logs/
+deploy/docker/init/*.sql
 
 # 运行期日志目录
 logs/

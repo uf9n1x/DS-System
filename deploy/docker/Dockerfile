@@ -20,6 +20,11 @@ RUN pip install --no-cache-dir -r requirements.txt cryptography
 
 COPY . .
 
+RUN test -f frontend/dist/index.html || ( \
+        echo "缺少 frontend/dist/index.html：请先在 frontend 目录执行 npm ci && npm run build" >&2; \
+        exit 1; \
+    )
+
 RUN mkdir -p /data/uploads /app/backups /app/logs
 
 EXPOSE 5010

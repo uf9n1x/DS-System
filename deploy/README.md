@@ -1,11 +1,42 @@
 # DS-System 部署与运维总览
 
-本目录是部署入口。Windows 与 Linux 的逐步命令分别在：
+本目录是部署入口，按场景选择：
 
-- Windows：`deploy/windows.md`
-- Linux：`deploy/linux.md`
+| 场景 | 文档 | 适用 |
+| --- | --- | --- |
+| Docker 一键部署 | `deploy/docker/README.md` | 推荐；演示、试用、快速上线 |
+| Windows 原生部署 | `deploy/windows.md` | 已有 Windows 服务器与 MySQL |
+| Linux 原生部署 | `deploy/linux.md` | systemd + Nginx + 本机 MySQL |
+| 内网断网环境 | 三份文档的「离线 / 断网部署」章节 | 服务器不能访问外网 |
+
+## 零、三种部署方式怎么选
+
+| 方式 | 优点 | 代价 | 建议 |
+| --- | --- | --- | --- |
+| Docker Compose | 免配 Python/Node/MySQL 环境，一条命令启动，环境一致 | 需要 Docker；镜像需随包分发 | 首选，尤其演示与试用 |
+| Windows 原生 | 不依赖 Docker；贴近传统 Windows 运维 | 需装 Python/Node/MySQL/nssm | 服务器已有 MySQL 且运维熟悉 Windows |
+| Linux 原生 | 资源占用低，systemd 托管，Nginx 灵活 | 组件多，升级需重建前端 | 长期生产、有 Linux 运维 |
+
+三种方式共用同一套数据库结构与备份格式，后续可迁移。
 
 ## 一、部署形态
+
+Docker 方式：
+
+```text
+浏览器
+  │  http://服务器IP:5010
+  ▼
+Docker: ds-system-demo-app（waitress + Flask + frontend/dist）
+  ├── /data/uploads     → 宿主机 deploy/docker/uploads
+  ├── /app/backups      → 宿主机 deploy/docker/backups
+  └── /app/logs         → 宿主机 deploy/docker/logs
+        │
+        ▼
+Docker: ds-system-demo-mysql（仅容器网络，不占宿主机 3306）
+```
+
+原生方式：
 
 ```text
 浏览器
@@ -67,6 +98,9 @@ openssl rand -hex 32
 
 ## 四、首次初始化（通用）
 
+> Docker 方式不需要手工建库、装依赖、跑 `init_db`：容器首次启动会自动建库并执行
+> `deploy/docker/init/*.sql`。下面的步骤仅用于 Windows / Linux 原生部署。
+
 ```bash
 # 1. 建库（MySQL）
 CREATE DATABASE ds_system DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -84,6 +118,32 @@ cd frontend && npm ci && npm run build && cd ..
 
 初始化后访问 `/api/auth/health`，`status` 应为 `healthy`。
 首次部署尚无备份时 `backup_age` 会是 `warn:`，不会让服务降级。
+
+## 四之二、内网断网部署总览
+
+断网环境的核心原则：**联网机器准备、离线服务器只导入**。
+
+| 方式 | 联网机器准备 | 离线服务器导入 |
+| --- | --- | --- |
+| Docker | 构建前端、`docker build`、`docker pull mysql:8.0`、`docker save` | `docker load`、`up -d --no-build` |
+| Windows 原生 | 下载 Python/Node/MySQL/nssm/uv 安装包，`npm ci && npm run build`，`uv pip download` 依赖 | 离线安装组件、`uv pip install --no-index`、启动 nssm 服务 |
+| Linux 原生 | 下载 `.deb`/`.rpm` 与 Node/Python 离线包，构建前端与 wheel 包 | `dpkg -i`/`rpm -i`、`uv pip install --no-index`、systemd 启动 |
+
+详细命令见：
+
+- Docker：`deploy/docker/README.md` 的「3. 断网部署（离线镜像）」
+- Windows：`deploy/windows.md` 的「15. 内网断网部署」
+- Linux：`deploy/linux.md` 的「15. 内网断网部署」
+
+通用检查清单：
+
+- [ ] 联网机器与离线服务器的 CPU 架构一致（常见 `linux/amd64`）
+- [ ] 前端 `frontend/dist` 已在联网机器构建
+- [ ] Python 依赖已离线下载（含 `cryptography`）
+- [ ] MySQL 8 安装包/镜像与目标系统匹配
+- [ ] 离线包包含 `.env.example`、部署脚本与备份脚本
+- [ ] 离线服务器时间、时区、磁盘空间已确认
+- [ ] 导入后健康检查 `status=healthy`
 
 ## 五、定时任务与备份
 

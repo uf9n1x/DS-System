@@ -1,0 +1,9 @@
+# 断网环境覆盖文件：禁止 Compose 尝试联网拉取镜像。
+# 用法：docker compose -f docker-compose.yml -f docker-compose.offline.yml up -d --no-build
+
+services:
+  mysql:
+    pull_policy: never
+
+  app:
+    pull_policy: never

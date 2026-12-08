@@ -5,8 +5,10 @@
 | 目标 | 文档 |
 | --- | --- |
 | 了解项目、快速启动 | `README.md` |
+| Docker 一键部署 | `deploy/docker/README.md` |
 | 部署到 Windows | `deploy/windows.md` |
 | 部署到 Linux | `deploy/linux.md` |
+| 内网断网部署 | `deploy/README.md` 的「内网断网部署总览」及各手册离线章节 |
 | 给客户讲解 / 现场演示 | `docs/guides/DS-System-客户讲解.md` |
 | 查规格与边界 | `docs/superpowers/specs/` |
 | 查分阶段实施与验收 | `docs/superpowers/plans/` |

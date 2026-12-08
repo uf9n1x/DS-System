@@ -396,3 +396,226 @@ sudo restorecon -Rv /var/lib/ds-system/uploads
 | MySQL 8 认证失败 | `uv pip install cryptography`；确认账号 host 为 `127.0.0.1` |
 | SELinux 拒绝反代 | `setsebool -P httpd_can_network_connect 1` |
 | 时间不对 | `timedatectl set-timezone Asia/Shanghai` |
+
+## 15. 内网断网部署
+
+适用于服务器完全不能访问外网、只能通过内网文件服务器或 U 盘拷贝包的场景。
+核心原则：**联网机器准备系统包、Python wheel、前端构建产物，断网服务器只导入**。
+
+### 15.1 两种离线策略
+
+| 策略 | 适用 | 说明 |
+| --- | --- | --- |
+| Docker 离线镜像 | 推荐 | 只需 `docker load`，不装 Python/Node/MySQL |
+| 原生离线包 | 已有 MySQL 或必须 systemd | 需要准备 `.deb`/`.rpm` 与 wheel |
+
+Docker 方式见 `deploy/docker/README.md` 的「3. 断网部署（离线镜像）」。
+本节只讲原生方式。
+
+### 15.2 联网机器准备
+
+联网机器要求与目标服务器**同发行版、同版本、同架构**（例如都是 Ubuntu 24.04 amd64）。
+
+```bash
+# 1. 构建前端
+cd DS-System/frontend
+npm ci
+npm run build
+cd ..
+test -f frontend/dist/index.html && echo "前端构建完成"
+
+# 2. 下载 Python wheel（目标 Python 3.11）
+uv venv --python 3.11
+mkdir -p wheels
+uv pip download -r requirements.txt -d wheels
+uv pip download cryptography -d wheels
+uv pip freeze > wheels/requirements-frozen.txt
+```
+
+> 若目标服务器是 ARM64，必须在同架构机器上下载 wheel，或使用
+> `uv pip download --python-platform aarch64-unknown-linux-gnu`。
+
+### 15.3 下载系统离线包（Ubuntu / Debian）
+
+推荐用 `apt-get download` 只下载不安装，再用 `dpkg -i` 安装：
+
+```bash
+mkdir -p debs
+cd debs
+
+# 基础依赖
+apt-get download \
+  git unzip curl ca-certificates \
+  nginx mysql-server \
+  build-essential libffi-dev libssl-dev \
+  python3.11 python3.11-venv python3.11-dev
+
+# 下载依赖树（关键：否则 dpkg 会缺依赖）
+sudo apt-get install --download-only -y \
+  git unzip curl ca-certificates nginx mysql-server \
+  build-essential libffi-dev libssl-dev \
+  python3.11 python3.11-venv python3.11-dev
+sudo cp /var/cache/apt/archives/*.deb .
+```
+
+Node.js 只在联网机器构建前端用，**断网服务器不需要 Node.js**。
+
+### 15.4 打包离线部署包
+
+```bash
+cd DS-System
+tar -czf /tmp/ds-system-offline.tar.gz \
+  --exclude=.git \
+  --exclude=.venv \
+  --exclude=node_modules \
+  --exclude=frontend/node_modules \
+  --exclude=backend/uploads \
+  --exclude=backups \
+  --exclude=logs \
+  .
+
+cd /tmp
+tar -czf ds-system-debs.tar.gz -C /path/to/debs .
+```
+
+最终需要拷贝到服务器的文件：
+
+```text
+ds-system-offline.tar.gz    # 代码 + frontend/dist
+wheels/                     # Python wheel（可并入离线包）
+ds-system-debs.tar.gz       # 系统包
+```
+
+### 15.5 断网服务器：安装系统包
+
+```bash
+sudo mkdir -p /tmp/ds-debs
+sudo tar -xzf /home/youhebuke/ds-system-debs.tar.gz -C /tmp/ds-debs
+sudo dpkg -i /tmp/ds-debs/*.deb || sudo apt-get -f install -y
+```
+
+如果 `apt-get -f install` 仍要联网，说明依赖没下载全；回到 15.3 补下载。
+
+验证：
+
+```bash
+python3.11 --version
+mysql --version
+nginx -v
+```
+
+### 15.6 断网服务器：部署代码与依赖
+
+```bash
+sudo mkdir -p /opt/ds-system
+sudo tar -xzf /home/youhebuke/ds-system-offline.tar.gz \
+  -C /opt/ds-system --strip-components=1
+sudo useradd --system --home /opt/ds-system --shell /usr/sbin/nologin dssystem || true
+sudo chown -R dssystem:dssystem /opt/ds-system
+```
+
+创建虚拟环境并离线安装：
+
+```bash
+cd /opt/ds-system
+sudo -u dssystem HOME=/opt/ds-system uv venv --python 3.11 --offline
+sudo -u dssystem HOME=/opt/ds-system \
+  uv pip install --no-index --find-links /path/to/wheels -r requirements.txt
+sudo -u dssystem HOME=/opt/ds-system \
+  uv pip install --no-index --find-links /path/to/wheels cryptography
+```
+
+验证：
+
+```bash
+sudo -u dssystem /opt/ds-system/.venv/bin/python \
+  -c "import flask, pymysql, pandas, docx, pdfplumber; print('依赖 OK')"
+```
+
+### 15.7 断网服务器：MySQL 与配置
+
+```bash
+sudo systemctl enable --now mysql
+sudo mysql
+```
+
+```sql
+CREATE DATABASE ds_system DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE ds_data   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ds_app'@'127.0.0.1' IDENTIFIED BY '替换为强密码';
+GRANT ALL PRIVILEGES ON ds_system.* TO 'ds_app'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON ds_data.*   TO 'ds_app'@'127.0.0.1';
+FLUSH PRIVILEGES;
+```
+
+```bash
+sudo mkdir -p /var/lib/ds-system/uploads /opt/ds-system/backups /opt/ds-system/logs
+sudo chown -R dssystem:dssystem /var/lib/ds-system /opt/ds-system/backups /opt/ds-system/logs
+sudo cp /opt/ds-system/deploy/linux/ds-system.env.example /opt/ds-system/.env
+sudo chmod 640 /opt/ds-system/.env
+sudo chown root:dssystem /opt/ds-system/.env
+sudo nano /opt/ds-system/.env
+```
+
+初始化：
+
+```bash
+cd /opt/ds-system
+sudo -u dssystem bash -c '
+  set -a; . /opt/ds-system/.env; set +a
+  .venv/bin/python -m backend.scripts.init_db
+'
+```
+
+### 15.8 断网服务器：systemd 与 Nginx
+
+```bash
+sudo cp /opt/ds-system/deploy/linux/ds-system.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now ds-system
+sudo systemctl status ds-system --no-pager
+```
+
+```bash
+sudo cp /opt/ds-system/deploy/linux/nginx-ds-system.conf /etc/nginx/sites-available/ds-system
+sudo ln -sf /etc/nginx/sites-available/ds-system /etc/nginx/sites-enabled/ds-system
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+验证：
+
+```bash
+curl -fsS http://127.0.0.1:5001/api/auth/health
+```
+
+### 15.9 断网升级
+
+1. 联网机器重新构建 `frontend/dist`、下载新增 wheel；
+2. 打包新的 `ds-system-offline.tar.gz`；
+3. 服务器先备份：
+
+```bash
+sudo -u dssystem bash -c '
+  set -a; . /opt/ds-system/.env; set +a
+  cd /opt/ds-system && .venv/bin/python -m backend.scripts.backup_cli
+'
+```
+
+4. `sudo systemctl stop ds-system`；
+5. 覆盖代码，保留 `.env`、`uploads`、`backups`、`logs`；
+6. 离线安装依赖；
+7. `sudo systemctl start ds-system`，检查健康检查。
+
+### 15.10 断网环境常见问题
+
+| 现象 | 处理 |
+| --- | --- |
+| `dpkg` 报依赖缺失 | 回到联网机器用 `apt-get install --download-only` 补包 |
+| `uv pip install` 找不到包 | 确认 `--no-index --find-links` 路径与 wheel 架构 |
+| `No module named cryptography` | 单独离线安装 `cryptography` wheel |
+| 前端 404 | 确认离线包内 `frontend/dist/index.html` 存在 |
+| 502 Bad Gateway | `systemctl status ds-system`；确认 5001 监听 |
+| 备份失败 | `.env` 中 `MYSQLDUMP_PATH=/usr/bin/mysqldump` 是否存在 |
+| 目录不可写 | `chown -R dssystem:dssystem` 并检查 systemd `ReadWritePaths` |
+| SELinux 拒绝反代 | `setsebool -P httpd_can_network_connect 1` |

@@ -384,3 +384,221 @@ Start-Service DSSystem
 | 服务账号无法写文件 | `icacls` 给项目、uploads、backups、logs 授予 Modify |
 | 端口占用 | `Get-NetTCPConnection -LocalPort 5001` 找到占用进程 |
 | 页面 404 / API 404 | 确认 `frontend/dist` 已构建；Nginx 反代路径为 `/api` |
+
+## 15. 内网断网部署
+
+适用于服务器不能访问外网、只能通过 U 盘或内网文件服务器拷贝安装包的场景。
+核心原则：**联网机器准备全部安装包与构建产物，断网服务器只安装与导入**。
+
+### 15.1 需要准备什么
+
+在联网机器（Windows 10/11 或 Windows Server）上准备：
+
+| 文件 | 来源 | 说明 |
+| --- | --- | --- |
+| `python-3.11.x-amd64.exe` | python.org | 安装时勾选 Add to PATH |
+| `node-v22.x-x64.msi` | nodejs.org | 仅构建前端用，服务器可不装 |
+| `mysql-8.0.x-winx64.zip` 或 MSI | MySQL 官网 | 服务器需安装 |
+| `nssm-2.24.zip` | nssm.cc | 注册 Windows 服务 |
+| `uv-x86_64-pc-windows-msvc.zip` | GitHub astral-sh/uv | 离线版 uv |
+| `ds-system-offline.zip` | 本仓库打包 | 代码 + `frontend/dist` + Python wheel |
+| `wheels/` | `uv pip download` 产物 | 必须含 `cryptography` |
+
+如果服务器是 Windows Server Core（无桌面），优先使用 MSI 静默安装：
+
+```powershell
+msiexec /i python-3.11.9-amd64.exe /quiet InstallAllUsers=1 PrependPath=1
+msiexec /i mysql-8.0.40-winx64.msi /quiet
+```
+
+### 15.2 联网机器：构建前端与下载依赖
+
+在仓库根目录执行（PowerShell 7）：
+
+```powershell
+# 1. 构建前端（服务器不需要 Node.js）
+cd frontend
+npm ci
+npm run build
+cd ..
+if (-not (Test-Path frontend\dist\index.html)) { throw "前端构建失败" }
+
+# 2. 创建与目标服务器同版本的虚拟环境
+uv venv --python 3.11
+.\.venv\Scripts\Activate.ps1
+
+# 3. 下载全部依赖为 wheel（含 cryptography）
+New-Item -ItemType Directory -Force wheels | Out-Null
+uv pip download -r requirements.txt -d wheels
+uv pip download cryptography -d wheels
+
+# 4. 记录版本，便于核对
+uv pip freeze > wheels\requirements-frozen.txt
+```
+
+> `uv pip download` 需要联网。若公司网络有代理，先设置
+> `$env:HTTPS_PROXY` / `$env:HTTP_PROXY`。
+> 目标服务器若是 ARM64，必须下载与目标平台匹配的 wheel，不能直接用本机默认平台。
+
+### 15.3 打包离线包
+
+```powershell
+$stage = "C:\Temp\ds-system-offline"
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+New-Item -ItemType Directory -Force $stage | Out-Null
+
+# 代码（排除依赖与运行数据）
+robocopy . $stage /E /XD .git .venv node_modules backend\uploads backups logs .pytest_cache `
+  /XF *.pyc app.log backend.out.log backend.err.log
+
+# 前端构建产物与 wheel
+robocopy frontend\dist $stage\frontend\dist /E
+robocopy wheels $stage\wheels /E
+
+# 安装包
+Copy-Item python-3.11.9-amd64.exe $stage\
+Copy-Item node-v22.*-x64.msi $stage\ -ErrorAction SilentlyContinue
+Copy-Item mysql-8.0.*-winx64.zip $stage\ -ErrorAction SilentlyContinue
+Copy-Item nssm-2.24.zip $stage\
+Copy-Item uv-x86_64-pc-windows-msvc.zip $stage\
+
+Compress-Archive -Path "$stage\*" -DestinationPath C:\Temp\ds-system-offline.zip -Force
+Get-Item C:\Temp\ds-system-offline.zip | Select-Object FullName, Length
+```
+
+### 15.4 断网服务器：安装组件
+
+把 `ds-system-offline.zip` 拷贝到服务器，例如 `C:\Temp`，解压到 `C:\Apps\DS-System`。
+
+```powershell
+Expand-Archive C:\Temp\ds-system-offline.zip -DestinationPath C:\Apps\DS-System -Force
+cd C:\Apps\DS-System
+```
+
+安装 Python（若未装）：
+
+```powershell
+Start-Process msiexec.exe -Wait -ArgumentList '/i', 'python-3.11.9-amd64.exe', '/quiet', 'InstallAllUsers=1', 'PrependPath=1'
+python --version
+```
+
+安装 uv（解压即用）：
+
+```powershell
+Expand-Archive uv-x86_64-pc-windows-msvc.zip -DestinationPath C:\Tools\uv -Force
+$env:Path = "C:\Tools\uv;" + $env:Path
+uv --version
+```
+
+安装 MySQL 8（zip 版示例）：
+
+```powershell
+Expand-Archive mysql-8.0.40-winx64.zip -DestinationPath C:\Tools\MySQL -Force
+$mysql = "C:\Tools\MySQL\mysql-8.0.40-winx64"
+New-Item -ItemType Directory -Force "$mysql\data" | Out-Null
+& "$mysql\bin\mysqld.exe" --initialize-insecure --basedir="$mysql" --datadir="$mysql\data"
+& "$mysql\bin\mysqld.exe" --install MySQL80 --basedir="$mysql" --datadir="$mysql\data"
+Start-Service MySQL80
+& "$mysql\bin\mysql.exe" -uroot -e "ALTER USER 'root'@'localhost' IDENTIFIED BY '替换为强密码';"
+```
+
+安装 nssm：
+
+```powershell
+Expand-Archive nssm-2.24.zip -DestinationPath C:\Tools\nssm -Force
+Copy-Item C:\Tools\nssm\nssm-2.24\win64\nssm.exe C:\Tools\nssm\nssm.exe
+```
+
+### 15.5 断网服务器：安装 Python 依赖
+
+```powershell
+cd C:\Apps\DS-System
+uv venv --python 3.11 --offline
+.\.venv\Scripts\Activate.ps1
+uv pip install --no-index --find-links wheels -r requirements.txt
+uv pip install --no-index --find-links wheels cryptography
+python -c "import flask, pymysql, pandas, docx, pdfplumber; print('依赖 OK')"
+```
+
+如果报缺少某个包，说明联网机器下载时平台不匹配；回到 15.2 重新下载对应平台 wheel。
+
+### 15.6 断网服务器：数据库与配置
+
+```sql
+CREATE DATABASE ds_system DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE ds_data   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ds_app'@'127.0.0.1' IDENTIFIED BY '替换为强密码';
+GRANT ALL PRIVILEGES ON ds_system.* TO 'ds_app'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON ds_data.*   TO 'ds_app'@'127.0.0.1';
+FLUSH PRIVILEGES;
+```
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+必须确认：
+
+- `MYSQLDUMP_PATH` 指向真实 `mysqldump.exe`（zip 版在 `C:\Tools\MySQL\...\bin`）
+- `UPLOAD_FOLDER` 使用绝对路径，例如 `C:\Apps\DS-System\backend\uploads`
+- `JWT_SECRET_KEY` / `SECRET_KEY` 已替换
+- `ADMIN_INIT_PASSWORD` 已替换
+
+初始化：
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.scripts.init_db
+```
+
+### 15.7 断网服务器：注册服务与验证
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File deploy\install_service.ps1 `
+  -ProjectRoot "C:\Apps\DS-System" `
+  -NssmPath "C:\Tools\nssm\nssm.exe" `
+  -RunAsUser ".\ds_system"
+```
+
+若专用账号尚未创建：
+
+```powershell
+$pwd = Read-Host -AsSecureString "输入 ds_system 密码"
+New-LocalUser -Name "ds_system" -Password $pwd -PasswordNeverExpires
+icacls "C:\Apps\DS-System" /grant "ds_system:(OI)(CI)M"
+```
+
+验证：
+
+```powershell
+Get-Service DSSystem
+curl.exe -s http://127.0.0.1:5001/api/auth/health
+```
+
+防火墙放行（按实际端口）：
+
+```powershell
+New-NetFirewallRule -DisplayName "DS-System 5001" -Direction Inbound `
+  -Protocol TCP -LocalPort 5001 -Action Allow -Profile Private,Domain
+```
+
+### 15.8 断网升级
+
+1. 联网机器重新 `npm ci && npm run build`、`uv pip download`；
+2. 打包新的 `ds-system-offline.zip`；
+3. 服务器先备份：`.\.venv\Scripts\python.exe -m backend.scripts.backup_cli`；
+4. 停止服务：`Stop-Service DSSystem`；
+5. 覆盖代码与 `frontend\dist`，保留 `.env`、`backend\uploads`、`backups`、`logs`；
+6. `uv pip install --no-index --find-links wheels -r requirements.txt`；
+7. `Start-Service DSSystem`，检查健康检查。
+
+### 15.9 断网环境常见问题
+
+| 现象 | 处理 |
+| --- | --- |
+| `uv pip install` 找不到包 | 确认 `--find-links wheels` 路径；确认 wheel 平台与 Python 版本匹配 |
+| `No module named cryptography` | 单独安装 `cryptography` wheel |
+| 服务启动即退出 | 看 `backend.err.log`；确认 `.env` 与 `MYSQLDUMP_PATH` |
+| 前端 404 | 确认 `frontend\dist\index.html` 已随包拷贝 |
+| nssm 启动失败 | `nssm edit DSSystem` 核对 Python 路径与工作目录 |
+| MySQL 无法启动 | 检查 `my.ini` 的 `basedir`/`datadir` 与数据目录权限 |
