@@ -17,15 +17,77 @@
       <div v-for="index in 3" :key="index" class="search__skeleton" />
     </div>
     <template v-else>
-      <section v-for="group in groups" :key="group.key" class="search__group">
+      <section class="search__group">
         <header class="search__group-head">
-          <h2>{{ group.label }}</h2>
-          <span>{{ group.items.length }}</span>
+          <h2>分类</h2>
+          <span>{{ result.categories.length }}</span>
         </header>
-        <div v-if="group.items.length" class="search__results">
+        <div v-if="result.categories.length" class="search__results">
           <button
-            v-for="item in group.items"
-            :key="`${group.key}-${item.id}`"
+            v-for="item in result.categories"
+            :key="`category-${item.id}`"
+            type="button"
+            class="search__result"
+            @click="open(item)"
+          >
+            <span class="search__result-title">{{ item.title }}</span>
+            <span class="search__result-snippet" v-html="highlight(item.snippet)"></span>
+          </button>
+        </div>
+        <p v-else class="search__empty">无结果</p>
+      </section>
+
+      <section class="search__group">
+        <header class="search__group-head">
+          <h2>资料表</h2>
+          <span>
+            {{ tableGroups.length }} 张表
+            <template v-if="tableRowTotal"> · {{ tableRowTotal }} 行命中</template>
+          </span>
+        </header>
+        <div v-if="tableGroups.length" class="search__results">
+          <button
+            v-for="group in tableGroups"
+            :key="group.key"
+            type="button"
+            class="search__result search__result--table"
+            @click="open(group)"
+          >
+            <span class="search__result-head">
+              <span class="search__result-title">{{ group.title }}</span>
+              <span class="search__table-badge">资料表</span>
+              <span v-if="group.row_match_count" class="search__result-count">
+                命中 {{ group.row_match_count }} 行
+              </span>
+            </span>
+            <span v-if="group.rows.length" class="search__row-list">
+              <span
+                v-for="row in group.rows"
+                :key="row.row_id"
+                class="search__row"
+              >
+                <span class="search__row-field">{{ row.field || '内容' }}</span>
+                <span class="search__result-snippet" v-html="highlight(row.snippet)"></span>
+              </span>
+            </span>
+            <span v-else class="search__result-snippet">表名命中</span>
+            <span v-if="group.row_truncated" class="search__more">
+              仅显示前 {{ group.row_limit }} 条，打开资料表查看全部
+            </span>
+          </button>
+        </div>
+        <p v-else class="search__empty">无结果</p>
+      </section>
+
+      <section class="search__group">
+        <header class="search__group-head">
+          <h2>文档</h2>
+          <span>{{ result.documents.length }}</span>
+        </header>
+        <div v-if="result.documents.length" class="search__results">
+          <button
+            v-for="item in result.documents"
+            :key="`document-${item.id}`"
             type="button"
             class="search__result"
             @click="open(item)"
@@ -55,11 +117,45 @@ const keyword = ref(route.query.q || '')
 const result = ref({ categories: [], tables: [], documents: [] })
 const loading = ref(false)
 
-const groups = computed(() => [
-  { key: 'categories', label: '分类', items: result.value.categories },
-  { key: 'tables', label: '资料表', items: result.value.tables },
-  { key: 'documents', label: '文档', items: result.value.documents },
-])
+const tableGroups = computed(() => {
+  const map = new Map()
+  const limit = result.value.table_row_limit || 5
+  for (const item of result.value.tables || []) {
+    const key = item.table_id ? `table-${item.table_id}` : `node-${item.id}`
+    let group = map.get(key)
+    if (!group) {
+      group = {
+        key,
+        id: item.id,
+        title: item.title,
+        node_type: 'table',
+        table_id: item.table_id,
+        permission: item.permission,
+        rows: [],
+        row_match_count: 0,
+        row_limit: item.row_limit || limit,
+        row_truncated: false,
+        name_match: false,
+      }
+      map.set(key, group)
+    }
+    if (item.match === 'row') {
+      group.rows.push(item)
+    } else {
+      group.name_match = true
+    }
+    group.row_match_count = Math.max(
+      group.row_match_count,
+      Number(item.row_match_count) || 0,
+    )
+    group.row_truncated = group.row_truncated || Boolean(item.row_truncated)
+  }
+  return Array.from(map.values())
+})
+
+const tableRowTotal = computed(() => (
+  tableGroups.value.reduce((total, group) => total + group.row_match_count, 0)
+))
 
 // 执行搜索
 async function search() {
@@ -204,6 +300,66 @@ onMounted(() => { if (keyword.value) search() })
 .search__result-title {
   font-size: var(--text-sm);
   color: var(--ink);
+}
+
+.search__result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.search__table-badge {
+  padding: 0 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 15px;
+  color: var(--ink-soft);
+}
+
+.search__result-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-faint);
+}
+
+.search__row-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.search__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--paper-sunken);
+}
+
+.search__row-field {
+  flex: none;
+  min-width: 46px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-faint);
+}
+
+.search__row .search__result-snippet {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search__more {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--accent-strong);
 }
 
 .search__result-snippet {

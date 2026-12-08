@@ -160,7 +160,26 @@ curl -s http://127.0.0.1:5001/api/auth/health
 `status=healthy` 返回 200；`degraded` 返回 503。`warnings` 里的
 `backup_age` / `disk_free` / `audit_rows` 属于运维待办，不会单独打死探活。
 
-## 八、升级与回滚
+## 八、审计日志保留与归档
+
+审计表默认保留 **180 天**，由 `AUDIT_RETENTION_DAYS` 控制。超期记录会先归档为
+`backups/audit/audit_<时间戳>.csv.gz`，归档成功后才删除；归档失败则一条都不删。
+
+```bash
+# 预览（默认，不删除）
+python -m backend.scripts.audit_cli
+
+# 真正执行
+python -m backend.scripts.audit_cli --apply
+
+# 临时改保留期（0 表示永不清理）
+python -m backend.scripts.audit_cli --days 365 --apply
+```
+
+Windows 使用 `.venv\Scripts\python.exe -m backend.scripts.audit_cli`，
+Linux 使用 `.venv/bin/python -m backend.scripts.audit_cli`。
+
+## 九、升级与回滚
 
 标准升级：
 
@@ -187,7 +206,7 @@ cd frontend && npm ci && npm run build && cd ..
 4. 如数据库结构已变更，按计划文档回退或从备份恢复；
 5. 启动并验证健康检查。
 
-## 九、目录与权限
+## 十、目录与权限
 
 | 路径 | 用途 | 是否提交 |
 | --- | --- | --- |
@@ -201,7 +220,7 @@ cd frontend && npm ci && npm run build && cd ..
 生产服务账号只应拥有项目目录、上传目录、备份目录与日志目录的读写权限，
 不要使用 Administrator / root 运行应用。
 
-## 十、部署检查清单
+## 十一、部署检查清单
 
 - [ ] `.env` 中所有示例密码与密钥已替换
 - [ ] MySQL 仅监听 127.0.0.1 或内网地址

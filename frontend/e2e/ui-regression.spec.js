@@ -424,6 +424,49 @@ test.describe('文档图片与资料表交互', () => {
     await expect(page.locator('.data-table tbody tr')).toHaveCount(20)
     await expect(page.locator('.table-view__page-num')).toHaveText('1 / 2')
   })
+
+  test('搜索按表聚合行命中，并提示仅展示前 5 条', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await admin.json()).access_token}` }
+    const category = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E搜索-${suffix}` },
+    })
+    expect(category.ok()).toBeTruthy()
+    const categoryId = (await category.json()).node.id
+
+    const table = await request.post('/api/tables', {
+      headers,
+      data: {
+        parent_id: categoryId,
+        display_name: `E2E巡检表-${suffix}`,
+        fields: [{ display_name: '巡检项', field_type: 'text' }],
+      },
+    })
+    expect(table.ok()).toBeTruthy()
+    const tableId = (await table.json()).table.id
+    for (let index = 1; index <= 8; index += 1) {
+      const row = await request.post(`/api/tables/${tableId}/rows`, {
+        headers,
+        data: { values: { f_1: `巡检项 ${index}` } },
+      })
+      expect(row.ok()).toBeTruthy()
+    }
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/search?q=${encodeURIComponent('巡检')}`)
+
+    const tableCard = page.locator('.search__result--table')
+    await expect(tableCard).toHaveCount(1)
+    await expect(tableCard).toContainText('命中 8 行')
+    await expect(tableCard).toContainText('仅显示前 5 条，打开资料表查看全部')
+
+    await tableCard.click()
+    await expect(page).toHaveURL(new RegExp(`/table/${tableId}`))
+  })
 })
 
 test.describe('导入模板', () => {

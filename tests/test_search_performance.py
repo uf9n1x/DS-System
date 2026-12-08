@@ -152,6 +152,37 @@ def test_search_marks_prefix_and_partial(app, db_session, make_user):
                 _drop_physical(name)
 
 
+def test_search_table_reports_row_total_and_truncation(app, db_session,
+                                                        make_user):
+    """单表命中多行时返回总命中数，并标记只展示了前 5 条。"""
+    from backend.services.search import TABLE_ROW_LIMIT
+
+    admin = make_user('admin', role='admin')
+    root = create_node(db_session, '根')
+    physical = 't_b1_row_limit'
+    try:
+        _make_table(
+            db_session, admin, root, '设备巡检记录', physical,
+            fields=('巡检项',),
+        )
+        _insert_rows(physical, [f'巡检项 {index}' for index in range(1, 9)])
+        db_session.commit()
+
+        with app.app_context():
+            results = search_module.search_tables(admin, '巡检')
+
+        row_results = [item for item in results if item['match'] == 'row']
+        name_result = next(item for item in results if item['match'] != 'row')
+        assert len(row_results) == TABLE_ROW_LIMIT
+        assert row_results[0]['row_match_count'] == 8
+        assert row_results[0]['row_truncated'] is True
+        assert name_result['row_match_count'] == 8
+        assert name_result['row_truncated'] is True
+    finally:
+        with app.app_context():
+            _drop_physical(physical)
+
+
 def test_search_documents_batches_queries(app, db_session, make_user):
     """文档搜索必须批量取 Document / DocumentVersion，而不是逐节点查。"""
     from sqlalchemy import event

@@ -230,8 +230,9 @@ def search_tables(user, keyword, limit=20, scanned_state=None):
     for node in nodes:
         meta = metas.get(node.id)
         kind = match_kind(node.name, keyword)
+        name_result = None
         if kind:
-            results.append({
+            name_result = {
                 'id': node.id,
                 'title': node.name,
                 'node_type': node.node_type,
@@ -239,23 +240,43 @@ def search_tables(user, keyword, limit=20, scanned_state=None):
                 'permission': permissions.get(node.id),
                 'match': kind,
                 'table_id': meta.id if meta else None,
-            })
+                'row_match_count': 0,
+                'row_limit': TABLE_ROW_LIMIT,
+                'row_truncated': False,
+            }
         if meta is None:
+            if name_result:
+                results.append(name_result)
             continue
         fields = [
             field for field in active_fields(meta)
             if field['field_type'] in SEARCHABLE_FIELD_TYPES
         ]
         if not fields:
+            if name_result:
+                results.append(name_result)
             continue
         if budget and scanned >= budget:
             state['truncated'] = True
+            if name_result:
+                results.append(name_result)
             continue
         scanned += 1
         clauses = ' OR '.join(
             f'`{field["name"]}` LIKE :kw' for field in fields
         )
         with db.engines['data'].connect() as connection:
+            match_total = int(connection.execute(
+                text(
+                    f'SELECT COUNT(*) FROM `{meta.physical_name}` '
+                    f'WHERE {clauses}'
+                ),
+                {'kw': f'%{keyword}%'},
+            ).scalar_one())
+            if match_total == 0:
+                if name_result:
+                    results.append(name_result)
+                continue
             rows = connection.execute(
                 text(
                     'SELECT id, '
@@ -264,6 +285,7 @@ def search_tables(user, keyword, limit=20, scanned_state=None):
                 ),
                 {'kw': f'%{keyword}%', 'limit': TABLE_ROW_LIMIT},
             ).mappings().all()
+        row_results = []
         for row in rows:
             hit = next(
                 (
@@ -274,7 +296,7 @@ def search_tables(user, keyword, limit=20, scanned_state=None):
             )
             if hit is None:
                 continue
-            results.append({
+            row_results.append({
                 'id': node.id,
                 'title': node.name,
                 'node_type': node.node_type,
@@ -284,7 +306,17 @@ def search_tables(user, keyword, limit=20, scanned_state=None):
                 'row_id': row['id'],
                 'field': hit['display_name'],
                 'table_id': meta.id,
+                'row_match_count': match_total,
+                'row_limit': TABLE_ROW_LIMIT,
             })
+        truncated_rows = match_total > len(row_results)
+        for row_result in row_results:
+            row_result['row_truncated'] = truncated_rows
+        if name_result:
+            name_result['row_match_count'] = match_total
+            name_result['row_truncated'] = truncated_rows
+            results.append(name_result)
+        results.extend(row_results)
     state['tables_scanned'] = scanned
     return _sort_results(results)[:limit]
 
@@ -412,6 +444,7 @@ def global_search(user, keyword, limit=20):
         'tables': tables,
         'documents': documents,
         'total': len(categories) + len(tables) + len(documents),
+        'table_row_limit': TABLE_ROW_LIMIT,
         'truncated': bool(state.get('truncated')),
         'tables_scanned': state.get('tables_scanned', 0),
         'degraded': degraded,
