@@ -211,3 +211,21 @@ docx 第二页截图。所有状态 `document.documentElement.scrollWidth` 均�
 | M1 | 永久删除文档遗留 `images/` | `purge_document_nodes` 只删除 `documents/<id>/images/` | `test_recycle_bin.py` 图片目录删除、同目录其它文件保留 |
 | M2 | 异步编辑器加载失败仍可保存旧正文 | 错误态显示“编辑器加载失败，请重试”并禁用保存 | `document-editor-error.spec.js` |
 | M3 | 规格状态仍为“待评审” | 改为“已实施并验收（2026-12-08）” | 文档核对 |
+
+### 8.6 E2E 上传目录隔离（验收中发现并修复）
+
+阶段十七新增插图 E2E 后暴露一个既有隐患：E2E 后端与清理脚本原先共用
+`backend/uploads`，而清理按 `E2E%` 节点删除文档时会连带删除
+`documents/<id>/images/`。由于 E2E 库与业务库的文档 ID 各自递增，清理
+可能误删同 ID 业务文档的插图。
+
+修复：
+
+- `run_e2e_server` 与 `e2e_cleanup` 默认使用独立目录 `backend/uploads_e2e`，
+  并注入 `UPLOAD_FOLDER`；
+- 清理脚本在任何删除动作前校验上传目录，拒绝业务 `backend/uploads`
+  及其子目录（`realpath` + `commonpath`）；
+- `backend/uploads_e2e/` 已加入 `.gitignore`，随 E2E 轮次独立清理。
+
+验收：全量 E2E 后业务 `backend/uploads` 文件数 1756 → 1756，E2E 目录独立；
+业务库无 `E2E%` 节点。
