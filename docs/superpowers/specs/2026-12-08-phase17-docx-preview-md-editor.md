@@ -3,7 +3,9 @@
 - 日期：2026-12-08
 - 状态：待评审
 - 前置：阶段十六完成，tag `v0.16-phase16`；基线 pytest 464 / Vitest 86 / E2E 51
-- 范围：**纯前端**。不改路由、接口、数据库、权限、上传白名单
+- 范围：**以前端为主**。docx 预览与 Markdown 编辑是纯前端；
+  Markdown 插图需要新增 3 个文档图片接口与独立图片存储，
+  **不改数据库表结构、不改权限模型、不改上传白名单**
 
 ## 一、背景
 
@@ -20,6 +22,7 @@ Markdown 目前用 `<textarea>` 编辑，编辑态看不到排版效果，与"�
 2. Markdown 编辑改为所见即所得（WYSIWYG），中文输入法与排版友好。
 3. **不改变**业务流程：预览 → 下载 → 本地编辑 → 上传新版本；正文保存仍生成新版本。
 4. 断网环境可用：不依赖任何 CDN。
+5. Markdown 编辑器支持**插入图片**：图片存后端、按文档权限鉴权、离线可用。
 
 ## 三、非目标（明确不做）
 
@@ -31,6 +34,7 @@ Markdown 目前用 `<textarea>` 编辑，编辑态看不到排版效果，与"�
 | xlsx 在线预览 | 当前 xlsx 为下载型；如后续需要另立阶段 |
 | doc（旧二进制）、pptx | 上传白名单本身不含 `.doc`；pptx 为下载型 |
 | 多人实时协同 | 无协同后端，YAGNI |
+| 图片内嵌 base64 进正文 | `document_versions.content_text` 是 TEXT（64KB），放图会撑爆且拖慢全文检索 |
 
 ## 四、方案
 
@@ -70,8 +74,39 @@ Markdown 目前用 `<textarea>` 编辑，编辑态看不到排版效果，与"�
 | `draft` 脏标记 | Vditor `input` 回调 → `emit('update:modelValue')` → 现有 `watch(draft)` 判定 |
 | `requestVersionChange` | 不改；仍按 `editing && dirty` 弹确认 |
 | 保存 | `save()` 前用 `vditor.getValue()` 取最新 Markdown，再 `emit('save')` |
-| 生成新版本 | 走现有 `PUT /api/documents/<id>/content`，后端零改动 |
+| 生成新版本 | 走现有 `PUT /api/documents/<id>/content`，该接口零改动 |
 | 只读用户 | 不渲染编辑器，保持现有渲染预览 |
+
+### 4.4 Markdown 插图（新增）
+
+**为什么不能内嵌 base64**：`content_text` 列是 MySQL `TEXT`，上限 64KB；
+一张手机照片就有 2–5MB。必须把图片作为独立文件存储。
+
+**为什么不能直接用 `<img src="/api/...">`**：浏览器加载 `<img>` 不会带
+`Authorization` 头，而现有文档预览接口是 `@jwt_required()`，会 401。
+
+**方案**：短时效签名 URL。
+
+1. 上传：`POST /api/documents/<id>/images`（multipart），要求 `edit` 权限；
+   图片落盘到 `uploads/documents/<id>/images/<uuid>.<ext>`；
+   返回 `{ "url": "/api/documents/<id>/images/<name>?exp=...&sig=..." }`。
+2. 访问：`GET /api/documents/<id>/images/<name>` 不需要 JWT，
+   改为校验 `exp` 与 `sig`（HMAC-SHA256，密钥复用 `SECRET_KEY`，
+   绑定 `document_id + name + exp`）。
+3. Markdown 里只存这个短 URL；签名过期后图片无法加载，但正文仍可读。
+4. 只读预览的 `markdown-it` 渲染也要放行该 URL（现有
+   `isRenderableImageSource` 只允许 `http(s)` 与 `data:`，需要补相对路径规则）。
+
+**安全约束**：
+
+- 只允许 `png/jpg/jpeg/gif/webp`，单图 ≤ 5MB；
+- 文件名只接受 `[A-Za-z0-9_-]+\.(png|jpe?g|gif|webp)`，拒绝路径穿越；
+- 签名 URL 有效期 24 小时，过期需重新进入编辑态获取；
+- 签名校验用 `hmac.compare_digest`，避免时序攻击；
+- 上传仍记审计 `document.image.upload`。
+
+**取舍**：签名 URL 会让"导出 Markdown 到站外"时图片失效——这是有意的，
+因为图片属于受权限保护的资料，不应随文本外流。
 
 ## 五、验收标准
 
@@ -85,6 +120,8 @@ Markdown 目前用 `<textarea>` 编辑，编辑态看不到排版效果，与"�
 8. 只读用户看不到编辑按钮，Markdown 仍按现有方式渲染；
 9. 正文对比度 ≥ 4.5:1，焦点环 2px accent + 2px offset，点击目标 ≥ 44px；
 10. `npm run build` 通过，pytest 不回归，Vitest/E2E 全绿。
+11. Markdown 编辑器可插入图片，插入后立即显示，保存后重新打开仍能显示；
+12. 无权限用户直接访问图片 URL（无签名或签名错误）返回 403。
 
 ## 六、风险与取舍
 
@@ -94,7 +131,10 @@ Markdown 目前用 `<textarea>` 编辑，编辑态看不到排版效果，与"�
 | docx 保真度上限 | HTML 无法 100% 还原 Word（文本框、艺术字、复杂环绕） | 文档中说明；关键内容仍可下载查看 |
 | 编辑器 DOM 变化 | E2E 依赖 `textarea[aria-label="正文"]` | 保留 `aria-label="正文"`，用例改为 contenteditable 选择器 |
 | docx-preview 不产出 `<h1>` | 标题以带样式的 `<p>` 渲染 | E2E 改为断言文本与表格数量 |
+| 签名 URL 24h 过期 | 旧文档里的图片过期后不显示 | 打开文档时调 `POST /api/documents/<id>/images/sign` 批量换新签名，前端替换正文里的 URL |
 
 ## 七、回滚
 
-纯前端改动，`git revert` 对应提交即可；无数据迁移、无接口变更。
+代码回退即可（`git revert` 对应提交）：无数据库迁移、无表结构变更。
+新增的 3 个图片接口随代码回退一并消失；已上传的图片文件留在
+`uploads/documents/<id>/images/`，不影响正文与版本，可手工清理。

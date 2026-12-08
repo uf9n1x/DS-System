@@ -6,7 +6,17 @@
 
 **Goal:** 让 docx 预览保留 Word 原排版，并把 Markdown 编辑升级为所见即所得，同时完全复用现有"保存即新版本"链路。
 
-**Architecture:** 两个能力都是纯前端替换渲染层：docx 用 `docx-preview` 直接渲染 OOXML 到独立容器；Markdown 编辑用 `Vditor` 的 WYSIWYG 模式，输入回调接入现有 `draft` 脏标记，保存仍调用 `PUT /api/documents/<id>/content`。后端、路由、数据库、权限零改动。
+**Architecture:** docx 用 `docx-preview` 直接渲染 OOXML 到独立容器；Markdown 编辑用 `Vditor` 的 WYSIWYG 模式，输入回调接入现有 `draft` 脏标记，保存仍调用 `PUT /api/documents/<id>/content`。
+
+Markdown 插图需要一小块后端支持（图片落盘 + 短时效签名 URL），因为
+`content_text` 只有 64KB 放不下 base64，且 `<img>` 无法携带 JWT 头。
+除此之外不改路由结构、不改数据库表结构、不改权限模型。
+
+**任务顺序**：Task1（docx）→ Task2（Vditor 组件）→ Task3（图片后端）→
+Task4（编辑器插图接线）→ Task5（编辑链路接入与 E2E）→ Task6（全量验收）。
+
+**并行建议**：Task1 与 Task3 互不依赖，可并行；Task2 与 Task3 也可并行。
+Task4 必须等 Task2 + Task3 完成；Task5 等 Task4；Task6 最后跑。
 
 **Tech Stack:** Vue 3、Vite 7、Vitest 5、Playwright、`docx-preview@0.4.1`、`vditor@4.0.1`
 
@@ -14,7 +24,8 @@
 
 ## Global Constraints
 
-- 只改前端：不改路由、接口、数据库、权限、上传白名单。
+- docx 与 Markdown 编辑只改前端；Markdown 插图新增 3 个文档图片接口，
+  不改数据库表结构、不改权限模型、不改上传白名单。
 - 不改 `data-test` / `aria-label` / 按钮文案 / 页面标题；编辑器必须保留 `aria-label="正文"`。
 - 所有颜色走 CSS 变量；组件内禁止硬编码主题色（白名单：纯白遮罩、SVG fill）。
 - 常规表面禁止 `backdrop-filter`。
@@ -38,6 +49,11 @@
 | `frontend/tests/preview.spec.js` | docx 渲染单测替换 |
 | `frontend/tests/markdown-editor.spec.js`（新增） | Vditor 封装单测（mock vditor） |
 | `frontend/e2e/smoke.spec.js`、`phase13.spec.js`、`ui-regression.spec.js` | 编辑器选择器与 docx 断言更新 |
+| `backend/services/document_images.py`（新增） | 图片落盘、签名与校验 |
+| `backend/routes/documents.py` | 图片上传/签名/读取三个端点 |
+| `frontend/src/api/documents.js` | 图片上传与批量换签 |
+| `frontend/src/utils/markdown.js` | 只读预览放行签名图片 URL |
+| `frontend/src/views/DocumentView.vue` | 打开文档时批量刷新图片签名 |
 
 ---
 
@@ -279,8 +295,11 @@ git commit -m "feat(frontend): Task1 docx 高保真预览（pytest 464 passed）
 - Modify: `.gitignore`
 
 **Interfaces:**
-- Produces: `<MarkdownEditor v-model="draft" />`，内部维护 Vditor 实例
+- Produces: `<MarkdownEditor v-model="draft" :document-id="id" />`，内部维护 Vditor 实例
 - Produces: `MarkdownEditor.getValue()`（通过 `defineExpose`）返回最新 Markdown
+
+> Task2 先只做编辑器骨架与离线资源；`documentId` 与图片上传在 Task4 补齐。
+> 这样 Task2 可以先跑通单测与构建，不被后端阻塞。
 
 **必须处理末尾换行**：Vditor 的 `getValue()` 会在文末补 `\n`，直接与
 `props.modelValue` 比较会让"刚点编辑、什么都没改"被判成脏。组件内统一用
@@ -422,6 +441,7 @@ import 'vditor/dist/index.css'
 // Markdown 所见即所得编辑器：封装 Vditor 生命周期与离线资源路径
 const props = defineProps({
   modelValue: { type: String, default: '' },
+  documentId: { type: [String, Number], default: '' },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -570,7 +590,651 @@ git commit -m "feat(frontend): Task2 Vditor 离线资源与编辑器组件（pyt
 
 ---
 
-### Task 3: 编辑链路接入与 E2E 兼容
+### Task 3: Markdown 图片后端（落盘 + 签名 URL）
+
+**Files:**
+- Create: `backend/services/document_images.py`
+- Modify: `backend/routes/documents.py`
+- Create: `tests/test_document_images.py`
+
+**Interfaces:**
+- Produces: `save_document_image(user, document, stream, filename)` → `dict`
+  （`{'name': str, 'size': int, 'mime': str}`）
+- Produces: `sign_image_url(document_id, name, ttl=86400)` → `str`
+  （`/api/documents/<id>/images/<name>?exp=<ts>&sig=<hex>`）
+- Produces: `verify_image_signature(document_id, name, exp, sig)` → `bool`
+- Produces: `image_path(document_id, name)` → `str`
+- Produces: `list_document_images(document)` → `list[str]`
+
+**安全不变量**
+
+- 文件名白名单：`^[A-Za-z0-9_-]{8,64}\.(png|jpe?g|gif|webp)$`
+- 扩展名白名单：`png/jpg/jpeg/gif/webp`
+- 单图上限：`MAX_DOCUMENT_IMAGE_SIZE = 5 * 1024 * 1024`
+- 签名：`hmac.new(SECRET_KEY, f'{document_id}:{name}:{exp}', sha256)`，
+  校验用 `hmac.compare_digest`
+- 校验失败统一 403，不泄露"文件是否存在"
+
+- [ ] **Step 1: 写失败测试**
+
+新建 `tests/test_document_images.py`：
+
+```python
+"""文档图片：落盘、签名 URL 与越权访问。"""
+
+from io import BytesIO
+
+import pytest
+
+from backend.errors import ApiError
+from backend.services.document_images import (
+    MAX_DOCUMENT_IMAGE_SIZE,
+    image_path,
+    list_document_images,
+    save_document_image,
+    sign_image_url,
+    verify_image_signature,
+)
+from backend.services.documents import create_document
+from tests.helpers import create_node
+
+
+@pytest.fixture()
+def document(app, db_session, make_user):
+    """建一个可编辑的 md 文档。"""
+    admin = make_user('img_admin', role='admin')
+    parent = create_node(db_session, '图片分类')
+    return create_document(
+        admin, parent.id, '图文', b'# 标题', 'doc.md',
+    ), admin
+
+
+def test_save_document_image_writes_file_and_returns_meta(app, document):
+    """图片落盘到 documents/<id>/images/，返回 name/size/mime。"""
+    doc, user = document
+    result = save_document_image(
+        user, doc, BytesIO(b'\x89PNG\r\n\x1a\n'), 'photo.png',
+    )
+
+    assert result['size'] == 8
+    assert result['mime'] == 'image/png'
+    assert image_path(doc.id, result['name']).endswith(result['name'])
+
+
+def test_save_document_image_rejects_non_image(app, document):
+    """非图片扩展名拒绝。"""
+    doc, user = document
+    with pytest.raises(ApiError):
+        save_document_image(user, doc, BytesIO(b'x'), 'evil.exe')
+
+
+def test_save_document_image_rejects_oversize(app, document, monkeypatch):
+    """超过 5MB 拒绝。"""
+    doc, user = document
+    monkeypatch.setattr(
+        'backend.services.document_images.MAX_DOCUMENT_IMAGE_SIZE', 4,
+    )
+    with pytest.raises(ApiError):
+        save_document_image(user, doc, BytesIO(b'12345'), 'big.png')
+    assert MAX_DOCUMENT_IMAGE_SIZE == 5 * 1024 * 1024
+
+
+def test_sign_and_verify_roundtrip(app, document):
+    """签名可验证；篡改任一字段失败。"""
+    doc, _ = document
+    url = sign_image_url(doc.id, 'abc12345.png')
+    assert '/api/documents/' in url and 'sig=' in url
+
+    from urllib.parse import parse_qs, urlparse
+    parsed = urlparse(url)
+    query = parse_qs(parsed.query)
+    exp = int(query['exp'][0])
+    sig = query['sig'][0]
+
+    assert verify_image_signature(doc.id, 'abc12345.png', exp, sig) is True
+    assert verify_image_signature(doc.id + 1, 'abc12345.png', exp, sig) is False
+    assert verify_image_signature(doc.id, 'other.png', exp, sig) is False
+
+
+def test_verify_rejects_expired(app, document):
+    """过期签名失败。"""
+    doc, _ = document
+    url = sign_image_url(doc.id, 'abc12345.png', ttl=-1)
+    from urllib.parse import parse_qs, urlparse
+    query = parse_qs(urlparse(url).query)
+    assert verify_image_signature(
+        doc.id, 'abc12345.png', int(query['exp'][0]), query['sig'][0],
+    ) is False
+
+
+def test_list_document_images_returns_names(app, document):
+    """列出已上传图片名。"""
+    doc, user = document
+    save_document_image(user, doc, BytesIO(b'png'), 'a.png')
+    save_document_image(user, doc, BytesIO(b'png'), 'b.jpg')
+    names = list_document_images(doc)
+    assert len(names) == 2
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `.\\.venv\\Scripts\\python.exe -m pytest tests/test_document_images.py -q`
+Expected: FAIL，`ModuleNotFoundError: backend.services.document_images`。
+
+- [ ] **Step 3: 实现服务**
+
+新建 `backend/services/document_images.py`：
+
+```python
+"""文档内嵌图片：落盘、签名 URL 与校验。
+
+为什么单独存储：`document_versions.content_text` 是 MySQL TEXT（64KB），
+放不下 base64 图片；且 `<img>` 不会带 Authorization 头，无法直接走 JWT。
+因此图片独立落盘，用短时效 HMAC 签名 URL 提供只读访问。
+"""
+
+import hashlib
+import hmac
+import os
+import re
+import time
+import uuid
+from urllib.parse import urlencode
+
+from flask import current_app
+
+from ..config import SECRET_KEY
+from ..errors import ApiError
+from ..extensions import db
+from ..models.node import Node
+from ..utils.paths import get_upload_folder
+from .acl import assert_node_visible, permission_at_least
+
+MAX_DOCUMENT_IMAGE_SIZE = 5 * 1024 * 1024
+IMAGE_EXTENSIONS = {'png': 'image/png', 'jpg': 'image/jpeg',
+                    'jpeg': 'image/jpeg', 'gif': 'image/gif',
+                    'webp': 'image/webp'}
+_NAME_RE = re.compile(r'^[A-Za-z0-9_-]{8,64}\.(png|jpe?g|gif|webp)$')
+
+
+def _secret():
+    """取签名密钥：优先应用配置，便于测试覆盖。"""
+    try:
+        return current_app.config.get('SECRET_KEY') or SECRET_KEY
+    except RuntimeError:
+        return SECRET_KEY
+
+
+def _image_dir(document_id):
+    """返回并创建图片目录。"""
+    path = os.path.join(
+        get_upload_folder(), 'documents', str(document_id), 'images',
+    )
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def image_path(document_id, name):
+    """
+    返回图片绝对路径，并校验文件名合法。
+
+    Raises:
+        ApiError: 文件名不符合白名单（防路径穿越）。
+    """
+    if not _NAME_RE.match(name or ''):
+        raise ApiError('图片名不合法', 400)
+    return os.path.join(_image_dir(document_id), name)
+
+
+def save_document_image(user, document, stream, filename):
+    """
+    保存一张文档图片。
+
+    Args:
+        user: 操作人。
+        document: Document 对象。
+        stream: 文件对象或字节。
+        filename: 原始文件名，仅用于取扩展名。
+
+    Returns:
+        dict: {'name', 'size', 'mime'}
+    """
+    node = db.session.get(Node, document.node_id)
+    permission = assert_node_visible(
+        user, node, 'view', missing_message='文档不存在',
+    )
+    if not permission_at_least(permission, 'edit'):
+        raise ApiError('没有编辑该文档的权限', 403)
+
+    extension = (filename or '').rsplit('.', 1)[-1].lower()
+    if extension not in IMAGE_EXTENSIONS:
+        raise ApiError('只允许 png/jpg/jpeg/gif/webp 图片', 400)
+    data = stream.read() if hasattr(stream, 'read') else stream
+    if not data:
+        raise ApiError('图片内容为空', 400)
+    if len(data) > MAX_DOCUMENT_IMAGE_SIZE:
+        raise ApiError('单张图片不能超过 5MB', 413)
+
+    name = f'{uuid.uuid4().hex}.{extension}'
+    with open(image_path(document.id, name), 'wb') as handle:
+        handle.write(data)
+    return {
+        'name': name,
+        'size': len(data),
+        'mime': IMAGE_EXTENSIONS[extension],
+    }
+
+
+def _signature(document_id, name, exp):
+    """计算 HMAC-SHA256 签名。"""
+    message = f'{document_id}:{name}:{exp}'.encode('utf-8')
+    return hmac.new(_secret().encode('utf-8'), message, hashlib.sha256).hexdigest()
+
+
+def sign_image_url(document_id, name, ttl=86400):
+    """
+    生成短时效签名 URL。
+
+    Args:
+        document_id: 文档 ID。
+        name: 图片文件名。
+        ttl: 有效期秒数，负数用于测试过期。
+
+    Returns:
+        str: 可直接放进 <img src> 的相对 URL。
+    """
+    exp = int(time.time()) + int(ttl)
+    query = urlencode({'exp': exp, 'sig': _signature(document_id, name, exp)})
+    return f'/api/documents/{document_id}/images/{name}?{query}'
+
+
+def verify_image_signature(document_id, name, exp, sig):
+    """
+    校验签名与有效期。
+
+    Returns:
+        bool: 通过为 True。
+    """
+    if not sig or not exp:
+        return False
+    try:
+        exp_value = int(exp)
+    except (TypeError, ValueError):
+        return False
+    if exp_value < int(time.time()):
+        return False
+    expected = _signature(document_id, name, exp_value)
+    return hmac.compare_digest(expected, str(sig))
+
+
+def list_document_images(document):
+    """
+    列出文档已上传的图片文件名。
+
+    Returns:
+        list[str]: 文件名列表，按名称排序。
+    """
+    folder = _image_dir(document.id)
+    return sorted(
+        name for name in os.listdir(folder)
+        if _NAME_RE.match(name)
+    )
+```
+
+- [ ] **Step 4: 运行服务测试确认通过**
+
+Run: `.\\.venv\\Scripts\\python.exe -m pytest tests/test_document_images.py -q`
+Expected: PASS 7 例。
+
+- [ ] **Step 5: 加三个端点**
+
+在 `backend/routes/documents.py` 追加（放在 `save_content` 之后）：
+
+> 说明：该文件已导入 `os`、`send_file`、`jsonify`、`request`、
+> `jwt_required`、`record_audit`、`get_current_user`，无需重复导入。
+
+```python
+@bp.route('/<int:document_id>/images', methods=['POST'], strict_slashes=False)
+@jwt_required()
+def upload_document_image(document_id):
+    """上传 Markdown 内嵌图片，返回签名 URL。"""
+    user = get_current_user()
+    document = get_document(document_id, user, 'edit')
+    upload, filename = _read_upload()
+    saved = save_document_image(user, document, upload, filename)
+    record_audit(
+        'document.image.upload',
+        target_type='document',
+        target_id=document.id,
+        target_name=document.node.name,
+        detail={'name': saved['name'], 'size': saved['size']},
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({
+        'image': {
+            **saved,
+            'url': sign_image_url(document.id, saved['name']),
+        },
+    }), 201
+
+
+@bp.route('/<int:document_id>/images/sign', methods=['POST'], strict_slashes=False)
+@jwt_required()
+def resign_document_images(document_id):
+    """为文档已有图片批量换发签名 URL。"""
+    user = get_current_user()
+    document = get_document(document_id, user, 'view')
+    return jsonify({
+        'images': [
+            {'name': name, 'url': sign_image_url(document.id, name)}
+            for name in list_document_images(document)
+        ],
+    }), 200
+
+
+@bp.route('/<int:document_id>/images/<name>', methods=['GET'], strict_slashes=False)
+def read_document_image(document_id, name):
+    """按签名读取图片；不校验 JWT，只校验签名与有效期。"""
+    exp = request.args.get('exp', type=int)
+    sig = request.args.get('sig', '')
+    if not verify_image_signature(document_id, name, exp, sig):
+        raise ApiError('图片链接无效或已过期', 403)
+    path = image_path(document_id, name)
+    if not os.path.exists(path):
+        raise ApiError('图片不存在', 404)
+    return send_file(path, mimetype=_IMAGE_MIME.get(
+        name.rsplit('.', 1)[-1].lower(), 'application/octet-stream',
+    ))
+```
+
+并在文件顶部补导入：
+
+```python
+from ..services.document_images import (
+    IMAGE_EXTENSIONS as _IMAGE_MIME,
+    image_path,
+    list_document_images,
+    save_document_image,
+    sign_image_url,
+    verify_image_signature,
+)
+```
+
+- [ ] **Step 6: 补接口测试**
+
+在 `tests/test_documents_api.py` 追加：
+
+```python
+def test_upload_image_and_read_with_signature(client, login, make_user):
+    """上传图片返回签名 URL，签名可读、篡改 403。"""
+    admin = make_user('imgapi', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    document = _document(client, headers, category['id'])
+
+    uploaded = client.post(
+        f"/api/documents/{document['id']}/images",
+        data={'file': (BytesIO(b'\x89PNG\r\n\x1a\n'), 'p.png')},
+        headers=headers, content_type='multipart/form-data',
+    )
+    assert uploaded.status_code == 201
+    url = uploaded.get_json()['image']['url']
+
+    ok = client.get(url)
+    assert ok.status_code == 200
+    assert ok.mimetype == 'image/png'
+
+    broken = client.get(url.replace('sig=', 'sig=0'))
+    assert broken.status_code == 403
+
+
+def test_resign_returns_urls_for_existing_images(client, login, make_user):
+    """批量换签返回所有图片。"""
+    admin = make_user('imgapi2', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    document = _document(client, headers, category['id'])
+    client.post(
+        f"/api/documents/{document['id']}/images",
+        data={'file': (BytesIO(b'png'), 'a.png')},
+        headers=headers, content_type='multipart/form-data',
+    )
+
+    resigned = client.post(
+        f"/api/documents/{document['id']}/images/sign", headers=headers,
+    )
+    assert resigned.status_code == 200
+    images = resigned.get_json()['images']
+    assert len(images) == 1
+    assert images[0]['url'].startswith('/api/documents/')
+
+
+def test_read_image_requires_valid_signature_not_jwt(client, login, make_user):
+    """图片读取只校验签名：无 JWT 可读，签名错误 403。"""
+    admin = make_user('imgapi3', role='admin')
+    headers = login(admin)
+    category = _category(client, headers)
+    document = _document(client, headers, category['id'])
+    uploaded = client.post(
+        f"/api/documents/{document['id']}/images",
+        data={'file': (BytesIO(b'png'), 'a.png')},
+        headers=headers, content_type='multipart/form-data',
+    )
+    url = uploaded.get_json()['image']['url']
+
+    # 不带任何 Authorization 头也能读（<img> 的真实行为）
+    assert client.get(url).status_code == 200
+    assert client.get(f"{url.split('?')[0]}?exp=1&sig=bad").status_code == 403
+    assert client.get(url.split('?')[0]).status_code == 403
+```
+
+- [ ] **Step 7: 跑后端测试**
+
+Run: `.\\.venv\\Scripts\\python.exe -m pytest tests/test_document_images.py tests/test_documents_api.py tests/test_documents.py -q`
+Expected: 全绿。
+
+- [ ] **Step 8: 提交**
+
+```powershell
+git add backend/services/document_images.py backend/routes/documents.py tests/test_document_images.py tests/test_documents_api.py
+git commit -m "feat(doc): Task3 Markdown 图片存储与签名 URL（pytest N passed）"
+```
+
+---
+
+### Task 4: 编辑器插图接线
+
+**Files:**
+- Modify: `frontend/src/api/documents.js`
+- Modify: `frontend/src/components/MarkdownEditor.vue`
+- Modify: `frontend/src/utils/markdown.js`
+- Modify: `frontend/src/views/DocumentView.vue`
+- Modify: `frontend/tests/markdown-editor.spec.js`
+- Modify: `frontend/tests/phase14-task7.spec.js`（如受影响）
+
+**Interfaces:**
+- Consumes: `POST /api/documents/<id>/images` → `{image:{name,size,mime,url}}`
+- Consumes: `POST /api/documents/<id>/images/sign` → `{images:[{name,url}]}`
+- Produces: `<MarkdownEditor :document-id="id" />`，上传走自定义 `handler`
+
+- [ ] **Step 1: 补 API 封装**
+
+`frontend/src/api/documents.js` 追加：
+
+```js
+  // 上传 Markdown 内嵌图片，返回签名 URL
+  uploadImage: (id, file) => {
+    const form = new FormData()
+    form.append('file', file)
+    return client.post(`/documents/${id}/images`, form)
+  },
+  // 为已有图片批量换发签名 URL
+  resignImages: (id) => client.post(`/documents/${id}/images/sign`),
+```
+
+- [ ] **Step 2: 写失败测试（上传回调）**
+
+在 `frontend/tests/markdown-editor.spec.js` 追加：
+
+```js
+const uploadImage = vi.fn()
+vi.mock('../src/api/documents', () => ({
+  documentsApi: {
+    uploadImage: (...args) => uploadImage(...args),
+    resignImages: vi.fn(),
+  },
+}))
+
+it('图片上传成功后返回可直接插入的 URL', async () => {
+  uploadImage.mockResolvedValue({
+    data: { image: { url: '/api/documents/1/images/a.png?exp=1&sig=x' } },
+  })
+  mount(MarkdownEditor, { props: { modelValue: '', documentId: '1' } })
+  const handler = instances.at(-1).options.upload.handler
+
+  const result = await handler([new File(['x'], 'a.png', { type: 'image/png' })])
+
+  expect(uploadImage).toHaveBeenCalledWith('1', expect.any(File))
+  expect(result).toContain('/api/documents/1/images/a.png')
+})
+
+it('图片上传失败时返回错误文案而不是抛出', async () => {
+  uploadImage.mockRejectedValue({
+    response: { data: { error: '单张图片不能超过 5MB' } },
+  })
+  mount(MarkdownEditor, { props: { modelValue: '', documentId: '1' } })
+  const handler = instances.at(-1).options.upload.handler
+
+  const result = await handler([new File(['x'], 'big.png', { type: 'image/png' })])
+
+  expect(result).toBe('单张图片不能超过 5MB')
+})
+```
+
+- [ ] **Step 3: 运行测试确认失败**
+
+Run: `cd frontend; npx vitest run tests/markdown-editor.spec.js`
+Expected: FAIL，`options.upload` 为 undefined。
+
+- [ ] **Step 4: 组件加上传配置**
+
+`MarkdownEditor.vue` 在 Task2 已声明 `documentId` prop，这里补上传配置：
+
+```js
+    upload: {
+      accept: 'image/png,image/jpeg,image/gif,image/webp',
+      max: 5 * 1024 * 1024,
+      multiple: false,
+      handler: async (files) => {
+        const file = files?.[0]
+        if (!file) return '未选择图片'
+        try {
+          const { data } = await documentsApi.uploadImage(props.documentId, file)
+          return data.image.url
+        } catch (error) {
+          return errorMessage(error, '图片上传失败')
+        }
+      },
+    },
+```
+
+`toolbar` 里补上 `'upload'`（Task2 为避免后端未就绪时点上传报错，
+先没放；Task4 后端已完成后加回）。
+
+- [ ] **Step 5: 让只读预览也放行签名图片**
+
+`frontend/src/utils/markdown.js` 的 `isRenderableImageSource` 改为：
+
+```js
+function isRenderableImageSource(src) {
+  const value = (src || '').trim()
+  return /^https?:\/\//i.test(value)
+    || /^data:image\//i.test(value)
+    // 文档内嵌图片：/api/documents/<id>/images/<name>?exp=&sig=
+    || /^\/api\/documents\/\d+\/images\/[A-Za-z0-9_-]+\.(png|jpe?g|gif|webp)\?/.test(value)
+}
+```
+
+并在 `phase14-task7.spec.js` 补一条：签名图片 URL 不被替换成占位文本。
+
+```js
+it('签名图片 URL 正常渲染为 img', () => {
+  const html = renderMarkdown(
+    '![图](/api/documents/1/images/abc12345.png?exp=1&sig=x)',
+  )
+  expect(html).toContain('<img')
+  expect(html).not.toContain('相对路径图片')
+})
+```
+
+- [ ] **Step 6: 打开文档时刷新签名**
+
+`DocumentView.vue` 的 `load()` 里 `store.load()` 之后调用 `refreshImageSignatures()`
+（只对 md/txt 且可编辑的文档执行；历史版本预览不换签）：
+
+```js
+async function load() {
+  try {
+    await store.load(props.documentId)
+    await refreshPreview()
+    await refreshImageSignatures()
+  } catch (error) {
+    ui.toast(errorMessage(error, '加载文档失败'), 'error')
+  }
+}
+```
+
+```js
+// 签名 URL 24h 过期：进入文档时批量换签，保证旧正文里的图片仍能显示
+async function refreshImageSignatures() {
+  if (!store.document?.can_edit_text) return
+  // 只处理当前版本；浏览历史版本时正文只读，不换签
+  if (store.selectedVersionId !== store.document?.current_version?.id) return
+  try {
+    const { data } = await documentsApi.resignImages(props.documentId)
+    const map = new Map(data.images.map((item) => [item.name, item.url]))
+    let content = store.content || ''
+    let changed = false
+    content = content.replace(
+      /\/api\/documents\/\d+\/images\/([A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp))\?[^)\s]*/g,
+      (full, name) => {
+        const next = map.get(name)
+        if (next && next !== full) {
+          changed = true
+          return next
+        }
+        return full
+      },
+    )
+    if (changed) store.content = content
+  } catch (error) {
+    // 换签失败不阻断阅读，图片可能显示为破图
+  }
+}
+```
+
+> 这一步只改前端展示用的 `store.content`，**不自动保存**；
+> 用户点保存时才写入新版本，避免"只是打开文档就产生新版本"。
+
+- [ ] **Step 7: 跑测试**
+
+Run: `cd frontend; npm run test:unit`
+Expected: 全绿。
+
+Run: `cd frontend; npm run build`
+Expected: 通过。
+
+- [ ] **Step 8: 提交**
+
+```powershell
+git add frontend/src/api/documents.js frontend/src/components/MarkdownEditor.vue frontend/src/utils/markdown.js frontend/src/views/DocumentView.vue frontend/tests/markdown-editor.spec.js frontend/tests/phase14-task7.spec.js
+git commit -m "feat(frontend): Task4 Markdown 编辑器插图与签名刷新（pytest N passed）"
+```
+
+---
+
+### Task 5: 编辑链路接入与 E2E 兼容
 
 **Files:**
 - Modify: `frontend/src/components/DocumentReader.vue`
@@ -727,22 +1391,23 @@ Expected: 全绿。
 
 ```powershell
 git add frontend/src/components/DocumentReader.vue frontend/e2e/smoke.spec.js frontend/e2e/phase13.spec.js
-git commit -m "feat(frontend): Task3 Markdown 所见即所得接入编辑链路（pytest 464 passed）"
+git commit -m "feat(frontend): Task5 Markdown 所见即所得接入编辑链路（pytest N passed）"
 ```
 
 ---
 
-### Task 4: 全量验收、视觉核对与文档回写
+### Task 6: 全量验收、视觉核对与文档回写
 
 **Files:**
 - Modify: `docs/superpowers/plans/README.md`
 - Modify: `README.md`（功能概览补一句预览/编辑能力）
 - Modify: `docs/superpowers/specs/2026-12-08-phase17-docx-preview-md-editor.md`（回写实施结果）
+- Modify: `frontend/e2e/ui-regression.spec.js`（新增插图 E2E）
 
 - [ ] **Step 1: 后端全量回归**
 
 Run: `.\\.venv\\Scripts\\python.exe -m pytest -q`
-Expected: 464 passed（本阶段无后端改动）。
+Expected: 464 + 新增图片用例（约 471 passed），以实际数字回写。
 
 - [ ] **Step 2: 前端全量**
 
@@ -767,6 +1432,62 @@ cd frontend
 
 Expected: 51 passed / 0 skipped（用例数按实际更新记录）。
 
+- [ ] **Step 3.1: 新增插图 E2E**
+
+在 `frontend/e2e/ui-regression.spec.js` 追加一条端到端用例：
+
+```js
+test('Markdown 编辑器可插入图片并在保存后仍显示', async ({ page, request }) => {
+  // 1. 用接口建一个 md 文档
+  const admin = await request.post('/api/auth/login', {
+    data: { username: 'admin', password: ADMIN_PASSWORD },
+  })
+  const headers = { Authorization: `Bearer ${(await admin.json()).access_token}` }
+  const suffix = Date.now().toString(36)
+  const parent = await request.post('/api/nodes', {
+    headers,
+    data: { parent_id: null, node_type: 'category', name: `E2E图片根-${suffix}` },
+  })
+  const parentId = (await parent.json()).node.id
+  const created = await request.post('/api/documents', {
+    headers,
+    multipart: {
+      parent_id: String(parentId),
+      title: `E2E图片文档-${suffix}`,
+      file: { name: 'img.md', mimeType: 'text/markdown', buffer: Buffer.from('# 图\n') },
+    },
+  })
+  const documentId = (await created.json()).document.id
+
+  // 2. 上传图片拿签名 URL
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  )
+  const uploaded = await request.post(`/api/documents/${documentId}/images`, {
+    headers,
+    multipart: {
+      file: { name: 'dot.png', mimeType: 'image/png', buffer: png },
+    },
+  })
+  expect(uploaded.ok()).toBeTruthy()
+  const imageUrl = (await uploaded.json()).image.url
+
+  // 3. 把图片写进正文并保存
+  await request.put(`/api/documents/${documentId}/content`, {
+    headers,
+    data: { content: `# 图\n\n![点](${imageUrl})\n` },
+  })
+
+  // 4. 打开页面，确认图片真实加载（naturalWidth > 0）
+  await login(page, 'admin', ADMIN_PASSWORD)
+  await page.goto(`/document/${documentId}`)
+  const image = page.locator('.reader__markdown img').first()
+  await expect(image).toBeVisible()
+  expect(await image.evaluate((node) => node.naturalWidth)).toBeGreaterThan(0)
+})
+```
+
 - [ ] **Step 4: 视觉核对**
 
 在 1440 / 768 / 375 三档截图：
@@ -774,6 +1495,7 @@ Expected: 51 passed / 0 skipped（用例数按实际更新记录）。
 - docx 预览页（含表格与标题）
 - Markdown 编辑态
 - Markdown 只读态
+- Markdown 含图片的只读态
 
 保存到 `frontend/test-results/visual-phase17-*`，人工确认：
 
@@ -803,13 +1525,15 @@ cd frontend
 
 - `docs/superpowers/plans/README.md` 增加阶段十七行与状态段；
 - 规格文件追加「八、实施结果」：实际数字、与规格的偏差、已知取舍；
-- `README.md` 功能概览补：docx 高保真预览、Markdown 所见即所得编辑。
+- `README.md` 功能概览补：docx 高保真预览、Markdown 所见即所得编辑、Markdown 插图。
+- `deploy/docker/README.md` 与 `deploy/linux.md` 的「目录」说明补一句：
+  文档图片存放在 `uploads/documents/<id>/images/`，随上传目录一起备份。
 
 - [ ] **Step 6: 提交**
 
 ```powershell
-git add docs/superpowers/plans/README.md docs/superpowers/specs/2026-12-08-phase17-docx-preview-md-editor.md README.md
-git commit -m "docs(ops): 回写阶段十七验收结果（pytest 464 passed）"
+git add docs/superpowers/plans/README.md docs/superpowers/specs/2026-12-08-phase17-docx-preview-md-editor.md README.md deploy/docker/README.md deploy/linux.md
+git commit -m "docs(ops): 回写阶段十七验收结果（pytest N passed）"
 ```
 
 ---
@@ -822,16 +1546,21 @@ git commit -m "docs(ops): 回写阶段十七验收结果（pytest 464 passed）"
 | --- | --- |
 | docx 高保真（字体/对齐/分页/页眉页脚） | Task1 |
 | docx 安全（altChunks/批注/20MB 上限） | Task1 Step3 |
-| Markdown 所见即所得 | Task2 + Task3 |
+| Markdown 所见即所得 | Task2 + Task5 |
 | 断网可用（无 CDN） | Task2 Step3/4 |
-| 保存即新版本、脏标记、版本切换确认 | Task3 |
-| 只读用户不受影响 | Task3 Step3（保留只读分支） |
-| 可读性/对比度/响应式 | Task4 Step2/4 |
+| Markdown 插图（上传/鉴权/离线） | Task3 + Task4 |
+| 图片签名过期自动刷新 | Task4 Step6 |
+| 保存即新版本、脏标记、版本切换确认 | Task5 |
+| 只读用户不受影响 | Task5 Step3（保留只读分支） |
+| 可读性/对比度/响应式 | Task6 Step2/4 |
 
 **类型一致性**
 
 - `renderDocxTo(source, container, styleContainer)` 在 Task1 定义并在 Task1 组件中使用；
-- `MarkdownEditor` 的 `getValue()` 在 Task2 定义、Task3 消费；
-- `DOCX_MAX_BYTES` 仅 Task1 使用，未跨任务泄漏命名。
+- `MarkdownEditor` 的 `getValue()` 在 Task2 定义、Task5 消费；
+- `save_document_image` / `sign_image_url` / `verify_image_signature` 在 Task3 定义，
+  Task3 的路由与 Task4 的前端共用同一套 URL 约定
+  （`/api/documents/<id>/images/<name>?exp=&sig=`）；
+- `DOCX_MAX_BYTES`、`MAX_DOCUMENT_IMAGE_SIZE` 各自独立，未跨任务混用。
 
 **无占位符**：所有步骤均含可执行命令或完整代码。
