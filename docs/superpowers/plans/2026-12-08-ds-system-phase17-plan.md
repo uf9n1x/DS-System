@@ -1260,7 +1260,7 @@ async function typeIntoEditor(editor, text) {
 }
 ```
 
-- [ ] **Step 1: 先改 E2E（定义新契约）**
+- [x] **Step 1: 先改 E2E（定义新契约）**
 
 `frontend/e2e/phase13.spec.js` 的 `openEditor` 改为：
 
@@ -1302,12 +1302,12 @@ await typeIntoEditor(editor, 'E2E 文档正文（已编辑）')
 > `smoke.spec.js` 与 `phase13.spec.js` 各自文件顶部都要定义 `typeIntoEditor`，
 > 或抽到 `frontend/e2e/helpers.js` 并在两处 import。
 
-- [ ] **Step 2: 运行 E2E 确认失败**
+- [x] **Step 2: 运行 E2E 确认失败**
 
 Run: `cd frontend; .\node_modules\.bin\playwright.cmd test e2e/smoke.spec.js --workers=1 -g "文档"`
 Expected: FAIL，找不到 `[data-test="md-editor"]`。
 
-- [ ] **Step 3: 接入 MarkdownEditor**
+- [x] **Step 3: 接入 MarkdownEditor**
 
 `DocumentReader.vue` 模板中 `isTextPreview` 分支改为：
 
@@ -1360,7 +1360,7 @@ function save() {
 > `mdEditor.value` 为 `null`，`??` 会正确回落到 `draft`。不要用 `||`，
 > 否则空文档会被误判为"无内容"而读不到编辑器值。
 
-- [ ] **Step 4: 补编辑器高度样式**
+- [x] **Step 4: 补编辑器高度样式**
 
 `.reader__text` 增加：
 
@@ -1379,7 +1379,7 @@ function save() {
 }
 ```
 
-- [ ] **Step 5: 跑该区域测试**
+- [x] **Step 5: 跑该区域测试**
 
 Run: `cd frontend; npm run test:unit`
 Expected: 全绿。
@@ -1387,7 +1387,7 @@ Expected: 全绿。
 Run: `cd frontend; .\node_modules\.bin\playwright.cmd test e2e/smoke.spec.js e2e/phase13.spec.js --workers=1`
 Expected: 全绿。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add frontend/src/components/DocumentReader.vue frontend/e2e/smoke.spec.js frontend/e2e/phase13.spec.js
