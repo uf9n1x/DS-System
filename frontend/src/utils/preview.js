@@ -34,6 +34,33 @@ export function isDocx(filename) {
 }
 
 /**
+ * 计算 docx 源的实际字节数。
+ *
+ * Blob 使用 size；ArrayBuffer 与 ArrayBufferView 使用 byteLength；
+ * 无法识别的源按 0 处理，避免误拦截。
+ *
+ * @param {Blob|ArrayBuffer|ArrayBufferView|*} source 文件内容
+ * @returns {number} 字节数
+ */
+function getDocxSourceSize(source) {
+  if (typeof source?.size === 'number') return source.size
+  if (source instanceof ArrayBuffer) return source.byteLength
+  if (ArrayBuffer.isView(source)) return source.byteLength
+  return 0
+}
+
+/**
+ * 清空 docx 正文与样式容器，避免失败或版本切换残留。
+ *
+ * @param {HTMLElement} container 正文容器
+ * @param {HTMLElement|null} styleContainer 样式容器
+ */
+function clearDocxContainers(container, styleContainer) {
+  container.innerHTML = ''
+  if (styleContainer) styleContainer.innerHTML = ''
+}
+
+/**
  * 把 docx 渲染为接近 Word 原排版的 HTML。
  *
  * 为什么用 docx-preview：mammoth 只保留语义结构，字体/字号/颜色/对齐/分页
@@ -45,25 +72,29 @@ export function isDocx(filename) {
  * @returns {Promise<void>}
  */
 export async function renderDocxTo(source, container, styleContainer = null) {
-  const size = typeof source?.size === 'number' ? source.size : 0
+  const size = getDocxSourceSize(source)
   if (size > DOCX_MAX_BYTES) {
     throw new Error('docx 文件超过 20MB，请下载后查看')
   }
   const { renderAsync } = await import('docx-preview')
-  container.innerHTML = ''
-  if (styleContainer) styleContainer.innerHTML = ''
-  await renderAsync(source, container, styleContainer, {
-    className: 'docx',
-    inWrapper: true,
-    breakPages: true,
-    renderHeaders: true,
-    renderFooters: true,
-    renderFootnotes: true,
-    renderEndnotes: true,
-    renderComments: false,
-    renderAltChunks: false,
-    useBase64URL: true,
-  })
+  clearDocxContainers(container, styleContainer)
+  try {
+    await renderAsync(source, container, styleContainer, {
+      className: 'docx',
+      inWrapper: true,
+      breakPages: true,
+      renderHeaders: true,
+      renderFooters: true,
+      renderFootnotes: true,
+      renderEndnotes: true,
+      renderComments: false,
+      renderAltChunks: false,
+      useBase64URL: true,
+    })
+  } catch (error) {
+    clearDocxContainers(container, styleContainer)
+    throw error
+  }
 }
 
 /**

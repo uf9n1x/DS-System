@@ -145,8 +145,20 @@ async function renderPreview() {
 
     if (isDocxPreview.value) {
       if (!docxBody.value) return
-      await renderDocxTo(blob, docxBody.value, docxStyle.value)
+      // 先渲染到临时容器，避免失效渲染在 await 期间污染共享 DOM
+      const tempBody = document.createElement('div')
+      const tempStyle = document.createElement('div')
+      await renderDocxTo(blob, tempBody, tempStyle)
       if (token !== renderToken) return
+      const targetBody = docxBody.value
+      const targetStyle = docxStyle.value
+      if (!targetBody) return
+      targetBody.innerHTML = ''
+      if (targetStyle) targetStyle.innerHTML = ''
+      while (tempBody.firstChild) targetBody.appendChild(tempBody.firstChild)
+      if (targetStyle) {
+        while (tempStyle.firstChild) targetStyle.appendChild(tempStyle.firstChild)
+      }
       return
     }
     if (isPdfPreview.value) {
@@ -343,7 +355,7 @@ watch(draft, (value) => {
 
 .reader__docx-body :deep(.docx-wrapper > section.docx) {
   margin: 0 auto var(--space-4);
-  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08);
+  box-shadow: var(--shadow-1);
 }
 
 .reader__docx-body {

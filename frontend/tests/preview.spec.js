@@ -52,6 +52,16 @@ describe('renderDocxTo', () => {
     expect(renderAsync).not.toHaveBeenCalled()
   })
 
+  it('超过 20MB 的 ArrayBuffer 直接拒绝，不调用渲染器', async () => {
+    const source = new ArrayBuffer(DOCX_MAX_BYTES + 1)
+
+    await expect(
+      renderDocxTo(source, document.createElement('div')),
+    ).rejects.toThrow('20MB')
+
+    expect(renderAsync).not.toHaveBeenCalled()
+  })
+
   it('渲染到正文容器，样式写入独立样式容器', async () => {
     renderAsync.mockResolvedValue(undefined)
     const body = document.createElement('div')
@@ -85,13 +95,20 @@ describe('renderDocxTo', () => {
   })
 
   it('渲染失败时错误向上传播，且容器不残留半成品', async () => {
-    renderAsync.mockRejectedValue(new Error('broken docx'))
+    renderAsync.mockImplementation(async (source, body, style) => {
+      body.innerHTML = '<p>半成品</p>'
+      if (style) style.innerHTML = '<style>.partial{color:red}</style>'
+      throw new Error('broken docx')
+    })
     const body = document.createElement('div')
-    body.innerHTML = '<p>旧版本</p>'
+    const style = document.createElement('div')
 
-    await expect(renderDocxTo(new Blob(['x']), body)).rejects.toThrow('broken docx')
+    await expect(
+      renderDocxTo(new Blob(['x']), body, style),
+    ).rejects.toThrow('broken docx')
 
     expect(body.innerHTML).toBe('')
+    expect(style.innerHTML).toBe('')
   })
 
   it('ArrayBuffer 无 size 字段时不会被误判超限', async () => {
