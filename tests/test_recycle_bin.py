@@ -150,6 +150,43 @@ def test_document_purge_handler_replaces_placeholder(db_session, make_user):
     assert db_session.get(Node, document.id) is None
 
 
+def test_purge_document_removes_images_but_keeps_siblings(
+    db_session, make_user,
+):
+    """永久删除文档时删除 images 目录，但保留同目录其它文件。"""
+    import os
+    from io import BytesIO
+
+    from backend.services.document_images import image_path, save_document_image
+    from backend.services.documents import create_document
+    from backend.utils.paths import get_upload_folder
+
+    admin = make_user('admin', role='admin')
+    root = create_node(admin, None, 'category', '图片回收根')
+    document = create_document(
+        admin, root.id, '图片回收文档', '# 图'.encode('utf-8'), 'report.md',
+    )
+    saved = save_document_image(
+        admin, document, BytesIO(b'\x89PNG\r\n\x1a\n'), 'dot.png',
+    )
+    image_file = image_path(document.id, saved['name'])
+    images_dir = os.path.dirname(image_file)
+    sibling = os.path.join(
+        get_upload_folder(), 'documents', str(document.id), 'keep.txt',
+    )
+    with open(sibling, 'wb') as handle:
+        handle.write(b'keep')
+
+    batch_id, _ = soft_delete_subtree(admin, root)
+    db_session.commit()
+    purge_batch(admin, batch_id, root.name)
+    db_session.expire_all()
+
+    assert not os.path.exists(images_dir)
+    assert not os.path.exists(image_file)
+    assert os.path.exists(sibling)
+
+
 def test_delete_parent_keeps_existing_child_batch(db_session, make_user):
     """子节点先删、父节点后删时，不能覆盖子节点原批次。"""
     admin = make_user('admin', role='admin')

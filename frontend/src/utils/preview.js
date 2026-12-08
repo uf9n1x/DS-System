@@ -37,16 +37,19 @@ export function isDocx(filename) {
  * 计算 docx 源的实际字节数。
  *
  * Blob 使用 size；ArrayBuffer 与 ArrayBufferView 使用 byteLength；
- * 无法识别的源按 0 处理，避免误拦截。
+ * 无法识别的源返回 null，由调用方拒绝渲染，避免未知大小绕过 20MB 上限。
  *
  * @param {Blob|ArrayBuffer|ArrayBufferView|*} source 文件内容
- * @returns {number} 字节数
+ * @returns {number|null} 字节数；无法确定时为 null
  */
 function getDocxSourceSize(source) {
-  if (typeof source?.size === 'number') return source.size
+  if (typeof source?.size === 'number' && Number.isFinite(source.size)) {
+    return source.size
+  }
   if (source instanceof ArrayBuffer) return source.byteLength
   if (ArrayBuffer.isView(source)) return source.byteLength
-  return 0
+  if (typeof source === 'string') return new Blob([source]).size
+  return null
 }
 
 /**
@@ -73,6 +76,9 @@ function clearDocxContainers(container, styleContainer) {
  */
 export async function renderDocxTo(source, container, styleContainer = null) {
   const size = getDocxSourceSize(source)
+  if (size === null) {
+    throw new Error('无法读取文件大小，已拒绝预览，请下载后查看')
+  }
   if (size > DOCX_MAX_BYTES) {
     throw new Error('docx 文件超过 20MB，请下载后查看')
   }

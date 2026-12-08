@@ -69,6 +69,7 @@
         :model-value="store.content"
         :document="store.document"
         :version="currentVersion"
+        :version-id="currentVersion?.id"
         :preview-url="previewUrl"
         @download="downloadCurrent"
         @save="saveContent"
@@ -285,9 +286,10 @@ function replaceOutsideInlineCode(line, replacer) {
  *
  * @param {string} content Markdown 正文
  * @param {Map<string, string>} urlByName 文件名到新签名 URL 的映射
+ * @param {number|string} documentId 当前文档 ID；只替换属于该文档的图片
  * @returns {string} 替换后的正文
  */
-function replaceSignedImageUrls(content, urlByName) {
+function replaceSignedImageUrls(content, urlByName, documentId) {
   let fence = null
   const lines = String(content || '').split('\n')
   const replaced = lines.map((line) => {
@@ -305,8 +307,12 @@ function replaceSignedImageUrls(content, urlByName) {
     }
     if (fence) return line
     return replaceOutsideInlineCode(line, (segment) => segment.replace(
-      /\/api\/documents\/\d+\/images\/([A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp))\?exp=\d+&sig=[0-9a-fA-F]{64}/g,
-      (full, name) => urlByName.get(name) || full,
+      /\/api\/documents\/(\d+)\/images\/([A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp))\?exp=\d+&sig=[0-9a-fA-F]{64}/g,
+      (full, urlDocumentId, name) => (
+        String(urlDocumentId) === String(documentId)
+          ? urlByName.get(name) || full
+          : full
+      ),
     ))
   })
   return replaced.join('\n')
@@ -340,7 +346,7 @@ async function load() {
 /**
  * 进入文档时批量换发图片签名 URL，避免 24 小时过期后正文图片失效。
  *
- * 仅处理可编辑的 Markdown/TXT 当前版本；历史版本只读，不做换签。
+ * 处理所有可预览的 Markdown/TXT 当前版本（含只读用户）；历史版本只读，不做换签。
  * 响应返回后复核文档、版本与代次，并跳过正在编辑的阅读器。
  * 换签结果只更新展示用内容，不触发保存或生成新版本。
  *
@@ -348,7 +354,7 @@ async function load() {
  * @returns {Promise<void>}
  */
 async function refreshImageSignatures(generation) {
-  if (!store.document?.can_edit_text) return
+  if (!store.document?.can_preview) return
   const documentId = props.documentId
   const selectedVersionId = store.selectedVersionId
   const currentVersionId = store.document?.current_version?.id
@@ -361,14 +367,14 @@ async function refreshImageSignatures(generation) {
     if (!isCurrentSignatureContext(
       generation, documentId, selectedVersionId, currentVersionId,
     )) return
-    if (!store.document?.can_edit_text) return
+    if (!store.document?.can_preview) return
     if (readerRef.value?.isEditing?.()) return
 
     const urlByName = new Map(
       (data.images || []).map((item) => [item.name, item.url])
     )
     const content = store.content || ''
-    const next = replaceSignedImageUrls(content, urlByName)
+    const next = replaceSignedImageUrls(content, urlByName, documentId)
     if (next !== content) store.content = next
   } catch {
     // 换签失败不阻断阅读，正文与旧链接保持原样

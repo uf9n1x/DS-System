@@ -62,6 +62,14 @@ describe('renderDocxTo', () => {
     expect(renderAsync).not.toHaveBeenCalled()
   })
 
+  it('未知大小的对象直接拒绝，不调用渲染器', async () => {
+    await expect(
+      renderDocxTo({ data: 'unknown' }, document.createElement('div')),
+    ).rejects.toThrow('无法读取文件大小')
+
+    expect(renderAsync).not.toHaveBeenCalled()
+  })
+
   it('渲染到正文容器，样式写入独立样式容器', async () => {
     renderAsync.mockResolvedValue(undefined)
     const body = document.createElement('div')

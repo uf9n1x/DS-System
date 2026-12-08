@@ -13,6 +13,7 @@ import { errorMessage } from '../api/client'
 const props = defineProps({
   modelValue: { type: String, default: '' },
   documentId: { type: [String, Number], default: '' },
+  versionId: { type: [String, Number], default: '' },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -154,11 +155,16 @@ async function handleUpload(files) {
   if (!file) return '未选择图片'
   if (file.size > MAX_UPLOAD_BYTES) return '单张图片不能超过 5MB'
   if (!isAllowedImageFile(file)) return '只允许 png/jpg/jpeg/gif/webp 图片'
+  const startedDocumentId = props.documentId
+  const startedVersionId = props.versionId
   try {
     const { data } = await documentsApi.uploadImage(props.documentId, file)
     const url = data?.image?.url
     if (typeof url !== 'string' || !url) return '图片上传失败'
     if (disposed) return null
+    // 上传期间切换文档或版本时，旧响应不得插入新编辑器
+    if (String(props.documentId) !== String(startedDocumentId)) return null
+    if (String(props.versionId) !== String(startedVersionId)) return null
     if (!ready || !vditor) return '编辑器尚未就绪'
 
     const markdown = `![${imageAltText(file.name)}](${url})`
@@ -285,5 +291,25 @@ defineExpose({ getValue })
   font-size: 16.5px;
   line-height: 1.9;
   color: var(--ink);
+}
+
+/* Vditor 默认工具按钮仅 25px 宽且清空焦点环，这里扩到可点击目标下限 */
+.md-editor :deep(.vditor-toolbar__item) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.md-editor :deep(.vditor-toolbar__item .vditor-tooltipped) {
+  width: 100%;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.md-editor :deep(.vditor-toolbar__item .vditor-tooltipped:focus),
+.md-editor :deep(.vditor-toolbar__item .vditor-tooltipped:focus-visible) {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
 }
 </style>

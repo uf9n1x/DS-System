@@ -337,12 +337,16 @@ def purge_expired(days=30):
 
 def purge_document_nodes(nodes):
     """
-    彻底删除文档：先删版本文件，再删文档与版本记录。
+    彻底删除文档：先删版本文件与插图目录，再删文档与版本记录。
 
     Args:
         nodes: 属于 document 类型的节点列表。
     """
+    import os
+    import shutil
+
     from ..models.document import Document, DocumentVersion
+    from ..utils.paths import get_upload_folder
     from .document_files import remove_version_file
 
     documents = Document.query.filter(
@@ -353,6 +357,12 @@ def purge_document_nodes(nodes):
         for version in versions:
             remove_version_file(version)
             db.session.delete(version)
+        shutil.rmtree(
+            os.path.join(
+                get_upload_folder(), 'documents', str(document.id), 'images',
+            ),
+            ignore_errors=True,
+        )
         db.session.delete(document)
     db.session.flush()
 

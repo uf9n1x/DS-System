@@ -70,6 +70,7 @@ const OLD_URL = `/api/documents/9/images/a.png?exp=1&sig=${OLD_SIG}`
 const NEW_URL = `/api/documents/9/images/a.png?exp=2&sig=${NEW_SIG}`
 const DOC10_OLD_URL = `/api/documents/10/images/b.png?exp=1&sig=${OLD_SIG}`
 const DOC10_NEW_URL = `/api/documents/10/images/b.png?exp=2&sig=${OTHER_SIG}`
+const DOC10_SAME_NAME_URL = `/api/documents/10/images/a.png?exp=1&sig=${OLD_SIG}`
 
 /**
  * 构造文档详情对象。
@@ -177,6 +178,52 @@ describe('DocumentView 图片签名刷新', () => {
     expect(state.content).toContain(`![示例](${OLD_URL})`)
     expect(state.content).toContain(`行内 \`${OLD_URL}\` 示例`)
     expect(documentsApi.saveContent).not.toHaveBeenCalled()
+  })
+
+  it('只读用户也会换签并替换展示内容', async () => {
+    state.document = {
+      ...makeDocument(9, 3, 'note.md', `![图](${OLD_URL})`),
+      permission: 'view',
+      can_edit_text: false,
+    }
+    documentsApi.resignImages.mockResolvedValue({
+      data: { images: [{ name: 'a.png', url: NEW_URL }] },
+    })
+
+    mountView()
+    await flushPromises()
+
+    expect(documentsApi.resignImages).toHaveBeenCalledWith('9')
+    expect(state.content).toBe(`![图](${NEW_URL})`)
+    expect(documentsApi.saveContent).not.toHaveBeenCalled()
+  })
+
+  it('历史版本只读，不调用换签接口', async () => {
+    state.selectedVersionId = 2
+
+    mountView()
+    await flushPromises()
+
+    expect(documentsApi.resignImages).not.toHaveBeenCalled()
+  })
+
+  it('只替换当前文档的图片，跨文档同名文件保持原样', async () => {
+    state.content = [
+      `![当前](${OLD_URL})`,
+      `![其它](${DOC10_SAME_NAME_URL})`,
+    ].join('\n')
+    documentsApi.resignImages.mockResolvedValue({
+      data: { images: [{ name: 'a.png', url: NEW_URL }] },
+    })
+
+    mountView()
+    await flushPromises()
+
+    expect(state.content).toContain(`![当前](${NEW_URL})`)
+    expect(state.content).toContain(`![其它](${DOC10_SAME_NAME_URL})`)
+    expect(state.content).not.toContain(
+      `![其它](${NEW_URL})`,
+    )
   })
 
   it('换签返回前切换版本时丢弃旧响应', async () => {

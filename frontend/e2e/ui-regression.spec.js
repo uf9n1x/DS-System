@@ -769,3 +769,123 @@ test.describe('Markdown 插图（阶段十七）', () => {
     ), { timeout: 10000 }).toBeGreaterThan(0)
   })
 })
+
+test.describe('阶段十七可访问性几何（Task6 收口）', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('编辑/保存/下载与 Vditor 工具按钮满足 44px 与焦点环', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    expect(admin.ok()).toBeTruthy()
+    const headers = {
+      Authorization: `Bearer ${(await admin.json()).access_token}`,
+    }
+    const parent = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E验收根-${suffix}` },
+    })
+    expect(parent.ok()).toBeTruthy()
+    const parentId = (await parent.json()).node.id
+
+    const md = await request.post('/api/documents', {
+      headers,
+      multipart: {
+        parent_id: String(parentId),
+        title: `E2E验收文档-${suffix}`,
+        file: {
+          name: 'a11y.md',
+          mimeType: 'text/markdown',
+          buffer: Buffer.from('# 可访问性核对\n\n正文内容。\n', 'utf-8'),
+        },
+      },
+    })
+    expect(md.ok()).toBeTruthy()
+    const markdownId = (await md.json()).document.id
+
+    const xlsx = await request.post('/api/documents', {
+      headers,
+      multipart: {
+        parent_id: String(parentId),
+        title: `E2E验收附件-${suffix}`,
+        file: {
+          name: 'a11y.xlsx',
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          buffer: Buffer.from('PK\u0003\u0004'),
+        },
+      },
+    })
+    expect(xlsx.ok()).toBeTruthy()
+    const xlsxId = (await xlsx.json()).document.id
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+
+    /**
+     * 断言控件矩形宽高均不小于 44px。
+     *
+     * @param {import('@playwright/test').Locator} locator 目标控件
+     * @param {string} label 日志标签
+     * @returns {Promise<void>}
+     */
+    async function expectTargetSize(locator, label) {
+      const box = await locator.boundingBox()
+      expect(box, `${label} 应可见`).not.toBeNull()
+      expect(box.width, `${label} 宽度`).toBeGreaterThanOrEqual(44)
+      expect(box.height, `${label} 高度`).toBeGreaterThanOrEqual(44)
+    }
+
+    /**
+     * 键盘聚焦后读取计算样式中的焦点环。
+     *
+     * @param {import('@playwright/test').Locator} locator 目标控件
+     * @param {string} label 日志标签
+     * @returns {Promise<void>}
+     */
+    async function expectFocusRing(locator, label) {
+      await page.keyboard.press('Tab')
+      await locator.focus()
+      const outline = await locator.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return {
+          width: style.outlineWidth,
+          offset: style.outlineOffset,
+        }
+      })
+      expect(outline.width, `${label} outlineWidth`).toBe('2px')
+      expect(outline.offset, `${label} outlineOffset`).toBe('2px')
+    }
+
+    await page.goto(`/document/${markdownId}`)
+    const edit = page.locator('.reader__edit')
+    await expect(edit).toBeVisible()
+    await expectTargetSize(edit, '编辑按钮')
+    await expectFocusRing(edit, '编辑按钮')
+
+    await edit.click()
+    const save = page.locator('.reader__save')
+    await expect(save).toBeVisible()
+    await expectTargetSize(save, '保存按钮')
+    await expectFocusRing(save, '保存按钮')
+
+    const tool = page.locator('.vditor-toolbar__item .vditor-tooltipped').first()
+    await expect(tool).toBeVisible()
+    await expectTargetSize(tool, 'Vditor 首个工具按钮')
+    await expectFocusRing(tool, 'Vditor 首个工具按钮')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.waitForTimeout(300)
+    const mobile = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }))
+    expect(mobile.scrollWidth).toBeLessThanOrEqual(mobile.clientWidth + 1)
+    await expectTargetSize(tool, '375 档 Vditor 首个工具按钮')
+
+    await page.goto(`/document/${xlsxId}`)
+    const download = page.locator('.reader__download')
+    await expect(download).toBeVisible()
+    await expectTargetSize(download, '下载按钮')
+    await expectFocusRing(download, '下载按钮')
+  })
+})

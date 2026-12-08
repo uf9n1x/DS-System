@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 const instances = []
 const { uploadImage, resignImages } = vi.hoisted(() => ({
@@ -65,6 +65,19 @@ vi.mock('vditor/dist/index.css', () => ({}))
 
 const MarkdownEditor = (await import('../src/components/MarkdownEditor.vue')).default
 const SIGNED_URL = `/api/documents/1/images/a.png?exp=1&sig=${'a'.repeat(64)}`
+
+/**
+ * 创建可手动 resolve 的 Promise。
+ *
+ * @returns {{promise: Promise, resolve: Function}} 延迟对象
+ */
+function deferred() {
+  let resolve
+  const promise = new Promise((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
 
 describe('MarkdownEditor', () => {
   beforeEach(() => {
@@ -230,6 +243,48 @@ describe('MarkdownEditor', () => {
     expect(uploadImage).not.toHaveBeenCalled()
     expect(instance.tipMessages)
       .toEqual(['只允许 png/jpg/jpeg/gif/webp 图片'])
+    expect(instance.insertedMd).toEqual([])
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('上传期间切换文档时不插入旧图片', async () => {
+    const pending = deferred()
+    uploadImage.mockReturnValue(pending.promise)
+    const wrapper = mount(MarkdownEditor, {
+      props: { modelValue: '', documentId: '1', versionId: '3' },
+    })
+    const instance = instances.at(-1)
+    instance.triggerAfter()
+
+    const upload = instance.uploadFiles([
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    ])
+    await flushPromises()
+    await wrapper.setProps({ documentId: '2', versionId: '4' })
+    pending.resolve({ data: { image: { url: SIGNED_URL } } })
+    await upload
+
+    expect(instance.insertedMd).toEqual([])
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('上传期间切换版本时不插入旧图片', async () => {
+    const pending = deferred()
+    uploadImage.mockReturnValue(pending.promise)
+    const wrapper = mount(MarkdownEditor, {
+      props: { modelValue: '', documentId: '1', versionId: '3' },
+    })
+    const instance = instances.at(-1)
+    instance.triggerAfter()
+
+    const upload = instance.uploadFiles([
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    ])
+    await flushPromises()
+    await wrapper.setProps({ versionId: '4' })
+    pending.resolve({ data: { image: { url: SIGNED_URL } } })
+    await upload
+
     expect(instance.insertedMd).toEqual([])
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })

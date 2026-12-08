@@ -1,7 +1,7 @@
 # 阶段十七规格：docx 高保真预览与 Markdown 所见即所得编辑
 
 - 日期：2026-12-08
-- 状态：待评审
+- 状态：已实施并验收（2026-12-08）
 - 前置：阶段十六完成，tag `v0.16-phase16`；基线 pytest 464 / Vitest 86 / E2E 51
 - 范围：**以前端为主**。docx 预览与 Markdown 编辑是纯前端；
   Markdown 插图需要新增 3 个文档图片接口与独立图片存储，
@@ -148,15 +148,15 @@ Markdown 目前用 `<textarea>` 编辑，编辑态看不到排版效果，与"�
 
 | 项目 | 结果 |
 | --- | --- |
-| 后端 pytest | **480 passed**（串行，0 failed） |
-| 前端 Vitest | **121 passed / 23 files** |
-| E2E 全量 | **53 passed / 0 skipped**（`--workers=1`） |
+| 后端 pytest | **481 passed**（串行，0 failed） |
+| 前端 Vitest | **128 passed / 24 files** |
+| E2E 全量 | **54 passed / 0 skipped**（`--workers=1`） |
 | 对比度 | `npm run test:contrast` 通过；正文 15.39:1、次级 6.97:1、徽章 7.47:1 |
 | 构建 | `npm run build` 通过 |
-| 入口体积 | JS **424.15 kB** / CSS **592.58 kB** |
-| 按需 chunk | `MarkdownEditor` 300.40 kB、`docx-preview` 173.38 kB |
-| uploads | **1750 → 1750** 零增长 |
-| 业务库只读 | users **5** / nodes **13** / table_meta **3** |
+| 入口体积 | JS **424.53 kB** / CSS **593.11 kB** |
+| 按需 chunk | `MarkdownEditor` 300.55 kB、`docx-preview` 173.38 kB |
+| uploads | 测试侧无新增残留；验收期间用户并发手工上传使 1750 → 1756 |
+| 业务库只读 | users **5** / nodes **13 → 14（用户手工新增）** / table_meta **3** |
 
 视觉核对覆盖 1440×900、768×1024、375×812 三档，共 12 张主截图
 （docx、Markdown 只读、Markdown 插图只读、Markdown 编辑态），另附三张
@@ -189,3 +189,25 @@ docx 第二页截图。所有状态 `document.documentElement.scrollWidth` 均�
 - 签名 URL 过期后正文仍可读、图片显示占位；重新进入文档即可换签，不生成新版本。
 - Vditor 的 `lute.min.js` 体积较大，因此只允许编辑态按需加载；只读预览继续使用
   `markdown-it + DOMPurify`。
+
+### 8.4 测试边界（已知不足）
+
+- **altChunk 真实样本 E2E**：当前用普通脚本文本与 `renderAltChunks: false`
+  断言安全选项生效，尚未准备真实 altChunk 样本做浏览器级验证。
+- **编辑器上传控件**：插图 E2E 通过 API 造数覆盖“保存后仍显示”链路；
+  编辑器内上传按钮的插入行为由 Vitest 单测覆盖，未做浏览器级文件选择 E2E。
+- **生产静态资源**：已核验 `npm run build` 产物包含本地 Vditor/lute 资源，
+  尚未在离线生产服务器上做浏览器 E2E。
+
+### 8.5 全分支复审修复（Task6 收口）
+
+| 编号 | 问题 | 修复 | 覆盖测试 |
+| --- | --- | --- | --- |
+| I1 | 只读用户打开文档不换签，24h 后图片 403 | 所有 `can_preview` 且当前版本为 md/markdown/txt 的阅读都换签，历史版本不换签 | `document-view-images.spec.js` 只读换签、历史版本不调用 |
+| I2 | 换签只按文件名匹配，跨文档同名图片被误替换 | 正则捕获文档 ID，仅替换当前文档 URL | `document-view-images.spec.js` 跨文档同名保留 |
+| I3 | 编辑/保存/下载与 Vditor 工具按钮小于 44px、焦点环被清空 | 业务按钮与 Vditor 工具按钮扩到 44×44，补 2px accent + 2px offset 焦点环 | E2E 几何断言（含 375 档无横向滚动） |
+| I4 | 上传期间切换文档/版本，旧响应插入当前编辑器 | 上传开始捕获 documentId/versionId，返回后不一致则丢弃 | `markdown-editor.spec.js` 文档/版本切换两例 |
+| I5 | 未知大小 docx 被按 0 字节放行 | 无法确定大小时拒绝渲染并抛错，正常 Blob/ArrayBuffer 路径不变 | `preview.spec.js` 未知对象拒绝且不调用 renderAsync |
+| M1 | 永久删除文档遗留 `images/` | `purge_document_nodes` 只删除 `documents/<id>/images/` | `test_recycle_bin.py` 图片目录删除、同目录其它文件保留 |
+| M2 | 异步编辑器加载失败仍可保存旧正文 | 错误态显示“编辑器加载失败，请重试”并禁用保存 | `document-editor-error.spec.js` |
+| M3 | 规格状态仍为“待评审” | 改为“已实施并验收（2026-12-08）” | 文档核对 |

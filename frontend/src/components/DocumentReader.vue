@@ -68,7 +68,15 @@
 
     <footer v-if="editing" class="reader__foot">
       <span class="reader__count">{{ draft.length }} 字</span>
-      <button type="button" class="reader__save" data-action="save" @click="save">保存</button>
+      <button
+        type="button"
+        class="reader__save"
+        data-action="save"
+        :disabled="editorFailed"
+        @click="save"
+      >
+        保存
+      </button>
     </footer>
   </section>
 </template>
@@ -89,6 +97,9 @@ import {
 } from '../utils/preview'
 import { renderMarkdown } from '../utils/markdown'
 
+// 异步编辑器加载失败时禁用保存，避免把旧正文当成新内容提交
+const editorFailed = ref(false)
+
 // Markdown 编辑器只在进入编辑态时按需加载，避免 Vditor 主包与样式进入首屏
 const MarkdownEditor = defineAsyncComponent({
   loader: () => import('./MarkdownEditor.vue'),
@@ -103,9 +114,9 @@ const MarkdownEditor = defineAsyncComponent({
   errorComponent: {
     name: 'MarkdownEditorError',
     render: () => h('div', {
-      class: 'reader__editor-loading',
-      'aria-hidden': 'true',
-    }),
+      class: 'reader__editor-error',
+      role: 'alert',
+    }, '编辑器加载失败，请重试'),
   },
   /**
    * 编辑器 chunk 加载失败时自动重试一次，仍失败则展示空占位；
@@ -121,6 +132,7 @@ const MarkdownEditor = defineAsyncComponent({
     if (attempts <= 1) {
       retry()
     } else {
+      editorFailed.value = true
       fail()
     }
   },
@@ -280,6 +292,7 @@ onBeforeUnmount(() => {
 // 进入编辑
 function startEdit() {
   if (!props.document?.can_edit_text) return
+  editorFailed.value = false
   draft.value = props.modelValue
   editing.value = true
   dirtyGuard.register()
@@ -287,6 +300,7 @@ function startEdit() {
 
 // 放弃修改
 function cancel() {
+  editorFailed.value = false
   draft.value = props.modelValue
   editing.value = false
   dirtyGuard.unregister()
@@ -294,6 +308,7 @@ function cancel() {
 
 // 保存正文
 function save() {
+  if (editorFailed.value) return
   // 以编辑器实时值为准：input 回调可能因输入法组合未结束而滞后。
   // 非 Markdown（txt）没有 mdEditor，回落到 draft。
   const content = mdEditor.value?.getValue?.() ?? draft.value
@@ -374,7 +389,9 @@ watch(draft, (value) => {
 }
 
 .reader__edit {
-  height: 32px;
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
@@ -385,6 +402,13 @@ watch(draft, (value) => {
 .reader__edit:hover {
   color: var(--accent);
   border-color: var(--accent);
+}
+
+.reader__edit:focus-visible,
+.reader__save:focus-visible,
+.reader__download:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .reader__media {
@@ -527,6 +551,17 @@ watch(draft, (value) => {
   flex: 1;
   min-height: 460px;
   background: var(--paper-raised);
+}
+
+.reader__editor-error {
+  display: flex;
+  flex: 1;
+  min-height: 460px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--accent);
+  font-size: var(--text-sm);
 }
 
 .reader__prose {
@@ -690,7 +725,9 @@ watch(draft, (value) => {
 }
 
 .reader__save {
-  height: 36px;
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
   padding: 0 18px;
   border-radius: var(--radius-sm);
   background: var(--accent);
@@ -703,9 +740,16 @@ watch(draft, (value) => {
   background: var(--accent-strong);
 }
 
+.reader__save:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .reader__download {
   display: inline-flex;
-  height: 36px;
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
   align-items: center;
   padding: 0 16px;
   border: 1px solid var(--line-strong);
