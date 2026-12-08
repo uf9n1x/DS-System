@@ -10,18 +10,29 @@ vi.mock('vditor', () => ({
       this.element = element
       this.options = options
       this.value = options.value || ''
+      this.getValueCalls = 0
+      this.setValueCalls = []
+      this.destroyCalls = 0
       instances.push(this)
     }
 
     getValue() {
+      this.getValueCalls += 1
       return this.value
     }
 
     setValue(next) {
+      this.setValueCalls.push(next)
       this.value = next
     }
 
-    destroy() {}
+    destroy() {
+      this.destroyCalls += 1
+    }
+
+    triggerAfter() {
+      this.options.after()
+    }
   },
 }))
 
@@ -61,12 +72,59 @@ describe('MarkdownEditor', () => {
   it('外部内容变化时调用 setValue 同步', async () => {
     const wrapper = mount(MarkdownEditor, { props: { modelValue: 'A' } })
     const instance = instances.at(-1)
+    instance.triggerAfter()
     await wrapper.setProps({ modelValue: 'B' })
     expect(instance.value).toBe('B')
   })
 
   it('暴露 getValue 供保存时取最新内容', () => {
     const wrapper = mount(MarkdownEditor, { props: { modelValue: '正文' } })
+    instances.at(-1).triggerAfter()
     expect(wrapper.vm.getValue()).toBe('正文')
+  })
+
+  it('ready 前 getValue 返回 prop，不访问未就绪实例', () => {
+    const wrapper = mount(MarkdownEditor, { props: { modelValue: '正文\n' } })
+    const instance = instances.at(-1)
+    expect(wrapper.vm.getValue()).toBe('正文')
+    expect(instance.getValueCalls).toBe(0)
+  })
+
+  it('ready 前外部变化只记最新值，ready 后同步一次', async () => {
+    const wrapper = mount(MarkdownEditor, { props: { modelValue: 'A' } })
+    const instance = instances.at(-1)
+    await wrapper.setProps({ modelValue: 'B' })
+    await wrapper.setProps({ modelValue: 'C' })
+    expect(instance.setValueCalls).toEqual([])
+    instance.triggerAfter()
+    expect(instance.setValueCalls).toEqual(['C'])
+  })
+
+  it('ready 前卸载不销毁，ready 后销毁一次且不再同步', () => {
+    const wrapper = mount(MarkdownEditor, { props: { modelValue: 'A' } })
+    const instance = instances.at(-1)
+    wrapper.unmount()
+    expect(instance.destroyCalls).toBe(0)
+    instance.triggerAfter()
+    expect(instance.destroyCalls).toBe(1)
+    expect(instance.setValueCalls).toEqual([])
+  })
+
+  it('保留行末两个空格，避免破坏 Markdown 硬换行', async () => {
+    const wrapper = mount(MarkdownEditor, { props: { modelValue: '正文' } })
+    const options = instances.at(-1).options
+    options.input('正文  \n')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.emitted('update:modelValue').at(-1)).toEqual(['正文  '])
+  })
+
+  it('只去掉末尾自动换行，保留代码块内部空行', async () => {
+    const wrapper = mount(MarkdownEditor, { props: { modelValue: '' } })
+    const options = instances.at(-1).options
+    options.input('```\ncode\n\n```\n')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.emitted('update:modelValue').at(-1)).toEqual([
+      '```\ncode\n\n```',
+    ])
   })
 })

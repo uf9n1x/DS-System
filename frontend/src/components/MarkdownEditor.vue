@@ -16,28 +16,35 @@ const emit = defineEmits(['update:modelValue'])
 
 const host = ref(null)
 let vditor = null
+// Vditor 构造后仍需异步加载 i18n 与 lute，after 回调到达前内部对象不可用
+let ready = false
+// 初始化完成前收到的最新外部值，ready 后再统一同步，避免竞态丢更新
+let pendingValue = null
+let disposed = false
 // 外部同步内容时置位，避免 setValue 触发的 input 回调再次上抛
 let syncing = false
 
 /**
- * 归一化 Markdown 末尾空白。
+ * 归一化 Markdown 末尾自动换行。
  *
- * Vditor 会在文末补 \n；不归一化会导致"用户没改却提示未保存"。
+ * Vditor 会在文末补 \n；只去掉末尾连续换行能避免"用户没改却提示未保存"，
+ * 同时保留行末两个空格（硬换行）、制表符与代码块内部空行。
  *
  * @param {string} value 原始 Markdown
- * @returns {string} 去掉末尾空白后的文本
+ * @returns {string} 去掉末尾连续换行后的文本
  */
 function normalizeMarkdown(value) {
-  return String(value ?? '').replace(/\s+$/, '')
+  return String(value ?? '').replace(/(?:\r?\n)+$/, '')
 }
 
 /**
- * 取编辑器最新 Markdown；未初始化时回落到 prop。
+ * 取编辑器最新 Markdown；未 ready 时回落到 prop，避免访问未就绪内部对象。
  *
  * @returns {string} Markdown 正文
  */
 function getValue() {
-  return normalizeMarkdown(vditor ? vditor.getValue() : props.modelValue)
+  if (!ready || !vditor) return normalizeMarkdown(props.modelValue)
+  return normalizeMarkdown(vditor.getValue())
 }
 
 /**
@@ -51,7 +58,46 @@ function markEditableRegion() {
   if (editable) editable.setAttribute('aria-label', '正文')
 }
 
+/**
+ * 把初始化期间积压的外部值同步到编辑器。
+ *
+ * 仅允许在 ready 后调用；同步过程使用 syncing 包裹，防止 setValue
+ * 触发 input 回调形成回环。
+ */
+function applyPendingValue() {
+  if (!ready || !vditor || pendingValue === null) return
+  const next = pendingValue
+  pendingValue = null
+  if (normalizeMarkdown(next) === normalizeMarkdown(vditor.getValue())) return
+  syncing = true
+  try {
+    vditor.setValue(next || '')
+  } finally {
+    syncing = false
+  }
+}
+
+/**
+ * Vditor 初始化完成回调。
+ *
+ * 若组件在 ready 前已卸载，此时内部对象才具备销毁条件，直接销毁且不再同步内容；
+ * 否则标记 ready、补读屏标签，并处理初始化期间积压的最新外部值。
+ */
+function handleReady() {
+  if (disposed) {
+    if (vditor) {
+      vditor.destroy()
+      vditor = null
+    }
+    return
+  }
+  ready = true
+  markEditableRegion()
+  applyPendingValue()
+}
+
 onMounted(() => {
+  disposed = false
   vditor = new Vditor(host.value, {
     cdn: '/assets/vditor',
     lang: 'zh_CN',
@@ -75,13 +121,18 @@ onMounted(() => {
       if (next === normalizeMarkdown(props.modelValue)) return
       emit('update:modelValue', next)
     },
-    after: markEditableRegion,
+    after: handleReady,
   })
 })
 
 watch(
   () => props.modelValue,
   (next) => {
+    if (disposed) return
+    if (!ready) {
+      pendingValue = next ?? ''
+      return
+    }
     if (!vditor) return
     if (normalizeMarkdown(next) === normalizeMarkdown(vditor.getValue())) return
     syncing = true
@@ -94,9 +145,12 @@ watch(
 )
 
 onBeforeUnmount(() => {
-  if (vditor) {
+  disposed = true
+  pendingValue = null
+  if (ready && vditor) {
     vditor.destroy()
     vditor = null
+    ready = false
   }
 })
 
