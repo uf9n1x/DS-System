@@ -1,0 +1,27 @@
+[Unit]
+Description=DS-System archive service
+Documentation=file:///opt/ds-system/README.md
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dssystem
+Group=dssystem
+WorkingDirectory=/opt/ds-system
+EnvironmentFile=/opt/ds-system/.env
+ExecStart=/opt/ds-system/.venv/bin/python -m backend.scripts.run_waitress
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/ds-system/backend/uploads /opt/ds-system/backups /opt/ds-system/logs /var/lib/ds-system/uploads
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,360 +1,306 @@
-# DS-System - 局域网知识库与资料共享系统
+# DS-System
 
-## 项目介绍
+> 局域网资料归档与知识库系统。暖纸、墨字、朱砂的档案馆视觉，面向 50 人以内的小团队。
 
-DS-System 是一个基于 Flask 和 Vue.js 的私有局域网知识库系统，面向 50 人以内的小团队。系统以节点树组织分类、资料表与文档，内置权限控制、访问申请、审计日志、回收站与每日备份，适合长期内网使用。
+- 组织方式：分类树统一挂载「资料表」与「文档」
+- 权限模型：节点级 `只读 / 可编辑 / 可管理`，支持用户组、访问申请与通知
+- 数据能力：表格字段设计、行 CRUD、导入导出、附件、文档版本与回滚
+- 运维能力：审计日志、回收站、每日备份、健康检查、Windows 服务 / Linux systemd
+- 部署形态：内网单机，MySQL 双库（系统库 + 物理数据表库），waitress 托管
 
-## 功能特性
+## 目录
+
+- [功能概览](#功能概览)
+- [技术栈](#技术栈)
+- [系统架构](#系统架构)
+- [快速开始（Windows 开发）](#快速开始windows-开发)
+- [配置说明](#配置说明)
+- [测试与验收](#测试与验收)
+- [生产部署](#生产部署)
+- [数据与安全边界](#数据与安全边界)
+- [项目结构](#项目结构)
+- [文档索引](#文档索引)
+- [常见问题](#常见问题)
+
+## 功能概览
 
 ### 账号与权限
-- 账号注册、审核、登录、登出与强制改密
-- 管理员/普通用户角色，JWT 单点登录校验
-- 节点级 ACL：查看、编辑、管理、导出
-- 受保护节点整棵子树隐藏，受限叶子只返回名称与类型
-- 用户组、访问申请、通知与授权面板
 
-### 知识库
-- 分类树统一组织资料表与文档
-- 资料表字段设计、行 CRUD、导入导出与附件
-- 文档上传、版本、回滚、预览与正文抽取
-- 全文搜索，按权限过滤结果
-- 回收站保留 30 天，可恢复或彻底删除
+- 自助注册（待审核）、管理员审核、停用/启用、重置密码、强制改密
+- 管理员 / 普通用户两种角色；JWT 单点登录标识，重复登录会使旧令牌失效
+- 节点级 ACL：`view（只读）`、`edit（可编辑）`、`manage（可管理）`
+- ACL 支持继承、用户与用户组授权、授权面板查看直接/继承权限
+- 受保护节点整棵子树隐藏；受限叶子只返回名称、类型与「申请访问」入口
+- 访问申请提交、批准、驳回；站内通知与未读计数
 
-### 运维
-- 审计日志覆盖登录、权限、数据与备份操作
-- 每日数据库与上传目录备份，保留 30 天
-- 应用日志按天轮转，保留 30 天
-- waitress 托管，nssm 注册 Windows 服务
+### 资料组织
+
+- 分类树最多 5 层，同一分类下最多 200 个直接子节点
+- 侧栏支持名称/类型快速筛选、全键盘导航、类型徽章与权限降噪
+- 文档支持 `md/txt/docx/pdf/jpg/jpeg/png/xlsx/csv/pptx/ppt/zip/rar/7z/tar/gz`
+- Markdown / TXT 在线编辑；DOCX / PDF / 图片在线预览；其余类型下载查看
+- 文档版本最多保留 10 个；支持上传新版本、回滚、下载指定版本
+- PDF 预览最多渲染前 20 页，单文件预览上限 20MB
+
+### 资料表
+
+- 字段类型：单行文本、多行文本、整数、小数（18,4）、日期、日期时间、布尔、下拉、附件
+- 支持字段设计建表、Excel/CSV 导入建表、批量导入行、行编辑/删除、排序、筛选
+- 服务端分页，每页可选 `20 / 50 / 100 / 500`，万行级数据不一次性渲染
+- 单次导入上限 5000 行；单次导出行数由 `MAX_EXPORT_ROWS` 控制（默认 20 万）
+- 表格附件上传、列表、下载、删除；首列与操作列 sticky
+
+### 安全与运维
+
+- 审计日志覆盖登录、权限、数据、回收站与备份操作
+- 回收站 30 天保留，可整批恢复或彻底删除
+- 每日 02:00 备份数据库与上传目录，保留 30 天
+- 健康检查覆盖数据库、表结构、上传/备份目录、mysqldump、磁盘、备份年龄、审计表体量
+- 日志按天轮转，保留 30 天；审计日志默认保留 180 天并归档为 CSV.GZ
 
 ## 技术栈
 
-### 后端
-- Python 3.11
-- Flask 3 + Flask-SQLAlchemy
-- Flask-JWT-Extended 认证
-- MySQL 8.0.45（`ds_system` 系统库 + `ds_data` 物理表库）
-- APScheduler 定时任务、waitress 生产托管
+| 层 | 选型 |
+| --- | --- |
+| 后端 | Python 3.11、Flask 3、Flask-SQLAlchemy、Flask-JWT-Extended |
+| 数据库 | MySQL 8（`ds_system` 系统库 + `ds_data` 物理数据表库） |
+| 定时任务 | APScheduler（Asia/Shanghai） |
+| 生产服务 | waitress |
+| 前端 | Vue 3、Pinia、Vue Router、Axios、Vite |
+| 样式 | Tailwind CSS + 自定义 Archive 设计令牌 |
+| 字体 | Noto Serif SC / Source Serif 4 / Noto Sans SC / Manrope / JetBrains Mono（本地打包，无外网依赖） |
+| 测试 | pytest、Vitest、Playwright |
 
-### 前端
-- Vue.js 3
-- Pinia 状态管理（**注意：不是Vuex**）
-- Vue Router 路由管理
-- Axios HTTP客户端
-- Tailwind CSS 样式框架
-- Vite 构建工具
+## 系统架构
 
-## 安装和配置
-
-### 环境要求
-- Windows 10/11 或 Windows Server 2019+
-- Python 3.11
-- Node.js 18+
-- MySQL 8.0.45
-
-### 1. 克隆项目
-
-```bash
-git clone https://github.com/uf9n1x/DS-System.git
-cd DS-System
+```text
+浏览器
+  │  HTTP / HTTPS
+  ▼
+Nginx（可选，推荐生产使用）
+  │  reverse proxy
+  ▼
+waitress（Flask 应用，默认 :5001）
+  ├── 静态资源：frontend/dist
+  ├── REST API：/api/*
+  ├── 文件：backend/uploads/
+  └── APScheduler：备份 / 回收站 / 审计归档
+        │
+        ▼
+MySQL 8
+  ├── ds_system：用户、节点树、ACL、审计、通知、文档元数据
+  └── ds_data：每张资料表对应的物理表
 ```
 
-### 2. 后端配置
+## 快速开始（Windows 开发）
 
-#### 2.1 安装 Python 依赖
+### 环境要求
 
-本项目固定使用 `uv` 管理依赖，虚拟环境位于 `.venv`：
+- Windows 10/11 或 Windows Server 2019+
+- PowerShell 7（`pwsh`）
+- Python 3.11
+- Node.js 20 LTS+（推荐 22 LTS）
+- MySQL 8.0，默认 `127.0.0.1:3306`
+- `uv`（Python 包管理）
+
+### 1. 建库
+
+```sql
+CREATE DATABASE ds_system DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE ds_data   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+### 2. 配置
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+至少修改：
+
+- `DB_USER` / `DB_PASSWORD` / `DB_HOST`
+- `JWT_SECRET_KEY` / `SECRET_KEY`（强随机）
+- `ADMIN_INIT_USERNAME` / `ADMIN_INIT_PASSWORD`
+- `MYSQLDUMP_PATH`（Windows 下指向真实的 `mysqldump.exe`）
+
+### 3. 安装依赖
 
 ```powershell
 uv venv --python 3.11
 .\.venv\Scripts\Activate.ps1
 uv pip install -r requirements.txt
-```
 
-#### 2.2 数据库配置
-
-1. 创建两个MySQL数据库：
-   - 系统库：`ds_system`（用户、节点树、ACL、审计、通知等）
-   - 物理数据表库：`ds_data`（各资料表的物理数据表）
-
-2. 在MySQL中执行以下命令：
-
-```sql
-CREATE DATABASE ds_system DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE ds_data DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-3. 配置说明
-
-项目的配置主要通过`backend/config.py`文件管理，支持三种配置方式（优先级从高到低）：
-
-**方式1：环境变量**（推荐用于生产环境）
-```bash
-# 示例：设置环境变量
-set DB_USER=root
-set DB_PASSWORD=your_password
-set DEBUG=False
-```
-
-**方式2：.env文件**（推荐用于开发环境）
-创建`.env`文件在项目根目录下，添加以下配置：
-
-```env
-# 数据库配置
-DB_USER=root
-DB_PASSWORD=your_password
-DB_HOST=localhost
-DB_PORT=3306
-DB_NAME=ds_system
-DATASHARE_DB_NAME=ds_data
-DATASHARE_DB_BIND=data
-
-# JWT配置
-JWT_SECRET_KEY=a-very-secure-jwt-secret-key-change-this-in-production
-JWT_ACCESS_TOKEN_EXPIRES=3600
-
-# Flask配置
-DEBUG=True
-SECRET_KEY=your-flask-secret-key-change-this-in-production
-
-# 文件上传配置
-UPLOAD_FOLDER=backend/uploads
-MAX_CONTENT_LENGTH=100
-```
-
-**方式3：默认值**（在`backend/config.py`中定义）
-如果没有设置环境变量或.env文件，系统将使用`backend/config.py`中定义的默认值。
-
-**注意**：
-- 请将`your_password`、`your-flask-secret-key-change-this-in-production`等替换为实际的值
-- 数据库排序规则可以根据实际需求调整，系统支持`utf8mb4_general_ci`和`utf8mb4_unicode_ci`
-- `.env`文件是可选的，如果不创建，系统将使用默认值
-- 生产环境建议使用环境变量配置，更安全
-
-#### 2.3 初始化数据库
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-.venv\Scripts\python.exe -m backend.scripts.init_db
-```
-
-管理员账号由 `ADMIN_INIT_USERNAME` / `ADMIN_INIT_PASSWORD` 决定，首次登录强制改密。`--reset` 会删除并重建两个业务库，日常请勿使用。
-
-### 3. 前端配置
-
-#### 3.1 安装Node.js依赖
-
-```bash
 cd frontend
 npm install
+cd ..
 ```
 
-#### 3.2 API地址配置
-
-**重要说明**：前端API地址采用相对路径配置，无需手动修改！
-
-- 前端代码中已在`src/main.js`中配置`axios.defaults.baseURL = '/api'`
-- 开发环境下，Vite开发服务器会自动将`/api`请求代理到后端服务
-- 生产环境下，需要通过Web服务器（如Nginx）配置反向代理
-
-**Vite开发服务器代理配置**：
-前端已内置Vite代理配置，无需手动修改。代理配置位于`vite.config.js`中，会自动将`/api`请求代理到`http://localhost:5001`
-
-## 运行项目
-
-### 本地开发调试启动方式
-
-**步骤1：启动后端服务**
+### 4. 初始化数据库
 
 ```powershell
-# 在项目根目录下
-# 确保已激活虚拟环境
+.\.venv\Scripts\python.exe -m backend.scripts.init_db
+```
+
+管理员由 `ADMIN_INIT_USERNAME` / `ADMIN_INIT_PASSWORD` 创建，首次登录强制改密。
+`init_db --reset` 会删除并重建两个业务库，日常禁止使用。
+
+### 5. 启动
+
+```powershell
+# 终端 1：后端
 .\.venv\Scripts\python.exe app.py
-```
 
-后端服务将运行在 `http://0.0.0.0:5001`
-
-**步骤2：启动前端开发服务器**
-
-```powershell
-# 在frontend目录下
+# 终端 2：前端
+cd frontend
 npm run dev
 ```
 
-前端开发服务器将运行在 `http://localhost:5173`
+访问 `http://127.0.0.1:5173`。Vite 会把 `/api` 代理到 `http://127.0.0.1:5001`。
 
-**步骤3：访问系统**
-
-在浏览器中访问：`http://localhost:5173`
-
-**注意事项**：
-- 确保MySQL服务已启动
-- 确保后端服务和前端开发服务器都在运行
-- 前端会自动将所有`/api`请求代理到后端服务
-
-### 生产环境部署
-
-生产环境使用 waitress 托管，并由 nssm 注册为 Windows 服务，完整步骤见 `deploy/README.md`。核心命令：
+如需演示数据：
 
 ```powershell
-pwsh -ExecutionPolicy Bypass -File deploy\install_service.ps1
-pwsh -ExecutionPolicy Bypass -File deploy\backup_task.ps1
+$env:ADMIN_PASSWORD='当前管理员密码'
+.\.venv\Scripts\python.exe -m backend.scripts.seed_demo
 ```
 
-部署注意事项：
+## 配置说明
 
-- 服务使用专用低权限账号运行，不使用 Administrator
-- `.env` 必须设置强密码与强密钥，且不提交到仓库
-- 防火墙只开放必要端口，数据库仅监听本机
-- 备份目录 `backups/` 与日志目录 `logs/` 不进入版本库
+配置优先级：环境变量 > 项目根 `.env` > `backend/config.py` 默认值。
 
-## 数据库初始化（第一阶段）
+| 变量 | 说明 | 默认 |
+| --- | --- | --- |
+| `DB_USER` / `DB_PASSWORD` | MySQL 账号 | `root` / `root` |
+| `DB_HOST` / `DB_PORT` | MySQL 地址与端口 | `localhost` / `3306` |
+| `DB_NAME` | 系统库 | `ds_system` |
+| `DATASHARE_DB_NAME` | 物理数据表库 | `ds_data` |
+| `DATASHARE_DB_BIND` | SQLAlchemy 绑定名 | `data` |
+| `JWT_SECRET_KEY` | JWT 签名密钥 | 开发默认值（生产必须改） |
+| `JWT_ACCESS_TOKEN_EXPIRES` | 令牌有效期（秒） | `3600` |
+| `SECRET_KEY` | Flask 会话密钥 | 开发默认值（生产必须改） |
+| `UPLOAD_FOLDER` | 上传根目录 | `backend/uploads` |
+| `MAX_CONTENT_LENGTH` | 单文件上限（MB） | `100` |
+| `APP_HOST` / `APP_PORT` | waitress 监听 | `0.0.0.0` / `5001` |
+| `WAITRESS_THREADS` | waitress 线程数 | `8` |
+| `MYSQLDUMP_PATH` | `mysqldump` 路径 | 代码中的 Windows 示例路径 |
+| `ADMIN_INIT_USERNAME` / `ADMIN_INIT_PASSWORD` | 初始化管理员 | `admin` / 示例值 |
+| `AUDIT_RETENTION_DAYS` | 审计保留天数，0 为永不清理 | `180` |
+| `HEALTH_MIN_DISK_GB` | 备份盘最低可用空间 | `2` |
+| `HEALTH_MAX_BACKUP_AGE_HOURS` | 备份最大年龄 | `48` |
+| `HEALTH_MAX_AUDIT_ROWS` | 审计表行数告警阈值 | `1000000` |
+| `SEARCH_BUDGET_MS` | 单次搜索耗时预算 | `1500` |
+| `SEARCH_MAX_TABLES_SCANNED` | 搜索扫描表上限 | `200` |
+| `MAX_EXPORT_ROWS` | 单次导出行数上限，0 为不限 | `200000` |
+| `EXPORT_HINT_ROWS` | 大数据量导出提示阈值 | `50000` |
 
-1. 确认本机 MySQL 8.0 已启动。
-2. 复制 `.env.example` 为 `.env`，按实际账号修改。
-3. 执行：
+> 生产环境必须替换 `.env.example` 中的所有示例密钥与密码，且 `.env` 不得提交到仓库。
+
+## 测试与验收
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
-.venv\Scripts\python.exe -m backend.scripts.init_db
+# 后端（串行；测试库固定 ds_system_test / ds_data_test）
+.\.venv\Scripts\python.exe -m pytest -q
+
+# 前端
+cd frontend
+npm run test:unit
+npm run test:contrast
+
+# E2E（需要独立 E2E 库；禁止并行）
+$env:DS_ADMIN_PASSWORD='管理员密码'
+$env:E2E_SYSTEM_DB='ds_system_e2e'
+$env:E2E_DATA_DB='ds_data_e2e'
+npm run test:e2e
 ```
 
-4. 运行测试：
+当前基线（2026-12-08）：
 
-```powershell
-.venv\Scripts\python.exe -m pytest -v
-```
+- pytest **460 passed**
+- Vitest **86 passed / 21 files**
+- E2E **50 passed / 0 skipped**
+- `npm run build` 通过
 
-说明：
-
-- 默认管理员账号由 `ADMIN_INIT_USERNAME` / `ADMIN_INIT_PASSWORD` 决定，首次登录强制改密。
-- `--reset` 会删除并重建 `ds_system` 与 `ds_data`，需二次确认；日常请勿使用。
-- 测试使用独立库 `ds_system_test` / `ds_data_test`，不会写入业务库。
-
-## 项目结构
-
-```
-DS-System/
-├── backend/
-│   ├── models/            # 用户、节点、ACL、资料表、文档、通知等模型
-│   ├── routes/            # /api/auth、/api/nodes、/api/tables、/api/documents 等
-│   ├── services/          # ACL、节点、资料表、文档、回收站、备份、调度
-│   ├── scripts/           # init_db、migrate_phase2、backup_cli、run_waitress
-│   ├── utils/             # 认证、数据库与通用工具
-│   ├── uploads/           # 上传文件（不提交）
-│   ├── app.py             # 应用工厂
-│   ├── config.py          # 配置
-│   ├── logging_config.py  # 日志轮转
-│   └── errors.py          # 统一异常
-├── frontend/
-│   ├── src/               # Vue 3 + Pinia + Router 源码
-│   ├── dist/              # 构建产物（不提交）
-│   └── vite.config.js     # 开发代理
-├── deploy/                # nssm 服务、备份任务、恢复脚本与手册
-├── docs/superpowers/      # 规格与分阶段实施计划
-├── tests/                 # pytest 用例
-├── app.py                 # 开发入口
-└── requirements.txt
-```
-
-## 核心配置说明
-
-### 1. 后端配置文件（backend/config.py）
-
-| 配置项 | 说明 | 默认值 |
-|--------|------|--------|
-| DB_USER | 数据库用户名 | root |
-| DB_PASSWORD | 数据库密码 | root |
-| DB_HOST | 数据库主机 | localhost |
-| DB_PORT | 数据库端口 | 3306 |
-| DB_NAME | 系统库名称 | ds_system |
-| DATASHARE_DB_NAME | 物理数据表库名称 | ds_data |
-| DATASHARE_DB_BIND | 物理数据表库绑定名 | data |
-| JWT_SECRET_KEY | JWT密钥 | a-very-secure-jwt-secret-key-1234567890 |
-| JWT_ACCESS_TOKEN_EXPIRES | JWT令牌过期时间（秒） | 3600 |
-| UPLOAD_FOLDER | 文件上传目录 | backend/uploads |
-| MAX_CONTENT_LENGTH | 最大文件大小（MB） | 100 |
-| DEBUG | 调试模式 | False |
-| SECRET_KEY | Flask密钥 | your-flask-secret-key |
-
-### 2. 前端核心配置
-
-#### 2.1 API配置（src/main.js）
-```javascript
-// 配置axios基础URL，使用相对路径
-axios.defaults.baseURL = '/api'
-```
-
-#### 2.2 Vite代理配置（vite.config.js）
-```javascript
-// 已内置代理配置，无需手动修改
-// 会自动将/api请求代理到http://localhost:5001
-```
-
-#### 2.3 状态管理
-- 使用**Pinia**进行状态管理，不是Vuex
-- 状态定义在`src/store/`目录下的各个模块文件中
-
-## 开发注意事项
-
-### 1. API请求格式
-
-所有API请求都使用相对路径，例如：
-- 用户登录：`POST /api/auth/login`
-- 获取文件列表：`GET /api/files`
-- 上传文件：`POST /api/files`
-
-### 2. 状态管理
-
-- 使用`useAuthStore()`、`useFilesStore()`等钩子函数访问状态
-- 示例：
-  ```javascript
-  import { useAuthStore } from '../store/auth'
-  const authStore = useAuthStore()
-  authStore.login(credentials)
-  ```
-
-### 3. 数据库迁移
-
-- 系统使用SQLAlchemy ORM，不使用Alembic等迁移工具
-- 修改模型后，需要删除旧的数据库表并重新运行应用创建新表
-- 生产环境中建议先备份数据再进行模型修改
-
-## 常见问题
-
-### 1. 无法连接到数据库
-- 检查数据库服务是否正常运行
-- 检查数据库配置是否正确
-- 检查数据库用户权限
-- 确保已创建所需的数据库
-
-### 2. 文件上传失败
-- 检查文件大小是否超过限制（默认100MB）
-- 检查上传目录权限
-- 检查网络连接
-
-### 3. 前端无法连接到后端
-- 确保后端服务正在运行
-- 确保前端开发服务器正在运行
-- 检查浏览器控制台是否有CORS错误
-- 检查Vite代理配置是否正确
-
-### 4. 登录失败
-- 检查用户名和密码是否正确
-- 检查JWT令牌是否过期
-- 检查同一账号是否在其他地方登录
-
-### 5. 数据库排序规则问题
-- 系统支持`utf8mb4_general_ci`和`utf8mb4_unicode_ci`排序规则
-- 可以根据实际需求在创建数据库时指定
-- 不同排序规则可能会影响字符串比较和排序结果
-
-## 开发约定
-
-- 本项目为私有单人项目，不引入 PR 流程、CI 与外部贡献指南
-- 每个任务一次提交，提交信息格式见仓库根 `AGENTS.md`
-- 测试串行执行，测试库固定 `ds_system_test` / `ds_data_test`
-- 所有数据库表与字段必须有中文 COMMENT，新增 Python 函数必须有中文 docstring
+测试铁律见 `AGENTS.md` 第十节：破坏性测试必须先装间谍；业务库 `ds_system` / `ds_data` 只允许只读核对。
 
 ## 生产部署
 
-见 `deploy/README.md`。
+完整手册：
+
+- 部署总览：`deploy/README.md`
+- Windows：`deploy/windows.md`
+- Linux：`deploy/linux.md`
+
+最小生产流程（Windows）：
+
+```powershell
+uv venv --python 3.11
+.\.venv\Scripts\Activate.ps1
+uv pip install -r requirements.txt
+cd frontend; npm ci; npm run build; cd ..
+.\.venv\Scripts\python.exe -m backend.scripts.init_db
+pwsh -ExecutionPolicy Bypass -File deploy\install_service.ps1 -ProjectRoot <项目绝对路径>
+```
+
+最小生产流程（Linux systemd + Nginx）见 `deploy/linux.md`，包含 unit、Nginx、防火墙、备份、恢复与演练命令。
+
+## 数据与安全边界
+
+- 仅供内网使用，不建议直接暴露公网；如需公网访问，必须加 HTTPS、WAF/限流与强口令策略
+- 数据库只监听内网/本机；不要把 3306 暴露到公网
+- `.env`、`backups/`、`backend/uploads/`、`logs/`、`.venv/`、`node_modules/` 一律不提交
+- 每日备份必须落到另一块磁盘或另一台机器；本机备份无法防磁盘损坏
+- 恢复前必须先做恢复演练，确认备份可导入临时库并核对行数
+- 系统不提供 OCR：扫描图片可以归档、预览与下载，但不会把图片文字转为可搜索正文
+
+## 项目结构
+
+```text
+DS-System/
+├── backend/
+│   ├── models/          # 用户、节点、ACL、资料表、文档、通知、审计
+│   ├── routes/          # /api/auth、/api/nodes、/api/tables、/api/documents ...
+│   ├── services/        # ACL、资料表、文档、搜索、备份、健康检查、调度
+│   ├── scripts/         # init_db、run_waitress、backup_cli、check_env ...
+│   ├── uploads/         # 上传文件（不提交）
+│   └── app.py           # 应用工厂
+├── frontend/
+│   ├── src/             # Vue 3 + Pinia + Router
+│   ├── dist/            # 构建产物（不提交）
+│   └── src/styles/      # Archive 设计令牌
+├── deploy/              # Windows / Linux 部署、备份、恢复、演练
+├── docs/                # 规格、计划、Review、客户讲解
+├── tests/               # pytest
+└── requirements.txt
+```
+
+## 文档索引
+
+- `docs/README.md`：文档总索引
+- `docs/guides/DS-System-客户讲解.md`：面向客户的讲解手册与演示脚本
+- `deploy/README.md`：部署总览
+- `deploy/windows.md`：Windows 详细部署
+- `deploy/linux.md`：Linux 详细部署
+- `docs/superpowers/specs/`：规格
+- `docs/superpowers/plans/`：分阶段实施计划
+- `docs/superpowers/reviews/`：复盘与验收记录
+
+## 常见问题
+
+| 现象 | 排查 |
+| --- | --- |
+| 健康检查 503 | 看 `checks`：数据库、表结构、uploads/backups 可写、mysqldump 路径、旧表残留 |
+| 备份失败 | `MYSQLDUMP_PATH` 是否指向真实可执行文件；数据库账号是否有导出权限 |
+| 登录后立刻失效 | 同账号在其他位置登录会顶掉旧令牌；确认没有被单点登录替换 |
+| 上传 413 | `MAX_CONTENT_LENGTH` 与 Nginx `client_max_body_size` 都要放大 |
+| 前端 API 404 | 生产环境确认 Nginx 把 `/api` 反代到 waitress；开发环境确认 Vite 代理 |
+| MySQL 8 连接报 `cryptography` | 执行 `uv pip install cryptography`，或改用支持 TLS 的连接方式 |
+| 长文/PDF 滚动时侧栏消失 | 已修复；若旧版本仍出现，确认已升级到最新提交并重新构建前端 |
+
+## 开发约定
+
+- 本项目为私有单人项目，不引入 PR 流程、CI、CHANGELOG
+- 每个 Task 一次提交；提交信息格式见 `AGENTS.md`
+- 所有命令在项目根执行；Python 统一 `.venv\Scripts\python.exe`
+- 前端命令在 `frontend/` 执行
+- 测试串行执行，禁止 pytest xdist / Playwright 并行
