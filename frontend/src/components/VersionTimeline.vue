@@ -83,12 +83,21 @@ function formatSize(size) {
 
 <style scoped>
 .timeline {
-  position: sticky;
-  top: 0;
+  align-self: start;
+  max-height: 100%;
+  overflow-y: auto;
   padding: 16px 14px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
   background: var(--paper-raised);
+}
+
+@media (max-width: 1023px) {
+  .timeline {
+    align-self: stretch;
+    max-height: none;
+    overflow-y: visible;
+  }
 }
 
 .timeline__title {

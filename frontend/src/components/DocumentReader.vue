@@ -261,8 +261,9 @@ watch(draft, (value) => {
 <style scoped>
 .reader {
   display: flex;
+  height: 100%;
+  min-height: 0;
   flex-direction: column;
-  min-height: 520px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
   background: var(--paper-raised);
@@ -301,14 +302,16 @@ watch(draft, (value) => {
 .reader__media {
   display: grid;
   flex: 1;
+  min-height: 0;
   place-items: center;
   padding: var(--space-4);
   background: var(--paper-sunken);
 }
 
 .reader__media img {
-  max-height: 68vh;
+  max-height: 100%;
   max-width: 100%;
+  object-fit: contain;
   border-radius: var(--radius-sm);
 }
 
@@ -394,6 +397,7 @@ watch(draft, (value) => {
 
 .reader__text {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -591,6 +595,13 @@ watch(draft, (value) => {
   .reader__prose,
   .reader__textarea {
     padding: 24px 20px 36px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .reader {
+    height: auto;
+    min-height: 520px;
   }
 }
 </style>

@@ -393,6 +393,8 @@ defineExpose({ sameExtension, onVersionDrop })
 <style scoped>
 .document {
   display: flex;
+  height: 100%;
+  min-height: 0;
   flex-direction: column;
   gap: var(--space-4);
 }
@@ -508,9 +510,11 @@ defineExpose({ sameExtension, onVersionDrop })
 .document__body {
   position: relative;
   display: grid;
+  flex: 1;
+  min-height: 0;
   grid-template-columns: minmax(0, 1fr) clamp(240px, 20vw, 300px);
   gap: var(--space-5);
-  align-items: start;
+  align-items: stretch;
 }
 
 .document__body.is-drop-active {
@@ -536,6 +540,8 @@ defineExpose({ sameExtension, onVersionDrop })
 
 .document__loading {
   display: grid;
+  flex: 1;
+  min-height: 0;
   grid-template-columns: minmax(0, 1fr) clamp(240px, 20vw, 300px);
   gap: var(--space-5);
 }
@@ -563,8 +569,13 @@ defineExpose({ sameExtension, onVersionDrop })
 }
 
 @media (max-width: 1023px) {
+  .document {
+    height: auto;
+  }
+
   .document__body,
   .document__loading {
+    flex: none;
     grid-template-columns: 1fr;
   }
 }

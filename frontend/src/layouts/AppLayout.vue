@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-screen flex-col bg-transparent">
     <TopBar />
-    <div class="app-layout__body flex w-full flex-1 gap-6 px-4 py-4 sm:px-6 lg:px-8 xl:px-10">
+    <div class="app-layout__body flex w-full min-h-0 flex-1 gap-6 overflow-hidden px-4 py-4 sm:px-6 lg:px-8 xl:px-10">
       <button
         type="button"
         class="mobile-tree-toggle lg:hidden"

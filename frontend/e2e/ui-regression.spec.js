@@ -206,6 +206,93 @@ test.describe('390px 移动端布局', () => {
   })
 })
 
+test.describe('长文档滚动布局', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('长文滚动时侧栏与版本栏固定，阅读区内部滚动', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await admin.json()).access_token}` }
+    const parent = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E滚动-${suffix}` },
+    })
+    expect(parent.ok()).toBeTruthy()
+    const parentId = (await parent.json()).node.id
+
+    // 生成长 Markdown：必须超过一屏，才能验证内部滚动
+    const lines = ['# E2E 长文滚动验证', '']
+    for (let index = 1; index <= 160; index += 1) {
+      lines.push(`## 第 ${index} 节`, '', `第 ${index} 节正文，用于撑高阅读区。`, '')
+    }
+    const created = await request.post('/api/documents', {
+      headers,
+      multipart: {
+        parent_id: String(parentId),
+        title: `E2E滚动长文-${suffix}`,
+        file: {
+          name: 'scroll.md',
+          mimeType: 'text/markdown',
+          buffer: Buffer.from(lines.join('\n'), 'utf8'),
+        },
+      },
+    })
+    expect(created.ok()).toBeTruthy()
+    const documentId = (await created.json()).document.id
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/document/${documentId}`)
+    await expect(page.locator('.reader__markdown')).toBeVisible()
+
+    const before = await page.evaluate(() => {
+      const box = (selector) => {
+        const element = document.querySelector(selector)
+        if (!element) return null
+        const rect = element.getBoundingClientRect()
+        return { top: Math.round(rect.top), height: Math.round(rect.height) }
+      }
+      const scroller = document.querySelector('.reader__text')
+      return {
+        windowScrollY: Math.round(window.scrollY),
+        side: box('.side-tree'),
+        timeline: box('.timeline'),
+        scrollable: scroller.scrollHeight > scroller.clientHeight + 2,
+      }
+    })
+    expect(before.scrollable).toBe(true)
+
+    await page.evaluate(() => {
+      const scroller = document.querySelector('.reader__text')
+      scroller.scrollTop = scroller.scrollHeight
+    })
+    await page.waitForTimeout(300)
+
+    const after = await page.evaluate(() => {
+      const box = (selector) => {
+        const element = document.querySelector(selector)
+        const rect = element.getBoundingClientRect()
+        return { top: Math.round(rect.top), height: Math.round(rect.height) }
+      }
+      const scroller = document.querySelector('.reader__text')
+      return {
+        windowScrollY: Math.round(window.scrollY),
+        side: box('.side-tree'),
+        timeline: box('.timeline'),
+        scrollTop: Math.round(scroller.scrollTop),
+      }
+    })
+
+    // 反向验证：去掉 .document 高度约束后这三条必然失败
+    expect(after.windowScrollY).toBe(0)
+    expect(after.scrollTop).toBeGreaterThan(0)
+    expect(after.side.top).toBe(before.side.top)
+    expect(after.side.height).toBe(before.side.height)
+    expect(after.timeline.top).toBe(before.timeline.top)
+  })
+})
+
 test.describe('导入模板', () => {
   test('下载模板后按表头导入成功（用户报 500 的回归）', async ({ page, request }) => {
     const suffix = Date.now().toString(36)
