@@ -71,7 +71,7 @@ Task4 必须等 Task2 + Task3 完成；Task5 等 Task4；Task6 最后跑。
 - Produces: `DOCX_MAX_BYTES = 20 * 1024 * 1024`
 - Keeps: `isDocx(filename)`、`isPdf(filename)`、`renderPdf(blob, container)`
 
-- [ ] **Step 1: 写失败测试（docx 渲染契约）**
+- [x] **Step 1: 写失败测试（docx 渲染契约）**
 
 把 `frontend/tests/preview.spec.js` 中 `renderDocx` 与 `sanitizeDocxHtml` 两组用例
 替换为下面的内容（保留其余 `renderPdf` 用例不动）：
@@ -127,12 +127,12 @@ describe('renderDocxTo', () => {
 })
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd frontend; npx vitest run tests/preview.spec.js`
 Expected: FAIL，提示 `renderDocxTo is not a function`。
 
-- [ ] **Step 3: 实现 renderDocxTo**
+- [x] **Step 3: 实现 renderDocxTo**
 
 在 `frontend/src/utils/preview.js` 中删除 `ALLOWED_TAGS`、`sanitizeDocxHtml`、
 `renderDocx`，替换为：
@@ -174,12 +174,12 @@ export async function renderDocxTo(source, container, styleContainer = null) {
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd frontend; npx vitest run tests/preview.spec.js`
 Expected: PASS（docx 4 例 + pdf 原有用例）。
 
-- [ ] **Step 5: 组件改为容器渲染**
+- [x] **Step 5: 组件改为容器渲染**
 
 `DocumentReader.vue` 模板中把
 
@@ -244,7 +244,7 @@ if (isDocxPreview.value) {
 }
 ```
 
-- [ ] **Step 6: 更新 docx E2E 断言**
+- [x] **Step 6: 更新 docx E2E 断言**
 
 `frontend/e2e/ui-regression.spec.js` 中把
 
@@ -260,7 +260,7 @@ await expect(body).toContainText('B3 预览验证标题')
 
 其余断言（`toContainText`、`table` 数量、`window.__pwned`、`script` 数量）保持不变。
 
-- [ ] **Step 7: 依赖调整**
+- [x] **Step 7: 依赖调整**
 
 ```powershell
 cd frontend
@@ -268,7 +268,7 @@ npm uninstall mammoth
 npm install docx-preview@0.4.1
 ```
 
-- [ ] **Step 8: 跑该区域测试**
+- [x] **Step 8: 跑该区域测试**
 
 Run: `cd frontend; npm run test:unit`
 Expected: 全绿（docx 用例替换后总数不变或增加）。
@@ -276,7 +276,7 @@ Expected: 全绿（docx 用例替换后总数不变或增加）。
 Run: `cd frontend; npm run build`
 Expected: 构建成功。
 
-- [ ] **Step 9: 提交**
+- [x] **Step 9: 提交**
 
 ```powershell
 git add frontend/src/utils/preview.js frontend/src/components/DocumentReader.vue frontend/tests/preview.spec.js frontend/e2e/ui-regression.spec.js frontend/package.json frontend/package-lock.json
@@ -305,7 +305,7 @@ git commit -m "feat(frontend): Task1 docx 高保真预览（pytest 464 passed）
 `props.modelValue` 比较会让"刚点编辑、什么都没改"被判成脏。组件内统一用
 `normalizeMarkdown()` 去掉末尾空白后再比较和上抛。
 
-- [ ] **Step 1: 写失败测试（组件契约）**
+- [x] **Step 1: 写失败测试（组件契约）**
 
 新建 `frontend/tests/markdown-editor.spec.js`：
 
@@ -384,12 +384,12 @@ describe('MarkdownEditor', () => {
 })
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd frontend; npx vitest run tests/markdown-editor.spec.js`
 Expected: FAIL，提示找不到 `../src/components/MarkdownEditor.vue`。
 
-- [ ] **Step 3: 写离线资源复制脚本**
+- [x] **Step 3: 写离线资源复制脚本**
 
 新建 `frontend/scripts/copy-vditor.mjs`：
 
@@ -424,7 +424,7 @@ await cp(source, target, { recursive: true })
 console.log('vditor 资源已复制到 public/assets/vditor/dist')
 ```
 
-- [ ] **Step 4: 写 MarkdownEditor 组件**
+- [x] **Step 4: 写 MarkdownEditor 组件**
 
 新建 `frontend/src/components/MarkdownEditor.vue`：
 
@@ -551,12 +551,12 @@ defineExpose({ getValue })
 </style>
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 Run: `cd frontend; npx vitest run tests/markdown-editor.spec.js`
 Expected: PASS 6 例。
 
-- [ ] **Step 6: 接依赖与构建钩子**
+- [x] **Step 6: 接依赖与构建钩子**
 
 ```powershell
 cd frontend
@@ -576,12 +576,12 @@ npm install vditor@4.0.1
 frontend/public/assets/vditor/
 ```
 
-- [ ] **Step 7: 验证构建**
+- [x] **Step 7: 验证构建**
 
 Run: `cd frontend; npm run build`
 Expected: 构建成功，`dist/assets/vditor/dist/js/lute/lute.min.js` 存在。
 
-- [ ] **Step 8: 提交**
+- [x] **Step 8: 提交**
 
 ```powershell
 git add frontend/scripts/copy-vditor.mjs frontend/src/components/MarkdownEditor.vue frontend/tests/markdown-editor.spec.js frontend/package.json frontend/package-lock.json .gitignore
@@ -615,7 +615,7 @@ git commit -m "feat(frontend): Task2 Vditor 离线资源与编辑器组件（pyt
   校验用 `hmac.compare_digest`
 - 校验失败统一 403，不泄露"文件是否存在"
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 新建 `tests/test_document_images.py`：
 
@@ -716,12 +716,12 @@ def test_list_document_images_returns_names(app, document):
     assert len(names) == 2
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `.\\.venv\\Scripts\\python.exe -m pytest tests/test_document_images.py -q`
 Expected: FAIL，`ModuleNotFoundError: backend.services.document_images`。
 
-- [ ] **Step 3: 实现服务**
+- [x] **Step 3: 实现服务**
 
 新建 `backend/services/document_images.py`：
 
@@ -881,12 +881,12 @@ def list_document_images(document):
     )
 ```
 
-- [ ] **Step 4: 运行服务测试确认通过**
+- [x] **Step 4: 运行服务测试确认通过**
 
 Run: `.\\.venv\\Scripts\\python.exe -m pytest tests/test_document_images.py -q`
 Expected: PASS 7 例。
 
-- [ ] **Step 5: 加三个端点**
+- [x] **Step 5: 加三个端点**
 
 在 `backend/routes/documents.py` 追加（放在 `save_content` 之后）：
 
@@ -961,7 +961,7 @@ from ..services.document_images import (
 )
 ```
 
-- [ ] **Step 6: 补接口测试**
+- [x] **Step 6: 补接口测试**
 
 在 `tests/test_documents_api.py` 追加：
 
@@ -1029,12 +1029,12 @@ def test_read_image_requires_valid_signature_not_jwt(client, login, make_user):
     assert client.get(url.split('?')[0]).status_code == 403
 ```
 
-- [ ] **Step 7: 跑后端测试**
+- [x] **Step 7: 跑后端测试**
 
 Run: `.\\.venv\\Scripts\\python.exe -m pytest tests/test_document_images.py tests/test_documents_api.py tests/test_documents.py -q`
 Expected: 全绿。
 
-- [ ] **Step 8: 提交**
+- [x] **Step 8: 提交**
 
 ```powershell
 git add backend/services/document_images.py backend/routes/documents.py tests/test_document_images.py tests/test_documents_api.py
