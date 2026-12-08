@@ -67,6 +67,8 @@ sudo chmod 750 /opt/ds-system /var/lib/ds-system /var/lib/ds-system/uploads
 > 如需把备份放到独立磁盘，可用挂载点或软链接指向 `/var/backups/ds-system`，
 > 并保证 `dssystem` 有写权限。
 
+文档插图存放在 `uploads/documents/<id>/images/`，随上传目录一起备份。
+
 ## 4. 准备 MySQL
 
 ```bash

@@ -715,7 +715,19 @@ watch(draft, (value) => {
 }
 
 @media (max-width: 767px) {
+  .reader__docx-pages {
+    align-items: stretch;
+  }
+
+  .reader__docx-body {
+    max-width: 100%;
+  }
+
   .reader__docx-body :deep(.docx-wrapper > section.docx) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100%;
+    box-sizing: border-box;
     padding: 24px 16px !important;
   }
 

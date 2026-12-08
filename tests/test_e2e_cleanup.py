@@ -1,9 +1,15 @@
 """E2E 残留清理脚本测试。"""
 
+import os
+from io import BytesIO
+
 from backend.models.node import Node
 from backend.models.user import User
 from backend.models.user_group import UserGroup, UserGroupMember
 from backend.scripts.e2e_cleanup import cleanup
+from backend.services.document_images import image_path, save_document_image
+from backend.services.documents import create_document
+from backend.utils.paths import get_upload_folder
 
 
 def test_cleanup_removes_e2e_users_and_groups(db_session, make_user):
@@ -88,3 +94,37 @@ def test_cleanup_default_prefixes_constant():
 
     for prefix in ('e2euser', 'e2edisabled', 'e2eview'):
         assert prefix in DEFAULT_USER_PREFIXES
+
+
+def test_cleanup_removes_document_images_but_keeps_siblings(
+    app, db_session, make_user,
+):
+    """清理 E2E 文档时删除 images 目录，但保留同目录下的其它文件。"""
+    from tests.helpers import create_node
+
+    admin = make_user('admin', role='admin')
+    parent = create_node(db_session, 'E2E图片分类-cleanup')
+    document = create_document(
+        admin, parent.id, 'E2E图片文档-cleanup',
+        '# 图'.encode('utf-8'), 'image-cleanup.md',
+    )
+    saved = save_document_image(
+        admin, document, BytesIO(b'\x89PNG\r\n\x1a\n'), 'dot.png',
+    )
+    image_file = image_path(document.id, saved['name'])
+    images_dir = os.path.dirname(image_file)
+    sibling = os.path.join(
+        get_upload_folder(), 'documents', str(document.id), 'keep.txt',
+    )
+    with open(sibling, 'wb') as handle:
+        handle.write(b'keep')
+
+    assert os.path.exists(image_file)
+    assert os.path.exists(sibling)
+
+    cleanup(apply=True)
+    db_session.expire_all()
+
+    assert not os.path.exists(images_dir)
+    assert not os.path.exists(image_file)
+    assert os.path.exists(sibling)

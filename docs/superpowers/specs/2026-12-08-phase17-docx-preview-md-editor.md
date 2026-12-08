@@ -138,3 +138,54 @@ Markdown 目前用 `<textarea>` 编辑，编辑态看不到排版效果，与"�
 代码回退即可（`git revert` 对应提交）：无数据库迁移、无表结构变更。
 新增的 3 个图片接口随代码回退一并消失；已上传的图片文件留在
 `uploads/documents/<id>/images/`，不影响正文与版本，可手工清理。
+
+## 八、实施结果
+
+- 验收日期：2026-12-08
+- 结论：**通过**，建议打 `v0.17-phase17` 里程碑 tag
+
+### 8.1 实际数字
+
+| 项目 | 结果 |
+| --- | --- |
+| 后端 pytest | **480 passed**（串行，0 failed） |
+| 前端 Vitest | **121 passed / 23 files** |
+| E2E 全量 | **53 passed / 0 skipped**（`--workers=1`） |
+| 对比度 | `npm run test:contrast` 通过；正文 15.39:1、次级 6.97:1、徽章 7.47:1 |
+| 构建 | `npm run build` 通过 |
+| 入口体积 | JS **424.15 kB** / CSS **592.58 kB** |
+| 按需 chunk | `MarkdownEditor` 300.40 kB、`docx-preview` 173.38 kB |
+| uploads | **1750 → 1750** 零增长 |
+| 业务库只读 | users **5** / nodes **13** / table_meta **3** |
+
+视觉核对覆盖 1440×900、768×1024、375×812 三档，共 12 张主截图
+（docx、Markdown 只读、Markdown 插图只读、Markdown 编辑态），另附三张
+docx 第二页截图。所有状态 `document.documentElement.scrollWidth` 均不超过
+`clientWidth + 1`；编辑态工具栏底边与正文顶边相接（1440/768/375 分别为
+275/322/428 px），无遮挡。375 档发现 docx 页面因 flex 居中导致左侧裁切，
+已在 `DocumentReader.vue` 的 767px 断点将页面宽度收窄到容器内，桌面纸张宽度不变。
+
+### 8.2 与规格的偏差
+
+1. **docx 标题不是 `<h1>`**：`docx-preview` 以带样式的 `<p>` 渲染标题，
+   E2E 改为断言文本与表格数量，不依赖标题标签。
+2. **编辑器按需 chunk**：`MarkdownEditor` 通过 `defineAsyncComponent` 动态加载，
+   Vditor 的 JS/CSS 不进入首屏；首屏入口 JS 维持 424.15 kB。
+3. **签名 URL 过期需换签**：签名有效期 24 小时；打开文档时调用
+   `POST /api/documents/<id>/images/sign` 批量换发，旧正文 URL 在展示层替换，
+   不写回版本内容。历史版本只读，不做换签。
+4. **E2E fixture 变化**：Vditor 是 `contenteditable`，不能使用 `fill()`；
+   既有用例改用 `typeIntoEditor()`（全选 + Backspace + 输入），
+   编辑区仍保留 `aria-label="正文"`。Vditor 运行时会存在两个
+   `contenteditable` 节点，新断言只在 `[data-test="md-editor"]` 作用域内定位。
+5. **移动端 docx 重排**：小于 768px 时 docx 页面宽度改为 100%，
+   表格单元格按容器换行；这是为消除左侧裁切做的显示层适配，不改变 docx 文件本身。
+
+### 8.3 已知取舍
+
+- docx 无法 100% 还原 Word 的文本框、艺术字与复杂环绕；关键内容仍以下载原文件为准。
+- 图片独立存储解决了 `content_text` 64KB 上限，但导出 Markdown 到站外时签名图片会失效，
+  这是有意的权限边界。
+- 签名 URL 过期后正文仍可读、图片显示占位；重新进入文档即可换签，不生成新版本。
+- Vditor 的 `lute.min.js` 体积较大，因此只允许编辑态按需加载；只读预览继续使用
+  `markdown-it + DOMPurify`。

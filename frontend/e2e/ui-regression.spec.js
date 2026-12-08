@@ -697,3 +697,75 @@ sys.stdout.buffer.write(buf.getvalue())
     await expect(page.getByText(/仅预览前 20 页，共 25 页/)).toBeVisible()
   })
 })
+
+test.describe('Markdown 插图（阶段十七）', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('Markdown 编辑器可插入图片并在保存后仍显示', async ({ page, request }) => {
+    // 页面登录会轮换单点 token，所有 API 造数必须在 login(page) 之前完成
+    const suffix = Date.now().toString(36)
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    expect(admin.ok()).toBeTruthy()
+    const headers = {
+      Authorization: `Bearer ${(await admin.json()).access_token}`,
+    }
+
+    const parent = await request.post('/api/nodes', {
+      headers,
+      data: {
+        parent_id: null,
+        node_type: 'category',
+        name: `E2E图片根-${suffix}`,
+      },
+    })
+    expect(parent.ok()).toBeTruthy()
+    const parentId = (await parent.json()).node.id
+
+    const created = await request.post('/api/documents', {
+      headers,
+      multipart: {
+        parent_id: String(parentId),
+        title: `E2E图片文档-${suffix}`,
+        file: {
+          name: 'img.md',
+          mimeType: 'text/markdown',
+          buffer: Buffer.from('# 图\n', 'utf-8'),
+        },
+      },
+    })
+    expect(created.ok()).toBeTruthy()
+    const documentId = (await created.json()).document.id
+
+    // 1x1 透明 PNG：体积最小，又能验证 naturalWidth > 0
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    )
+    const uploaded = await request.post(`/api/documents/${documentId}/images`, {
+      headers,
+      multipart: {
+        file: { name: 'dot.png', mimeType: 'image/png', buffer: png },
+      },
+    })
+    expect(uploaded.ok()).toBeTruthy()
+    const imageUrl = (await uploaded.json()).image.url
+    expect(imageUrl).toContain(`/api/documents/${documentId}/images/`)
+
+    const saved = await request.put(`/api/documents/${documentId}/content`, {
+      headers,
+      data: { content: `# 图\n\n![点](${imageUrl})\n` },
+    })
+    expect(saved.ok()).toBeTruthy()
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/document/${documentId}`)
+
+    const image = page.locator('.reader__markdown img').first()
+    await expect(image).toBeVisible()
+    await expect.poll(async () => (
+      image.evaluate((node) => node.complete && node.naturalWidth)
+    ), { timeout: 10000 }).toBeGreaterThan(0)
+  })
+})

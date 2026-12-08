@@ -1404,12 +1404,12 @@ git commit -m "feat(frontend): Task5 Markdown 所见即所得接入编辑链路�
 - Modify: `docs/superpowers/specs/2026-12-08-phase17-docx-preview-md-editor.md`（回写实施结果）
 - Modify: `frontend/e2e/ui-regression.spec.js`（新增插图 E2E）
 
-- [ ] **Step 1: 后端全量回归**
+- [x] **Step 1: 后端全量回归**
 
 Run: `.\\.venv\\Scripts\\python.exe -m pytest -q`
 Expected: 464 + 新增图片用例（约 471 passed），以实际数字回写。
 
-- [ ] **Step 2: 前端全量**
+- [x] **Step 2: 前端全量**
 
 Run: `cd frontend; npm run test:unit`
 Expected: 全绿，文件数与用例数记录到验收结论。
@@ -1420,7 +1420,7 @@ Expected: 通过。
 Run: `cd frontend; npm run build`
 Expected: 通过。
 
-- [ ] **Step 3: E2E 全量（串行）**
+- [x] **Step 3: E2E 全量（串行）**
 
 ```powershell
 $env:DS_ADMIN_PASSWORD='管理员密码'
@@ -1432,7 +1432,7 @@ cd frontend
 
 Expected: 51 passed / 0 skipped（用例数按实际更新记录）。
 
-- [ ] **Step 3.1: 新增插图 E2E**
+- [x] **Step 3.1: 新增插图 E2E**
 
 在 `frontend/e2e/ui-regression.spec.js` 追加一条端到端用例：
 
@@ -1488,7 +1488,7 @@ test('Markdown 编辑器可插入图片并在保存后仍显示', async ({ page,
 })
 ```
 
-- [ ] **Step 4: 视觉核对**
+- [x] **Step 4: 视觉核对**
 
 在 1440 / 768 / 375 三档截图：
 
@@ -1503,7 +1503,7 @@ test('Markdown 编辑器可插入图片并在保存后仍显示', async ({ page,
 - 编辑态工具栏不遮挡正文；
 - 375 档无横向滚动。
 
-- [ ] **Step 4.1: 无障碍核查（Vditor 会注入大量按钮）**
+- [x] **Step 4.1: 无障碍核查（Vditor 会注入大量按钮）**
 
 Vditor 工具栏按钮自带中文 `aria-label`（如"粗体""标题"），可能与
 `frontend/e2e/phase14.spec.js` 里按 `getByRole('button', { name: ... })`
@@ -1521,7 +1521,7 @@ cd frontend
   `page.locator('[data-test="md-editor"]')` 作用域内；
 - 不删除、不改写 Vditor 的 `aria-label`。
 
-- [ ] **Step 5: 回写文档**
+- [x] **Step 5: 回写文档**
 
 - `docs/superpowers/plans/README.md` 增加阶段十七行与状态段；
 - 规格文件追加「八、实施结果」：实际数字、与规格的偏差、已知取舍；
@@ -1529,7 +1529,7 @@ cd frontend
 - `deploy/docker/README.md` 与 `deploy/linux.md` 的「目录」说明补一句：
   文档图片存放在 `uploads/documents/<id>/images/`，随上传目录一起备份。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add docs/superpowers/plans/README.md docs/superpowers/specs/2026-12-08-phase17-docx-preview-md-editor.md README.md deploy/docker/README.md deploy/linux.md

@@ -34,6 +34,8 @@ DS-System/                      # 仓库根目录
 
 `init/*.sql` 只在 MySQL 数据卷为空时执行一次。演示库导出文件请勿提交仓库。
 
+文档插图存放在 `uploads/documents/<id>/images/`，随 `uploads/` 整个目录一起备份。
+
 ## 2. 联网部署（推荐）
 
 ### 2.1 前置条件

@@ -1,8 +1,8 @@
 # DS-System 知识库实施计划总索引
 
 - 规格：`docs/superpowers/specs/2026-12-02-ds-system-knowledge-base-design.md`
-- 计划总数：16 份
-- 编写日期：2026-12-02 至 2026-12-07
+- 计划总数：17 份
+- 编写日期：2026-12-02 至 2026-12-08
 
 ## 阶段一览
 
@@ -24,6 +24,7 @@
 | 十四 | `2026-12-07-ds-system-phase14-plan.md` | 8 | 试用问题收口：弹窗焦点、权限中文、列表类型识别、多字段表格、模板/导出下载、只读 Markdown 预览 |
 | 十五 | `2026-12-07-ds-system-phase15-plan.md` | 6 | 左侧分类树体验重构：类型图标与徽章、权限降噪、键盘导航、层级引导、快速筛选 |
 | 十六 | `2026-12-07-ds-system-phase16-plan.md` | 9 | Archive 视觉体系重构：暖纸墨色朱砂令牌、外壳、索引条目、表格、阅读器、认证页与浮层 |
+| 十七 | `2026-12-08-ds-system-phase17-plan.md` | 6 | docx 高保真预览、Vditor 所见即所得、Markdown 插图与签名 URL |
 
 ## 执行顺序与依赖
 
@@ -82,6 +83,22 @@
 - 布局：内容区全宽自适应；分类条目自动填充；表格紧凑列宽；阅读区主列铺满、版本栏固定窄栏
 - 验收：`npm run test:contrast` 正文/次级/徽章均 ≥ 4.5:1；375/768/1440 三档无横向溢出；`prefers-reduced-motion` 时长归零
 - 里程碑：`v0.16-phase16`
+
+## 阶段十七状态
+
+- 状态：**已执行并验收**（2026-12-08），Task1–Task6 全部完成
+- 范围：docx 高保真预览、Markdown 所见即所得编辑、Markdown 插图（独立存储 + 签名 URL）
+- 结果：pytest **480 passed**、前端 Vitest **121 passed / 23 files**、E2E **53 passed / 0 skipped**、
+  `npm run test:contrast` 通过、`npm run build` 通过
+- 上传与业务库：`backend/uploads` **1750 → 1750** 零增长；
+  业务库只读 users **5** / nodes **13** / table_meta **3**
+- 入口体积：JS **424.15 kB** / CSS **592.58 kB**；`MarkdownEditor` 独立 chunk 300.40 kB、
+  `docx-preview` 独立 chunk 173.38 kB
+- 视觉：1440 / 768 / 375 三档 docx、Markdown 只读、编辑与插图截图均无横向溢出；
+  375 档 docx 修复了 flex 居中导致的左侧裁切
+- 偏差：docx-preview 标题以带样式段落渲染而非 `<h1>`；编辑器按需加载；
+  签名 URL 24 小时过期需进入文档时换签
+- 里程碑建议：`v0.17-phase17`
 
 每个阶段独立可验收，但**不要跳阶段**：后一阶段直接消费前一阶段的服务函数与数据表。
 

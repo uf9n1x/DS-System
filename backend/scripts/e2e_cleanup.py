@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
@@ -83,6 +84,14 @@ def _purge_nodes(nodes):
         for version in versions:
             remove_version_file(version)
             db.session.delete(version)
+        # Markdown 插图独立存放在 documents/<id>/images/，版本文件删除不会覆盖；
+        # 只清 images 子目录，保留 documents/<id> 下的其它文件。
+        shutil.rmtree(
+            os.path.join(
+                get_upload_folder(), 'documents', str(document.id), 'images',
+            ),
+            ignore_errors=True,
+        )
         db.session.delete(document)
 
     AccessRequest.query.filter(AccessRequest.node_id.in_(node_ids)).delete(
