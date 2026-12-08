@@ -293,6 +293,139 @@ test.describe('长文档滚动布局', () => {
   })
 })
 
+test.describe('文档图片与资料表交互', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('长图完整显示，下边缘不被容器裁切', async ({ page, request }) => {
+    const { execFileSync } = await import('node:child_process')
+    const { resolve } = await import('node:path')
+    const repoRoot = process.cwd().endsWith('frontend')
+      ? resolve(process.cwd(), '..')
+      : process.cwd()
+    const suffix = Date.now().toString(36)
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await admin.json()).access_token}` }
+    const category = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E长图-${suffix}` },
+    })
+    expect(category.ok()).toBeTruthy()
+    const categoryId = (await category.json()).node.id
+
+    // 生成 600x1600 的竖图，超过一屏，验证不裁切且可内部滚动
+    const script = [
+      'import base64',
+      'from io import BytesIO',
+      'from PIL import Image, ImageDraw',
+      'img = Image.new("RGB", (600, 1600), "#F4F0E8")',
+      'draw = ImageDraw.Draw(img)',
+      'draw.rectangle([0, 0, 599, 1599], outline="#1C1917", width=6)',
+      'draw.rectangle([40, 40, 560, 200], fill="#9C3B2E")',
+      'draw.text((40, 1560), "E2E LONG IMAGE", fill="#57504A")',
+      'buf = BytesIO()',
+      'img.save(buf, format="PNG")',
+      'print(base64.b64encode(buf.getvalue()).decode())',
+    ].join('\n')
+    const encoded = execFileSync(
+      resolve(repoRoot, '.venv', 'Scripts', 'python.exe'),
+      ['-c', script],
+      { cwd: repoRoot, maxBuffer: 20 * 1024 * 1024 },
+    ).toString().trim()
+    const imageBuffer = Buffer.from(encoded, 'base64')
+
+    const created = await request.post('/api/documents', {
+      headers,
+      multipart: {
+        parent_id: String(categoryId),
+        title: `E2E长图-${suffix}`,
+        file: { name: 'long.png', mimeType: 'image/png', buffer: imageBuffer },
+      },
+    })
+    expect(created.ok()).toBeTruthy()
+    const documentId = (await created.json()).document.id
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/document/${documentId}`)
+    await expect(page.locator('.reader__media img')).toBeVisible()
+
+    const geometry = await page.evaluate(() => {
+      const image = document.querySelector('.reader__media img').getBoundingClientRect()
+      const media = document.querySelector('.reader__media').getBoundingClientRect()
+      return {
+        imageBottom: Math.round(image.bottom),
+        mediaBottom: Math.round(media.bottom),
+        imageHeight: Math.round(image.height),
+      }
+    })
+    expect(geometry.imageHeight).toBeGreaterThan(0)
+    expect(geometry.imageBottom).toBeLessThanOrEqual(geometry.mediaBottom + 1)
+  })
+
+  test('库表可直接切换，分页常驻且支持 20/50/100/500', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const admin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: ADMIN_PASSWORD },
+    })
+    const headers = { Authorization: `Bearer ${(await admin.json()).access_token}` }
+    const category = await request.post('/api/nodes', {
+      headers,
+      data: { parent_id: null, node_type: 'category', name: `E2E切表-${suffix}` },
+    })
+    expect(category.ok()).toBeTruthy()
+    const categoryId = (await category.json()).node.id
+
+    const createTable = async (name) => {
+      const response = await request.post('/api/tables', {
+        headers,
+        data: {
+          parent_id: categoryId,
+          display_name: name,
+          fields: [
+            { display_name: '名称', field_type: 'text' },
+            { display_name: '数量', field_type: 'int' },
+          ],
+        },
+      })
+      expect(response.ok()).toBeTruthy()
+      return (await response.json()).table
+    }
+
+    const first = await createTable(`E2E表甲-${suffix}`)
+    const second = await createTable(`E2E表乙-${suffix}`)
+    for (let index = 1; index <= 25; index += 1) {
+      const row = await request.post(`/api/tables/${second.id}/rows`, {
+        headers,
+        data: { values: { f_1: `行 ${index}`, f_2: index } },
+      })
+      expect(row.ok()).toBeTruthy()
+    }
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/category/${categoryId}`)
+    const ownCategory = page.getByRole('treeitem', { name: `E2E切表-${suffix} · 分类` })
+    await expect(ownCategory).toBeVisible()
+    await ownCategory.locator('button[aria-label="展开子分类"]').click()
+    await page.getByRole('treeitem', { name: `E2E表甲-${suffix} · 资料表` }).click()
+    await expect(page.locator('.table-view__title')).toHaveText(`E2E表甲-${suffix}`)
+
+    // 侧栏直接切第二张表：修复前路由参数变化但组件不重新加载
+    await page.getByRole('treeitem', { name: `E2E表乙-${suffix} · 资料表` }).click()
+    await expect(page).toHaveURL(new RegExp(`/table/${second.id}`))
+    await expect(page.locator('.table-view__title')).toHaveText(`E2E表乙-${suffix}`)
+
+    const pager = page.locator('[data-test="table-pager"]')
+    await expect(pager).toBeVisible()
+    const options = await page.locator('[data-test="page-size"] option').allTextContents()
+    expect(options).toEqual(['20', '50', '100', '500'])
+
+    await page.locator('[data-test="page-size"]').selectOption('20')
+    await expect(page.locator('.data-table tbody tr')).toHaveCount(20)
+    await expect(page.locator('.table-view__page-num')).toHaveText('1 / 2')
+  })
+})
+
 test.describe('导入模板', () => {
   test('下载模板后按表头导入成功（用户报 500 的回归）', async ({ page, request }) => {
     const suffix = Date.now().toString(36)

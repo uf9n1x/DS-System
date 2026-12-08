@@ -377,6 +377,23 @@ def test_import_large_decimal_at_boundary_is_accepted(client, login,
     assert response.get_json()['imported'] == 1
 
 
+def test_import_into_existing_decimal_table_is_idempotent(client, login,
+                                                          make_user):
+    """向已有小数数据的表再次导入不得因二次序列化返回 500。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    table_id = _make_table(client, headers, '二次导入小数', [
+        {'display_name': '金额', 'field_type': 'decimal'},
+    ])
+
+    first = _import_csv(client, headers, table_id, '金额\n1234.5000\n')
+    assert first.status_code == 200
+
+    second = _import_csv(client, headers, table_id, '金额\n88.2500\n')
+    assert second.status_code == 200, second.get_json()
+    assert second.get_json()['imported'] == 1
+
+
 # ── Task9：导入模板下载（用户要求「先下载当前表的模板，带表头」）────────────────
 
 def test_download_template_xlsx_has_exact_headers(client, login, make_user):

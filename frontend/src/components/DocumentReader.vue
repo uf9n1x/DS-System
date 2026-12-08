@@ -300,15 +300,20 @@ watch(draft, (value) => {
 }
 
 .reader__media {
-  display: grid;
+  display: flex;
   flex: 1;
   min-height: 0;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
   padding: var(--space-4);
   background: var(--paper-sunken);
+  overflow: auto;
 }
 
 .reader__media img {
+  display: block;
+  width: auto;
+  height: auto;
   max-height: 100%;
   max-width: 100%;
   object-fit: contain;

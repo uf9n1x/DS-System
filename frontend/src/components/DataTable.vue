@@ -176,6 +176,9 @@ function columnStyle(field) {
 
 <style scoped>
 .data-table {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--paper-raised);
@@ -183,7 +186,8 @@ function columnStyle(field) {
 }
 
 .data-table__scroll {
-  max-height: calc(100vh - 320px);
+  min-height: 0;
+  flex: 1;
   overflow: auto;
 }
 

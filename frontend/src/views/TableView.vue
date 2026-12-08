@@ -193,26 +193,41 @@
       @attachments="openAttachments"
     />
 
-    <div v-if="store.total > store.pageSize" class="table-view__pager">
-      <button
-        type="button"
-        class="table-view__page-btn"
-        :disabled="store.page <= 1"
-        @click="store.goPage(tableId, store.page - 1)"
-      >
-        上一页
-      </button>
-      <span class="table-view__page-num">
-        {{ store.page }} / {{ Math.max(1, Math.ceil(store.total / store.pageSize)) }}
-      </span>
-      <button
-        type="button"
-        class="table-view__page-btn"
-        :disabled="store.page * store.pageSize >= store.total"
-        @click="store.goPage(tableId, store.page + 1)"
-      >
-        下一页
-      </button>
+    <div class="table-view__pager" data-test="table-pager">
+      <span class="table-view__total">共 {{ store.total }} 行</span>
+      <label class="table-view__page-size">
+        <span>每页</span>
+        <select
+          :value="store.pageSize"
+          data-test="page-size"
+          aria-label="每页条数"
+          @change="changePageSize"
+        >
+          <option v-for="size in PAGE_SIZES" :key="size" :value="size">{{ size }}</option>
+        </select>
+        <span>条</span>
+      </label>
+      <div class="table-view__pager-nav">
+        <button
+          type="button"
+          class="table-view__page-btn"
+          :disabled="store.page <= 1"
+          @click="store.goPage(tableId, store.page - 1)"
+        >
+          上一页
+        </button>
+        <span class="table-view__page-num">
+          {{ store.page }} / {{ pageCount }}
+        </span>
+        <button
+          type="button"
+          class="table-view__page-btn"
+          :disabled="store.page >= pageCount"
+          @click="store.goPage(tableId, store.page + 1)"
+        >
+          下一页
+        </button>
+      </div>
     </div>
 
     <RowDrawer
@@ -282,6 +297,7 @@ const chipsRef = ref(null)
 let chipsObserver = null
 
 const IMPORT_REPORT_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+const PAGE_SIZES = [20, 50, 100, 500]
 
 const editor = reactive({
   visible: false,
@@ -315,6 +331,9 @@ const searchableFields = computed(() =>
   )
 )
 const permissionLabel = computed(() => toPermissionLabel(store.meta?.permission))
+const pageCount = computed(() => (
+  Math.max(1, Math.ceil(store.total / store.pageSize))
+))
 
 // 已生效的筛选条件，用于展示可移除的条件胶囊
 const activeFilters = computed(() => (
@@ -746,6 +765,23 @@ watch(() => activeFilters.value.length, () => {
   scheduleChipMeasurement()
 })
 
+// 同一路由组件复用：从一张表切到另一张表时必须清空旧状态并重新加载
+watch(() => props.tableId, (nextId, previousId) => {
+  if (!nextId || nextId === previousId) return
+  store.reset()
+  filterOpen.value = false
+  chipsExpanded.value = false
+  Object.keys(filterInputs).forEach((key) => delete filterInputs[key])
+  load()
+})
+
+// 切换每页条数：回到第一页并重新取数
+function changePageSize(event) {
+  const size = Number(event.target.value)
+  if (!PAGE_SIZES.includes(size)) return
+  store.setPageSize(props.tableId, size)
+}
+
 watch(chipsRef, (element) => {
   chipsObserver?.disconnect()
   chipsObserver = null
@@ -771,8 +807,15 @@ onBeforeUnmount(() => {
 <style scoped>
 .table-view {
   display: flex;
+  height: 100%;
+  min-height: 0;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.table-view :deep(.data-table) {
+  flex: 1;
+  min-height: 0;
 }
 
 .table-view__head {
@@ -1181,6 +1224,10 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 767px) {
+  .table-view {
+    height: auto;
+  }
+
   .table-view__head {
     align-items: flex-start;
   }
@@ -1205,6 +1252,10 @@ onBeforeUnmount(() => {
   .table-view__filter-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .table-view__pager {
+    justify-content: flex-start;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1216,8 +1267,46 @@ onBeforeUnmount(() => {
 
 .table-view__pager {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: 2px;
+}
+
+.table-view__total {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+
+.table-view__page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.table-view__page-size select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background: var(--paper-raised);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink);
+}
+
+.table-view__page-size select:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.table-view__pager-nav {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
 }
 

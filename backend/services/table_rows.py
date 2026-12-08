@@ -16,7 +16,7 @@ SYSTEM_COLUMNS = (
 )
 ROW_DELETE_HOOKS = []
 DEFAULT_PAGE_SIZE = 50
-MAX_PAGE_SIZE = 200
+MAX_PAGE_SIZE = 500
 
 
 def register_row_delete_hook(handler):
@@ -140,6 +140,9 @@ def serialize_field_value(field, value):
     if field['field_type'] == 'bool':
         return bool(value)
     if field['field_type'] == 'decimal':
+        # 行序列化结果已经是 4 位小数字符串，导入去重时二次调用必须幂等
+        if isinstance(value, str):
+            return value
         return f'{value:.4f}'
     return serialize_value(value)
 
@@ -191,7 +194,7 @@ def list_rows(meta, page=1, page_size=DEFAULT_PAGE_SIZE, sort_by=None,
     Args:
         meta: 表元数据。
         page: 页码，从 1 开始。
-        page_size: 每页条数，最大 200。
+        page_size: 每页条数，最大 500。
         sort_by: 排序列名，缺省按 id。
         sort_dir: asc 或 desc。
         filters: 字段关键词筛选。

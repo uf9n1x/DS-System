@@ -198,7 +198,7 @@ def list_rows_endpoint(table_id):
     meta = get_table_meta(table_id, user, 'view')
     page = parse_positive_int(request.args.get('page'), 'page')
     page_size = parse_positive_int(
-        request.args.get('page_size'), 'page_size', 50, 200, strict_max=True
+        request.args.get('page_size'), 'page_size', 50, 500, strict_max=True
     )
     items, total = list_rows(
         meta,

@@ -15,6 +15,16 @@ export const useTableStore = defineStore('table', {
     loading: false,
   }),
   actions: {
+    // 切换资料表时清空上一张表的残留状态，避免串表
+    reset() {
+      this.meta = null
+      this.rows = []
+      this.total = 0
+      this.page = 1
+      this.filters = {}
+      this.sortBy = null
+      this.sortDir = 'asc'
+    },
     // 加载元数据
     async loadMeta(tableId) {
       const response = await tablesApi.get(tableId)
@@ -45,6 +55,12 @@ export const useTableStore = defineStore('table', {
     // 更新筛选并回到第一页
     async applyFilters(tableId, filters) {
       this.filters = filters
+      this.page = 1
+      await this.loadRows(tableId)
+    },
+    // 调整每页条数并回到第一页
+    async setPageSize(tableId, pageSize) {
+      this.pageSize = pageSize
       this.page = 1
       await this.loadRows(tableId)
     },

@@ -78,6 +78,27 @@ def test_table_crud_flow(client, login, make_user):
     assert deleted.status_code == 200
 
 
+def test_rows_accept_page_size_500(client, login, make_user):
+    """行列表允许每页 500 条，超过 500 仍返回 400。"""
+    admin = make_user('admin', role='admin')
+    headers = login(admin)
+    category = _create_category(client, headers, '分页项目')
+    table = _create_table(client, headers, category['id'])
+
+    response = client.get(
+        f"/api/tables/{table['id']}/rows?page=1&page_size=500",
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert response.get_json()['page_size'] == 500
+
+    oversized = client.get(
+        f"/api/tables/{table['id']}/rows?page=1&page_size=501",
+        headers=headers,
+    )
+    assert oversized.status_code == 400
+
+
 def test_row_conflict_returns_409(client, login, make_user):
     """版本冲突返回 409 与冲突详情。"""
     admin = make_user('admin', role='admin')
