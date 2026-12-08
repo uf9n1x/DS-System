@@ -34,4 +34,23 @@ export const documentsApi = {
   // 内置编辑保存
   saveContent: (id, content) =>
     client.put(`/documents/${id}/content`, { content }),
+  /**
+   * 上传 Markdown 内嵌图片。
+   *
+   * @param {string|number} id 文档 ID
+   * @param {File} file 图片文件
+   * @returns {Promise<object>} 含 image.name/size/mime/url 的响应
+   */
+  uploadImage: (id, file) => {
+    const form = new FormData()
+    form.append('file', file)
+    return client.post(`/documents/${id}/images`, form)
+  },
+  /**
+   * 为文档已有图片批量换发签名 URL。
+   *
+   * @param {string|number} id 文档 ID
+   * @returns {Promise<object>} 含 images.name/url 列表的响应
+   */
+  resignImages: (id) => client.post(`/documents/${id}/images/sign`),
 }

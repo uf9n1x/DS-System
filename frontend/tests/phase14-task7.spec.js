@@ -74,6 +74,29 @@ describe('P14-07 Markdown 渲染', () => {
     expect(withoutAlt.textContent).toContain('（图片：images/b.png')
   })
 
+  it('签名图片 URL 正常渲染为 img', () => {
+    const root = parse(renderMarkdown(
+      '![图](/api/documents/1/images/abc12345.png?exp=1&sig=x)',
+    ))
+
+    expect(root.querySelector('img')).not.toBeNull()
+    expect(root.querySelector('img').getAttribute('src'))
+      .toBe('/api/documents/1/images/abc12345.png?exp=1&sig=x')
+    expect(root.textContent).not.toContain('相对路径图片')
+  })
+
+  it('协议相对地址、路径穿越与 javascript: 图片仍被拦截', () => {
+    const root = parse(renderMarkdown([
+      '![协议相对](//evil.example/a.png)',
+      '',
+      '![穿越](/api/documents/1/images/../secret.png?exp=1&sig=x)',
+      '',
+      '![脚本](javascript:alert(1))',
+    ].join('\n')))
+
+    expect(root.querySelector('img')).toBeNull()
+  })
+
   it('data URI 图片保留并带 lazy/no-referrer', () => {
     const root = parse(renderMarkdown(`![图](${DATA_IMAGE})`))
     const image = root.querySelector('img')

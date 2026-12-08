@@ -6,6 +6,8 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
+import { documentsApi } from '../api/documents'
+import { errorMessage } from '../api/client'
 
 // Markdown 所见即所得编辑器：封装 Vditor 生命周期与离线资源路径
 const props = defineProps({
@@ -78,6 +80,26 @@ function applyPendingValue() {
 }
 
 /**
+ * 上传一张 Markdown 内嵌图片并返回可插入正文的签名 URL。
+ *
+ * Vditor 要求上传回调失败时返回字符串文案而非抛出异常；
+ * 成功时返回的 URL 会被编辑器直接写入图片节点。
+ *
+ * @param {File[]} files Vditor 传入的文件列表
+ * @returns {Promise<string>} 签名图片 URL 或错误文案
+ */
+async function handleUpload(files) {
+  const file = files?.[0]
+  if (!file) return '未选择图片'
+  try {
+    const { data } = await documentsApi.uploadImage(props.documentId, file)
+    return data.image.url
+  } catch (error) {
+    return errorMessage(error, '图片上传失败')
+  }
+}
+
+/**
  * Vditor 初始化完成回调。
  *
  * 若组件在 ready 前已卸载，此时内部对象才具备销毁条件，直接销毁且不再同步内容；
@@ -107,11 +129,17 @@ onMounted(() => {
     value: props.modelValue,
     cache: { enable: false },
     counter: { enable: true, type: 'text' },
+    upload: {
+      accept: 'image/png,image/jpeg,image/gif,image/webp',
+      max: 5 * 1024 * 1024,
+      multiple: false,
+      handler: handleUpload,
+    },
     toolbar: [
       'headings', 'bold', 'italic', 'strike', '|',
       'list', 'ordered-list', 'check', '|',
       'quote', 'line', 'code', 'inline-code', '|',
-      'table', 'link', '|',
+      'table', 'link', 'upload', '|',
       'undo', 'redo', 'fullscreen',
     ],
     input: (value) => {

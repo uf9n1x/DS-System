@@ -221,13 +221,57 @@ async function onVersionDrop(event) {
   }
 }
 
-// 加载文档
+/**
+ * 加载文档详情、预览资源，并刷新正文图片签名。
+ *
+ * @returns {Promise<void>}
+ */
 async function load() {
   try {
     await store.load(props.documentId)
     await refreshPreview()
+    await refreshImageSignatures()
   } catch (error) {
     ui.toast(errorMessage(error, '加载文档失败'), 'error')
+  }
+}
+
+/**
+ * 进入文档时批量换发图片签名 URL，避免 24 小时过期后正文图片失效。
+ *
+ * 仅处理可编辑的 Markdown/TXT 当前版本；历史版本只读，不做换签。
+ * 换签结果只更新展示用内容，不触发保存或生成新版本。
+ *
+ * @returns {Promise<void>}
+ */
+async function refreshImageSignatures() {
+  if (!store.document?.can_edit_text) return
+  const currentId = store.document?.current_version?.id
+  if (store.selectedVersionId !== currentId) return
+  const filename = store.document?.current_version?.filename || ''
+  if (!/\.(md|markdown|txt)$/i.test(filename)) return
+
+  try {
+    const { data } = await documentsApi.resignImages(props.documentId)
+    const urlByName = new Map(
+      (data.images || []).map((item) => [item.name, item.url])
+    )
+    let content = store.content || ''
+    let changed = false
+    content = content.replace(
+      /\/api\/documents\/\d+\/images\/([A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp))\?[^)\s]*/g,
+      (full, name) => {
+        const next = urlByName.get(name)
+        if (next && next !== full) {
+          changed = true
+          return next
+        }
+        return full
+      },
+    )
+    if (changed) store.content = content
+  } catch {
+    // 换签失败不阻断阅读，正文与旧链接保持原样
   }
 }
 

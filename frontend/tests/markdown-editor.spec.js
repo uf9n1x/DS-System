@@ -3,6 +3,17 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 
 const instances = []
+const { uploadImage, resignImages } = vi.hoisted(() => ({
+  uploadImage: vi.fn(),
+  resignImages: vi.fn(),
+}))
+
+vi.mock('../src/api/documents', () => ({
+  documentsApi: {
+    uploadImage,
+    resignImages,
+  },
+}))
 
 vi.mock('vditor', () => ({
   default: class FakeVditor {
@@ -126,5 +137,30 @@ describe('MarkdownEditor', () => {
     expect(wrapper.emitted('update:modelValue').at(-1)).toEqual([
       '```\ncode\n\n```',
     ])
+  })
+
+  it('图片上传成功后返回可直接插入的 URL', async () => {
+    uploadImage.mockResolvedValue({
+      data: { image: { url: '/api/documents/1/images/a.png?exp=1&sig=x' } },
+    })
+    mount(MarkdownEditor, { props: { modelValue: '', documentId: '1' } })
+    const handler = instances.at(-1).options.upload.handler
+
+    const result = await handler([new File(['x'], 'a.png', { type: 'image/png' })])
+
+    expect(uploadImage).toHaveBeenCalledWith('1', expect.any(File))
+    expect(result).toContain('/api/documents/1/images/a.png')
+  })
+
+  it('图片上传失败时返回错误文案而不是抛出', async () => {
+    uploadImage.mockRejectedValue({
+      response: { data: { error: '单张图片不能超过 5MB' } },
+    })
+    mount(MarkdownEditor, { props: { modelValue: '', documentId: '1' } })
+    const handler = instances.at(-1).options.upload.handler
+
+    const result = await handler([new File(['x'], 'big.png', { type: 'image/png' })])
+
+    expect(result).toBe('单张图片不能超过 5MB')
   })
 })

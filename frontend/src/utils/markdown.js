@@ -27,7 +27,10 @@ const ALLOWED_ATTR = [
  */
 function isRenderableImageSource(src) {
   const value = (src || '').trim()
-  return /^https?:\/\//i.test(value) || /^data:image\//i.test(value)
+  return /^https?:\/\//i.test(value)
+    || /^data:image\//i.test(value)
+    // 文档内嵌图片：/api/documents/<id>/images/<name>?exp=&sig=
+    || /^\/api\/documents\/\d+\/images\/[A-Za-z0-9_-]+\.(png|jpe?g|gif|webp)\?/.test(value)
 }
 
 /**
