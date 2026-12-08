@@ -1058,7 +1058,7 @@ git commit -m "feat(doc): Task3 Markdown 图片存储与签名 URL（pytest N pa
 - Consumes: `POST /api/documents/<id>/images/sign` → `{images:[{name,url}]}`
 - Produces: `<MarkdownEditor :document-id="id" />`，上传走自定义 `handler`
 
-- [ ] **Step 1: 补 API 封装**
+- [x] **Step 1: 补 API 封装**
 
 `frontend/src/api/documents.js` 追加：
 
@@ -1073,7 +1073,7 @@ git commit -m "feat(doc): Task3 Markdown 图片存储与签名 URL（pytest N pa
   resignImages: (id) => client.post(`/documents/${id}/images/sign`),
 ```
 
-- [ ] **Step 2: 写失败测试（上传回调）**
+- [x] **Step 2: 写失败测试（上传回调）**
 
 在 `frontend/tests/markdown-editor.spec.js` 追加：
 
@@ -1112,12 +1112,12 @@ it('图片上传失败时返回错误文案而不是抛出', async () => {
 })
 ```
 
-- [ ] **Step 3: 运行测试确认失败**
+- [x] **Step 3: 运行测试确认失败**
 
 Run: `cd frontend; npx vitest run tests/markdown-editor.spec.js`
 Expected: FAIL，`options.upload` 为 undefined。
 
-- [ ] **Step 4: 组件加上传配置**
+- [x] **Step 4: 组件加上传配置**
 
 `MarkdownEditor.vue` 在 Task2 已声明 `documentId` prop，这里补上传配置：
 
@@ -1142,7 +1142,7 @@ Expected: FAIL，`options.upload` 为 undefined。
 `toolbar` 里补上 `'upload'`（Task2 为避免后端未就绪时点上传报错，
 先没放；Task4 后端已完成后加回）。
 
-- [ ] **Step 5: 让只读预览也放行签名图片**
+- [x] **Step 5: 让只读预览也放行签名图片**
 
 `frontend/src/utils/markdown.js` 的 `isRenderableImageSource` 改为：
 
@@ -1168,7 +1168,7 @@ it('签名图片 URL 正常渲染为 img', () => {
 })
 ```
 
-- [ ] **Step 6: 打开文档时刷新签名**
+- [x] **Step 6: 打开文档时刷新签名**
 
 `DocumentView.vue` 的 `load()` 里 `store.load()` 之后调用 `refreshImageSignatures()`
 （只对 md/txt 且可编辑的文档执行；历史版本预览不换签）：
@@ -1217,7 +1217,7 @@ async function refreshImageSignatures() {
 > 这一步只改前端展示用的 `store.content`，**不自动保存**；
 > 用户点保存时才写入新版本，避免"只是打开文档就产生新版本"。
 
-- [ ] **Step 7: 跑测试**
+- [x] **Step 7: 跑测试**
 
 Run: `cd frontend; npm run test:unit`
 Expected: 全绿。
@@ -1225,7 +1225,7 @@ Expected: 全绿。
 Run: `cd frontend; npm run build`
 Expected: 通过。
 
-- [ ] **Step 8: 提交**
+- [x] **Step 8: 提交**
 
 ```powershell
 git add frontend/src/api/documents.js frontend/src/components/MarkdownEditor.vue frontend/src/utils/markdown.js frontend/src/views/DocumentView.vue frontend/tests/markdown-editor.spec.js frontend/tests/phase14-task7.spec.js
