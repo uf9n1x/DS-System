@@ -1,6 +1,8 @@
 # DS-System 演示站：应用 + 独立 MySQL 容器
 # 不占用宿主机 3306，避免与服务器上其他 MySQL 冲突。
 
+name: ds-system-demo
+
 services:
   mysql:
     image: mysql:8.0
@@ -19,16 +21,16 @@ services:
       - ./init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 12
-      start_period: 30s
+      retries: 36
+      start_period: 180s
     networks:
       - ds-demo
 
   app:
     build:
-      context: ../..
+      context: ../app
       dockerfile: deploy/docker/Dockerfile
     container_name: ds-system-demo-app
     restart: unless-stopped
@@ -46,7 +48,7 @@ services:
     ports:
       - "5010:5010"
     volumes:
-      - uploads:/data/uploads
+      - ./uploads:/data/uploads
       - ./backups:/app/backups
       - ./logs:/app/logs
     networks:
@@ -54,7 +56,6 @@ services:
 
 volumes:
   mysql_data:
-  uploads:
 
 networks:
   ds-demo:

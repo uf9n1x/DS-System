@@ -12,6 +12,7 @@ MySQL 不映射宿主机 3306，避免与服务器上已有数据库冲突。
 ├── init/
 │   ├── 00_app_user.sh
 │   └── 10_demo.sql          # 演示库导出文件，不提交仓库
+├── uploads/                 # 上传文件，宿主机可直接备份
 ├── backups/                 # 应用备份落盘
 └── logs/                    # 应用日志
 ```
@@ -46,7 +47,7 @@ curl -fsS http://127.0.0.1:5010/api/auth/health
 ## 4. 演示数据
 
 - 演示库：`ds_system_demo_test` / `ds_data_demo_test`
-- 上传文件：Docker 卷 `ds-system-demo_uploads`
+- 上传文件：宿主机 `./uploads`
 - 备份：宿主机 `./backups`
 - 日志：宿主机 `./logs`
 
@@ -54,11 +55,13 @@ curl -fsS http://127.0.0.1:5010/api/auth/health
 
 ```bash
 docker compose down
-docker volume rm ds-system-demo_mysql_data ds-system-demo_uploads
+docker volume rm ds-system-demo_mysql_data
+rm -rf ./uploads/*
 docker compose up -d --build
 ```
 
 > 删除卷是不可逆操作；执行前确认卷名，且只允许删除 `ds-system-demo_*` 演示卷。
+> `./uploads` 也只允许在演示环境中清空。
 
 ## 5. 常用运维
 
