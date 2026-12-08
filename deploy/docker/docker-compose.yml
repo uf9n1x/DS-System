@@ -1,0 +1,61 @@
+# DS-System 演示站：应用 + 独立 MySQL 容器
+# 不占用宿主机 3306，避免与服务器上其他 MySQL 冲突。
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ds-system-demo-mysql
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - ds-demo
+
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    container_name: ds-system-demo-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      APP_HOST: 0.0.0.0
+      APP_PORT: "5010"
+      UPLOAD_FOLDER: /data/uploads
+      MYSQLDUMP_PATH: /usr/bin/mysqldump
+    ports:
+      - "5010:5010"
+    volumes:
+      - uploads:/data/uploads
+      - ./backups:/app/backups
+      - ./logs:/app/logs
+    networks:
+      - ds-demo
+
+volumes:
+  mysql_data:
+  uploads:
+
+networks:
+  ds-demo:
+    driver: bridge
