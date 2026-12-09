@@ -423,22 +423,26 @@ test.describe('P14-04 多字段资料表', () => {
       fullPage: true,
     })
 
-    // 横向滚动后，首列与操作列仍应分别贴在滚动容器两侧
+    // 横向滚动后，复选框首列与操作列仍应分别贴住两侧
     const sticky = await page.locator('.data-table__scroll').evaluate(async (element) => {
       element.scrollLeft = Math.floor((element.scrollWidth - element.clientWidth) / 2)
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const scrollRect = element.getBoundingClientRect()
-      const firstCell = element.querySelector('tbody td[data-field="f_1"]')
+      // 吸左列已从首个业务字段迁移为复选框列
+      const firstCell = element.querySelector('tbody td.data-table__sticky-left')
       const actionCell = element.querySelector('tbody .data-table__sticky-right')
+      const firstBusinessCell = element.querySelector('tbody td[data-field="f_1"]')
       return {
         scrollLeft: element.scrollLeft,
         leftOffset: firstCell.getBoundingClientRect().left - scrollRect.left,
         rightOffset: scrollRect.right - actionCell.getBoundingClientRect().right,
+        firstBusinessSticky: firstBusinessCell.classList.contains('data-table__sticky-left'),
       }
     })
     expect(sticky.scrollLeft).toBeGreaterThan(0)
     expect(Math.abs(sticky.leftOffset)).toBeLessThanOrEqual(1)
     expect(Math.abs(sticky.rightOffset)).toBeLessThanOrEqual(1)
+    expect(sticky.firstBusinessSticky).toBe(false)
   })
 
   test('操作列 sticky 中心点可命中，点击后打开行编辑抽屉', async ({ page, request }) => {

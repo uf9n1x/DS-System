@@ -198,6 +198,26 @@ describe('表格选中条', () => {
     wrapper.unmount()
   })
 
+  it('排序与筛选后不清空选择', async () => {
+    const wrapper = await mountTable()
+
+    dataTable(wrapper).vm.$emit('select-row', 1, true)
+    await nextTick()
+    expect(wrapper.get('[data-test="selection-count"]').text()).toBe('已选 1 行')
+
+    dataTable(wrapper).vm.$emit('sort', 'f_1')
+    await flushPromises()
+    expect(wrapper.get('[data-test="selection-count"]').text()).toBe('已选 1 行')
+    expect(dataTable(wrapper).props('selectedIds')).toEqual([1])
+
+    await useTableStore().applyFilters('7', { f_1: '甲' })
+    await flushPromises()
+    expect(wrapper.get('[data-test="selection-count"]').text()).toBe('已选 1 行')
+    expect(dataTable(wrapper).props('selectedIds')).toEqual([1])
+
+    wrapper.unmount()
+  })
+
   it('单行删除成功后从选中集合移除', async () => {
     const wrapper = await mountTable()
 

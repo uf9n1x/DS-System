@@ -79,6 +79,22 @@ describe('table components', () => {
     expect(allHeader.element.indeterminate).toBe(false)
   })
 
+  it('keeps header unchecked when there are no page rows or only off-page selections', () => {
+    const empty = mount(DataTable, {
+      props: { fields, rows: [], canEdit: false, loading: false, selectedIds: [] },
+    })
+    const emptyHeader = empty.get('input[aria-label="全选本页"]')
+    expect(emptyHeader.element.checked).toBe(false)
+    expect(emptyHeader.element.indeterminate).toBe(false)
+
+    const offPage = mount(DataTable, {
+      props: { fields, rows, canEdit: false, loading: false, selectedIds: [99] },
+    })
+    const offPageHeader = offPage.get('input[aria-label="全选本页"]')
+    expect(offPageHeader.element.checked).toBe(false)
+    expect(offPageHeader.element.indeterminate).toBe(false)
+  })
+
   it('shows skeleton while loading and retry on error', async () => {
     const loading = mount(DataTable, {
       props: { fields, rows: [], canEdit: false, loading: true },

@@ -1250,7 +1250,7 @@ onBeforeUnmount(() => {
 }
 
 .table-view__selection-btn {
-  height: 36px;
+  min-height: 44px;
   flex: none;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
