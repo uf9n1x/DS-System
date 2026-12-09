@@ -123,22 +123,22 @@
 - Modify: `backend/routes/tables.py`
 - Modify: `tests/test_tables_api.py` 或新增 `tests/test_table_export_ids.py`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
   - `ids=1,3` 只导出这两行；行序遵循 `sort_by/sort_dir`。
   - `ids` 与 `f_` 同时出现时忽略筛选。
   - 非法 id 忽略；全部无效返回 400；超过 5000 返回 400。
   - `include_attachments=true` 时 ZIP 只含选中行附件。
   - `X-Export-Rows` 等于实际导出行数。
 
-- [ ] **Step 2: 运行确认红灯**
-- [ ] **Step 3: 实现**
+- [x] **Step 2: 运行确认红灯**
+- [x] **Step 3: 实现**
   - `list_rows(..., row_ids=None)`：拼接 `id IN (...)`，与 `filters` 互斥。
   - `count_export_rows(meta, filters=None, row_ids=None)`。
   - `export_table(..., row_ids=None)`，`_collect_rows` 透传。
   - 路由解析 `ids`（逗号分隔、去重、上限 5000），传给服务层与审计。
 
-- [ ] **Step 4: 跑聚焦与全量 pytest**
-- [ ] **Step 5: 提交** `feat(table): Task3 选中行导出（pytest N passed）`
+- [x] **Step 4: 跑聚焦与全量 pytest**
+- [x] **Step 5: 提交** `feat(table): Task3 选中行导出（pytest N passed）`
 
 ### Task 4: 表格复选框与选中条
 

@@ -94,7 +94,7 @@ def _attachment_map(meta, row_ids):
     return result
 
 
-def _collect_rows(meta, filters, sort_by, sort_dir):
+def _collect_rows(meta, filters, sort_by, sort_dir, row_ids=None):
     """
     读取全部导出数据（不分页）。
 
@@ -103,6 +103,7 @@ def _collect_rows(meta, filters, sort_by, sort_dir):
         filters: 筛选条件。
         sort_by: 排序列。
         sort_dir: 排序方向。
+        row_ids: 选中行主键；非 None 时只读取这些行。
 
     Returns:
         list[dict]: 全部命中行。
@@ -113,6 +114,7 @@ def _collect_rows(meta, filters, sort_by, sort_dir):
         rows, total = list_rows(
             meta, page=page, page_size=EXPORT_PAGE_SIZE,
             sort_by=sort_by, sort_dir=sort_dir, filters=filters,
+            row_ids=row_ids,
         )
         items.extend(rows)
         if page * EXPORT_PAGE_SIZE >= total:
@@ -301,25 +303,28 @@ def _template_sample(field):
     return TEMPLATE_SAMPLES.get(field_type, '')
 
 
-def count_export_rows(meta, filters=None):
+def count_export_rows(meta, filters=None, row_ids=None):
     """
     统计导出会涉及的行数（用于上限校验与响应头提示）。
 
     Args:
         meta: 表元数据。
         filters: 筛选条件。
+        row_ids: 选中行主键；非 None 时只统计这些行并忽略 filters。
 
     Returns:
         int: 命中行数。
     """
-    _, total = list_rows(meta, page=1, page_size=1, filters=filters)
+    _, total = list_rows(
+        meta, page=1, page_size=1, filters=filters, row_ids=row_ids
+    )
     return int(total or 0)
 
 
 def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
-                 sort_dir='asc', include_attachments=False):
+                 sort_dir='asc', include_attachments=False, row_ids=None):
     """
-    导出整表或筛选结果。
+    导出整表、筛选结果或选中行。
 
     Args:
         meta: 表元数据。
@@ -329,6 +334,7 @@ def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
         sort_by: 排序列。
         sort_dir: 排序方向。
         include_attachments: 是否打包附件。
+        row_ids: 选中行主键；非 None 时只导出这些行并忽略 filters。
 
     Returns:
         tuple[bytes, str, str]: 内容、文件名与 MIME。
@@ -339,7 +345,7 @@ def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
 
     limit = max_export_rows()
     if limit:
-        total = count_export_rows(meta, filters)
+        total = count_export_rows(meta, filters, row_ids)
         if total > limit:
             raise ApiError(
                 f'本次导出 {total} 行，超过上限 {limit} 行；'
@@ -347,7 +353,7 @@ def export_table(meta, user, fmt='xlsx', filters=None, sort_by=None,
                 '（设为 0 表示不限制）'
             )
 
-    rows = _collect_rows(meta, filters, sort_by, sort_dir)
+    rows = _collect_rows(meta, filters, sort_by, sort_dir, row_ids)
     headers, matrix = _export_matrix(meta, rows)
     if fmt == 'xlsx':
         content = _to_xlsx(headers, matrix)

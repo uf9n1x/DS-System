@@ -192,8 +192,39 @@ def _build_filters(meta, filters):
     return (' AND '.join(clauses), params)
 
 
+def _normalize_row_ids(row_ids):
+    """
+    校验并去重选中导出的行主键。
+
+    Args:
+        row_ids: 行主键列表。
+
+    Returns:
+        list[int]: 去重后保持首次出现顺序的合法 id。
+
+    Raises:
+        ApiError: 全部 id 无效时返回 400。
+    """
+    normalized = []
+    seen = set()
+    for item in row_ids:
+        if isinstance(item, bool):
+            continue
+        try:
+            value = int(item)
+        except (TypeError, ValueError):
+            continue
+        if value <= 0 or value > MAX_ROW_ID or value in seen:
+            continue
+        seen.add(value)
+        normalized.append(value)
+    if not normalized:
+        raise ApiError('ids 不包含有效行 ID', 400)
+    return normalized
+
+
 def list_rows(meta, page=1, page_size=DEFAULT_PAGE_SIZE, sort_by=None,
-              sort_dir='asc', filters=None):
+              sort_dir='asc', filters=None, row_ids=None):
     """
     分页查询行。
 
@@ -204,9 +235,13 @@ def list_rows(meta, page=1, page_size=DEFAULT_PAGE_SIZE, sort_by=None,
         sort_by: 排序列名，缺省按 id。
         sort_dir: asc 或 desc。
         filters: 字段关键词筛选。
+        row_ids: 选中行主键；非 None 时只查询这些行，并忽略 filters。
 
     Returns:
         tuple[list[dict], int]: 当前页数据与总数。
+
+    Raises:
+        ApiError: row_ids 为空或全部无效时返回 400。
     """
     validate_physical_name(meta.physical_name)
     page = max(int(page or 1), 1)
@@ -219,7 +254,18 @@ def list_rows(meta, page=1, page_size=DEFAULT_PAGE_SIZE, sort_by=None,
             raise ApiError(f'不支持的排序字段：{sort_by}')
     direction = 'DESC' if str(sort_dir).lower() == 'desc' else 'ASC'
 
-    where_sql, params = _build_filters(meta, filters)
+    if row_ids is None:
+        where_sql, params = _build_filters(meta, filters)
+    else:
+        normalized_ids = _normalize_row_ids(row_ids)
+        placeholders = ', '.join(
+            f':row_id_{index}' for index in range(len(normalized_ids))
+        )
+        where_sql = f'`id` IN ({placeholders})'
+        params = {
+            f'row_id_{index}': row_id
+            for index, row_id in enumerate(normalized_ids)
+        }
     where_clause = f'WHERE {where_sql}' if where_sql else ''
     table_name = meta.physical_name
 

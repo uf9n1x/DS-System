@@ -29,6 +29,7 @@ from ..services.table_import import (
     infer_columns,
 )
 from ..services.table_rows import (
+    MAX_ROW_ID,
     create_row,
     delete_row,
     delete_rows_bulk,
@@ -46,6 +47,7 @@ from ..services.tables import (
 from ..utils.auth import get_current_user
 
 bp = Blueprint('tables', __name__, url_prefix='/api/tables')
+MAX_EXPORT_IDS = 5000
 
 
 def _table_payload(meta, user=None):
@@ -81,6 +83,38 @@ def _row_filters():
         for key, value in request.args.items()
         if key.startswith('f_') and value
     }
+
+
+def _parse_export_ids():
+    """
+    解析选中导出的 ids 查询参数。
+
+    Returns:
+        list[int] | None: 参数不存在时返回 None；存在时返回去重后的合法 id。
+
+    Raises:
+        ApiError: 参数存在但没有任何合法 id，或去重后超过上限时返回 400。
+    """
+    if 'ids' not in request.args:
+        return None
+
+    row_ids = []
+    seen = set()
+    for token in (request.args.get('ids') or '').split(','):
+        try:
+            value = int(token.strip())
+        except (TypeError, ValueError):
+            continue
+        if value <= 0 or value > MAX_ROW_ID or value in seen:
+            continue
+        seen.add(value)
+        row_ids.append(value)
+
+    if not row_ids:
+        raise ApiError('ids 不包含有效行 ID', 400)
+    if len(row_ids) > MAX_EXPORT_IDS:
+        raise ApiError(f'选中导出行数不能超过 {MAX_EXPORT_IDS} 行', 400)
+    return row_ids
 
 
 @bp.route('', methods=['POST'], strict_slashes=False)
@@ -382,8 +416,9 @@ def export_endpoint(table_id):
     meta = get_table_meta(table_id, user, 'view')
     fmt = request.args.get('format', 'xlsx')
     include_attachments = request.args.get('include_attachments') == 'true'
-    filters = _row_filters()
-    total = count_export_rows(meta, filters)
+    row_ids = _parse_export_ids()
+    filters = None if row_ids is not None else _row_filters()
+    total = count_export_rows(meta, filters, row_ids)
     content, filename, mime = export_table(
         meta, user,
         fmt=fmt,
@@ -391,17 +426,21 @@ def export_endpoint(table_id):
         sort_by=request.args.get('sort_by'),
         sort_dir=request.args.get('sort_dir', 'asc'),
         include_attachments=include_attachments,
+        row_ids=row_ids,
     )
+    detail = {
+        'format': fmt,
+        'filters': {} if row_ids is not None else filters,
+        'include_attachments': include_attachments,
+    }
+    if row_ids is not None:
+        detail['row_ids'] = row_ids
     record_audit(
         'table.export',
         target_type='table',
         target_id=meta.id,
         target_name=meta.physical_name,
-        detail={
-            'format': fmt,
-            'filters': _row_filters(),
-            'include_attachments': include_attachments,
-        },
+        detail=detail,
         user=user,
     )
     db.session.commit()
