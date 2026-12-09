@@ -108,6 +108,7 @@ const checks = [
   ['危险文字 / 卡片', token('--danger'), raised],
   ['成功文字 / 卡片', token('--success'), raised],
   ['警告文字 / 卡片', token('--warning'), raised],
+  ['警告徽章文字 / 警告底', token('--warning-strong'), token('--warning-soft')],
   ['信息文字 / 卡片', token('--info'), raised],
 ]
 

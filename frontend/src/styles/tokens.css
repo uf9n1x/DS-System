@@ -29,6 +29,7 @@
   --success-soft: rgba(46, 107, 79, 0.08);
   --success-line: rgba(46, 107, 79, 0.2);
   --warning: #94651c;
+  --warning-strong: #8a5c18;
   --warning-soft: rgba(148, 101, 28, 0.1);
   --warning-line: rgba(148, 101, 28, 0.18);
   --danger: #a32b2b;

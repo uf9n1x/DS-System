@@ -6,8 +6,10 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { nextTick } from 'vue'
 import ProfileView from '../src/views/ProfileView.vue'
 import PasswordForm from '../src/components/PasswordForm.vue'
+import AppLayout from '../src/layouts/AppLayout.vue'
 import { useAuthStore } from '../src/store/auth'
 import { useUiStore } from '../src/store/ui'
+import { useTreeStore } from '../src/store/tree'
 import appRouter from '../src/router/index.js'
 
 const { get, patch, post, toast } = vi.hoisted(() => ({
@@ -160,10 +162,81 @@ describe('个人页', () => {
   })
 
   it('带 #password 挂载时聚焦原密码输入框', async () => {
-    const { wrapper } = await mountProfile('#password')
-    await nextTick()
+    const originalScroll = Element.prototype.scrollIntoView
+    const scrollSpy = vi.fn()
+    Element.prototype.scrollIntoView = scrollSpy
+    try {
+      const { wrapper } = await mountProfile('#password')
+      await nextTick()
 
-    expect(document.activeElement?.id).toBe('old-password')
+      expect(scrollSpy).toHaveBeenCalledTimes(1)
+      expect(document.activeElement?.id).toBe('old-password')
+      wrapper.unmount()
+    } finally {
+      Element.prototype.scrollIntoView = originalScroll
+    }
+  })
+})
+
+describe('主框架强制改密', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  /**
+   * 挂载 AppLayout 并返回树加载与 toast 的监视器。
+   *
+   * @param {boolean} mustChange 是否处于强制改密状态
+   * @returns {Promise<{wrapper: object, loadSpy: Function, toastSpy: Function}>} 挂载结果
+   */
+  async function mountLayout(mustChange) {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const auth = useAuthStore()
+    auth.token = 'token'
+    auth.user = {
+      id: 1,
+      username: 'alice',
+      role: 'user',
+      status: 'active',
+      must_change_password: mustChange,
+    }
+    const tree = useTreeStore()
+    const loadSpy = vi.spyOn(tree, 'load').mockResolvedValue()
+    const toastSpy = vi.spyOn(useUiStore(), 'toast')
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: '/profile',
+          name: 'profile',
+          component: { template: '<div />' },
+        },
+      ],
+    })
+    await router.push('/profile')
+    await router.isReady()
+    const wrapper = mount(AppLayout, {
+      shallow: true,
+      global: { plugins: [pinia, router] },
+    })
+    await flushPromises()
+    return { wrapper, loadSpy, toastSpy }
+  }
+
+  it('强制改密用户不加载树且不弹 403 错误', async () => {
+    const { wrapper, loadSpy, toastSpy } = await mountLayout(true)
+
+    expect(loadSpy).not.toHaveBeenCalled()
+    expect(toastSpy).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('正常用户仍加载一次树', async () => {
+    const { wrapper, loadSpy, toastSpy } = await mountLayout(false)
+
+    expect(loadSpy).toHaveBeenCalledTimes(1)
+    expect(toastSpy).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 })

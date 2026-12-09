@@ -163,19 +163,19 @@ function onPasswordCancel() {
 /**
  * 滚动到密码卡并聚焦原密码输入框。
  *
- * @returns {Promise<void>}
+ * @returns {void}
  */
-async function focusPasswordSection() {
-  await nextTick()
+function focusPasswordSection() {
   passwordCard.value?.scrollIntoView?.({ block: 'start' })
   passwordCard.value?.querySelector('#old-password')?.focus()
 }
 
-onMounted(async () => {
-  await loadProfile()
+onMounted(() => {
+  // 先按 hash 定位并聚焦，资料请求并行进行，避免慢接口延迟锚点体验
   if (route.hash === '#password') {
-    await focusPasswordSection()
+    nextTick(focusPasswordSection)
   }
+  loadProfile()
 })
 </script>
 
@@ -264,7 +264,7 @@ onMounted(async () => {
 
 .profile-status.is-pending {
   background: var(--warning-soft);
-  color: var(--warning);
+  color: var(--warning-strong);
 }
 
 .profile-status.is-disabled {

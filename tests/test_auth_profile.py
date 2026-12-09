@@ -110,3 +110,51 @@ def test_update_email_requires_login(client):
     response = client.patch('/api/auth/me', json={'email': 'a@example.com'})
 
     assert response.status_code == 401
+
+
+def test_update_email_rejects_non_string_values(client, login, make_user):
+    """email 为数字、数组时返回 400，不能触发 500。"""
+    user = make_user('alice')
+    headers = login(user)
+
+    for payload in ({'email': 123}, {'email': []}, {'email': {}}):
+        response = client.patch('/api/auth/me', json=payload, headers=headers)
+        assert response.status_code == 400
+        assert response.get_json()['error'] == '邮箱必须是字符串'
+
+
+def test_update_email_rejects_missing_key(client, login, make_user):
+    """缺少 email 键时返回 400。"""
+    user = make_user('alice')
+    headers = login(user)
+
+    response = client.patch('/api/auth/me', json={}, headers=headers)
+
+    assert response.status_code == 400
+    assert 'email' in response.get_json()['error']
+
+
+def test_update_email_rejects_non_object_body(client, login, make_user):
+    """请求体不是 JSON 对象时返回 400。"""
+    user = make_user('alice')
+    headers = login(user)
+
+    response = client.patch('/api/auth/me', json=[], headers=headers)
+
+    assert response.status_code == 400
+    assert response.get_json()['error'] == '请求体必须是对象'
+
+
+def test_update_email_null_clears_value(client, login, make_user, db_session):
+    """显式传 null 也按清空处理。"""
+    user = make_user('alice')
+    user.email = 'old@example.com'
+    db_session.flush()
+    headers = login(user)
+
+    response = client.patch(
+        '/api/auth/me', json={'email': None}, headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()['user']['email'] is None

@@ -43,12 +43,14 @@ import { useTreeStore } from '../store/tree'
 import { nodesApi } from '../api/nodes'
 import { errorMessage } from '../api/client'
 import { useUiStore } from '../store/ui'
+import { useAuthStore } from '../store/auth'
 
 // 主框架：固定顶栏 + 侧树 + 内容区
 const route = useRoute()
 const router = useRouter()
 const treeStore = useTreeStore()
 const ui = useUiStore()
+const auth = useAuthStore()
 
 const activeNodeId = computed(() => route.params.nodeId || null)
 const mobileTreeOpen = ref(false)
@@ -97,7 +99,15 @@ function findPath(nodes, targetId, trail = []) {
 }
 
 onMounted(() => {
+  // 强制改密用户访问个人页时，后端会拒绝树接口；此时不发起必然 403 的请求
+  if (auth.user?.must_change_password) return
   treeStore.load().catch((error) => {
+    if (
+      error?.response?.status === 403
+      && error?.response?.data?.code === 'password_change_required'
+    ) {
+      return
+    }
     ui.toast(errorMessage(error, '加载分类树失败'), 'error')
   })
 })

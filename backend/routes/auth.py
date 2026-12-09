@@ -170,11 +170,19 @@ def get_current_user_info():
 def update_current_user_info():
     """用户自助修改个人资料，目前仅允许修改邮箱。"""
     user = get_current_user()
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': '请求体必须是对象'}), 400
     if 'email' not in data:
         return jsonify({'error': '缺少 email 字段'}), 400
 
-    email = (data.get('email') or '').strip() or None
+    raw_email = data.get('email')
+    if raw_email is None:
+        email = None
+    elif not isinstance(raw_email, str):
+        return jsonify({'error': '邮箱必须是字符串'}), 400
+    else:
+        email = raw_email.strip() or None
     if email is not None:
         if len(email) > 100:
             return jsonify({'error': '邮箱不能超过 100 个字符'}), 400
