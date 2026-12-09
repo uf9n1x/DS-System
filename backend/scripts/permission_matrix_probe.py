@@ -153,7 +153,7 @@ ENDPOINTS = [
      '/api/tables/{table_id}/rows/{row_id}/attachments/{attachment_id}/download'),
     ('rows.batch_delete', 'POST',
      '/api/tables/{table_id}/rows/batch-delete', {'json': {
-         'ids': ['{row_id}'],
+         'ids': [{'$int': '{row_id}'}],
      }}),
     ('doc.get', 'GET', '/api/documents/{document_id}'),
     ('doc.create', 'POST', '/api/documents', {'data': {
@@ -480,7 +480,7 @@ def _render_json_value(value, context, role):
     递归替换 JSON 载荷中的字符串占位符。
 
     Args:
-        value: 原始载荷值，可为字符串、列表或其他类型。
+        value: 原始载荷值，可为字符串、列表、``{'$int': ...}`` 或普通字典。
         context: 探针种子上下文。
         role: 当前角色。
 
@@ -491,6 +491,13 @@ def _render_json_value(value, context, role):
         return _render_path(value, context, role)
     if isinstance(value, list):
         return [_render_json_value(item, context, role) for item in value]
+    if isinstance(value, dict):
+        if '$int' in value:
+            return int(_render_path(str(value['$int']), context, role))
+        return {
+            key: _render_json_value(item, context, role)
+            for key, item in value.items()
+        }
     return value
 
 

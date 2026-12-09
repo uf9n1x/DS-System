@@ -1,5 +1,6 @@
 """资料表行批量删除接口测试。"""
 
+import logging
 import os
 
 import pytest
@@ -7,7 +8,7 @@ import pytest
 from backend.models.attachment import Attachment
 from backend.models.audit import AuditLog
 from backend.services.attachments import save_attachment
-from backend.services.table_rows import create_row, list_rows
+from backend.services.table_rows import ROW_DELETE_HOOKS, create_row, list_rows
 from backend.services.tables import create_table
 from backend.utils.paths import get_upload_folder
 from tests.helpers import create_node, grant
@@ -129,6 +130,8 @@ def test_batch_delete_mixed_ids_returns_missing(
     {'ids': [-3]},
     {'ids': [1.5]},
     {'ids': list(range(1, 502))},
+    {'ids': [1] * 501},
+    {'ids': [9223372036854775808]},
 ])
 def test_batch_delete_invalid_ids_returns_400(
     client, login, db_session, make_user, payload
@@ -143,6 +146,25 @@ def test_batch_delete_invalid_ids_returns_400(
         f'/api/tables/{meta.id}/rows/batch-delete',
         json=payload,
         headers=headers,
+    )
+
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
+
+
+@pytest.mark.parametrize('payload', [[1], 'x'])
+def test_batch_delete_non_object_body_returns_400(
+    client, login, db_session, make_user, payload
+):
+    """请求体不是 JSON 对象时返回 400 而不是 500。"""
+    admin = make_user('batch_admin', role='admin')
+    _, meta = _make_table(db_session, admin, '非对象表')
+    db_session.commit()
+
+    response = client.post(
+        f'/api/tables/{meta.id}/rows/batch-delete',
+        json=payload,
+        headers=login(admin),
     )
 
     assert response.status_code == 400
@@ -194,8 +216,10 @@ def test_batch_delete_writes_audit_log(client, login, db_session, make_user):
 
     assert response.status_code == 200
     log = AuditLog.query.filter_by(action='table.row.batch_delete').one()
-    assert log.target_type == 'table_row'
+    assert log.target_type == 'table'
+    assert log.target_id == meta.id
     assert log.detail['requested'] == 2
+    assert log.detail['requested_unique'] == 2
     assert log.detail['deleted_rows'] == 2
     assert log.detail['deleted_attachments'] == 2
 
@@ -231,3 +255,96 @@ def test_batch_delete_deduplicates_ids(client, login, db_session, make_user):
     assert total == 0
     db_session.expire_all()
     assert meta.row_count == 0
+
+
+def test_batch_delete_hook_failure_still_succeeds(
+    client, login, db_session, make_user, caplog
+):
+    """单个清理钩子异常不得阻断删除、计数与审计。"""
+    admin = make_user('batch_admin', role='admin')
+    _, meta = _make_table(db_session, admin, '钩子失败表')
+    field = _attachment_field(meta)
+    rows = [
+        create_row(meta, admin, {'f_1': '甲'}),
+        create_row(meta, admin, {'f_1': '乙'}),
+    ]
+    attachment = save_attachment(
+        meta, field, rows[0]['id'], admin, b'a', 'a.txt'
+    )
+    db_session.commit()
+    path = _stored_path(attachment)
+
+    def _boom(table_meta, row_id):
+        """模拟附件清理钩子崩溃。"""
+        raise RuntimeError(f'boom-{row_id}')
+
+    ROW_DELETE_HOOKS.append(_boom)
+    try:
+        with caplog.at_level(logging.WARNING):
+            response = client.post(
+                f'/api/tables/{meta.id}/rows/batch-delete',
+                json={'ids': [rows[0]['id'], rows[1]['id']]},
+                headers=login(admin),
+            )
+    finally:
+        ROW_DELETE_HOOKS.remove(_boom)
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        'deleted_rows': 2,
+        'deleted_attachments': 1,
+        'missing': [],
+    }
+    assert Attachment.query.filter(
+        Attachment.row_id.in_([rows[0]['id'], rows[1]['id']])
+    ).count() == 0
+    assert not os.path.exists(path)
+    db_session.expire_all()
+    assert meta.row_count == 0
+    log = AuditLog.query.filter_by(action='table.row.batch_delete').one()
+    assert log.detail['deleted_rows'] == 2
+    assert str(rows[0]['id']) in caplog.text
+    assert 'boom' in caplog.text
+
+
+def test_batch_delete_second_call_is_noop(
+    client, login, db_session, make_user
+):
+    """同一批 id 连续删除两次，第二次不再删除也不递减计数。"""
+    admin = make_user('batch_admin', role='admin')
+    _, meta = _make_table(db_session, admin, '重复调用表')
+    rows = [
+        create_row(meta, admin, {'f_1': '甲'}),
+        create_row(meta, admin, {'f_1': '乙'}),
+    ]
+    db_session.commit()
+    ids = [rows[0]['id'], rows[1]['id']]
+    headers = login(admin)
+
+    first = client.post(
+        f'/api/tables/{meta.id}/rows/batch-delete',
+        json={'ids': ids},
+        headers=headers,
+    )
+    second = client.post(
+        f'/api/tables/{meta.id}/rows/batch-delete',
+        json={'ids': ids},
+        headers=headers,
+    )
+
+    assert first.status_code == 200
+    assert first.get_json()['deleted_rows'] == 2
+    assert second.status_code == 200
+    assert second.get_json() == {
+        'deleted_rows': 0,
+        'deleted_attachments': 0,
+        'missing': ids,
+    }
+    db_session.expire_all()
+    assert meta.row_count == 0
+    logs = (
+        AuditLog.query.filter_by(action='table.row.batch_delete')
+        .order_by(AuditLog.id.asc())
+        .all()
+    )
+    assert [item.detail['deleted_rows'] for item in logs] == [2, 0]

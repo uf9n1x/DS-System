@@ -293,14 +293,17 @@ def batch_delete_rows_endpoint(table_id):
     user = get_current_user()
     meta = get_table_meta(table_id, user, 'edit')
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        raise ApiError('请求体必须是 JSON 对象', 400)
     result = delete_rows_bulk(meta, user, data.get('ids'))
     record_audit(
         'table.row.batch_delete',
-        target_type='table_row',
+        target_type='table',
         target_id=meta.id,
         target_name=meta.physical_name,
         detail={
-            'requested': result['deleted_rows'] + len(result['missing']),
+            'requested': len(data.get('ids')),
+            'requested_unique': result['deleted_rows'] + len(result['missing']),
             'deleted_rows': result['deleted_rows'],
             'deleted_attachments': result['deleted_attachments'],
             'missing': result['missing'],

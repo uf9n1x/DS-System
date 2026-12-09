@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from flask import current_app
 from sqlalchemy import text
 
 from ..errors import ApiError
@@ -18,6 +19,7 @@ ROW_DELETE_HOOKS = []
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 500
 MAX_BULK_DELETE = 500
+MAX_ROW_ID = 2 ** 63 - 1
 
 
 def register_row_delete_hook(handler):
@@ -420,12 +422,19 @@ def _normalize_bulk_delete_ids(ids):
         raise ApiError('ids 必须是数组', 400)
     if not ids:
         raise ApiError('请选择要删除的行', 400)
+    if len(ids) > MAX_BULK_DELETE:
+        raise ApiError(f'单次最多删除 {MAX_BULK_DELETE} 行', 400)
 
     seen = set()
     result = []
     for item in ids:
         # bool 是 int 的子类，必须显式排除
-        if isinstance(item, bool) or not isinstance(item, int) or item <= 0:
+        if (
+            isinstance(item, bool)
+            or not isinstance(item, int)
+            or item <= 0
+            or item > MAX_ROW_ID
+        ):
             raise ApiError('ids 只能包含正整数', 400)
         if item in seen:
             continue
@@ -462,7 +471,7 @@ def delete_rows_bulk(meta, user, ids):
         existing = connection.execute(
             text(
                 f'SELECT `id` FROM `{table_name}` '
-                f'WHERE `id` IN ({select_placeholders})'
+                f'WHERE `id` IN ({select_placeholders}) FOR UPDATE'
             ),
             select_params,
         ).scalars().all()
@@ -478,19 +487,31 @@ def delete_rows_bulk(meta, user, ids):
             delete_placeholders = ', '.join(
                 f':delete_{index}' for index in range(len(deleted_ids))
             )
-            connection.execute(
+            result = connection.execute(
                 text(
                     f'DELETE FROM `{table_name}` '
                     f'WHERE `id` IN ({delete_placeholders})'
                 ),
                 delete_params,
             )
+            if result.rowcount != len(deleted_ids):
+                raise ApiError('部分记录已被其他操作删除，请刷新后重试', 409)
 
     deleted_attachments = 0
     for row_id in deleted_ids:
         for handler in list(ROW_DELETE_HOOKS):
-            cleaned = handler(meta, row_id)
-            deleted_attachments += cleaned or 0
+            try:
+                with db.session.begin_nested():
+                    cleaned = handler(meta, row_id)
+                deleted_attachments += cleaned or 0
+            except Exception:
+                current_app.logger.warning(
+                    '批量删除附件清理失败 table_id=%s row_id=%s handler=%s',
+                    meta.id,
+                    row_id,
+                    getattr(handler, '__name__', repr(handler)),
+                    exc_info=True,
+                )
 
     meta.row_count = max((meta.row_count or 0) - len(deleted_ids), 0)
     db.session.flush()

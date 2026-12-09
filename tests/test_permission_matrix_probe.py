@@ -123,6 +123,21 @@ def test_probe_isolates_upload_and_backup_folders(tmp_path):
     assert app.config['DISABLE_SCHEDULER'] is True
 
 
+def test_probe_renders_integer_placeholder():
+    """$int 占位符渲染为 int，供批量删除 payload 使用。"""
+    context = {
+        'user_ids': {'admin': 1, 'ro': 2},
+        'per_role': {'admin': {'row_id': 42}},
+    }
+
+    rendered = probe._render_json_value(
+        {'ids': [{'$int': '{row_id}'}]}, context, 'admin'
+    )
+
+    assert rendered == {'ids': [42]}
+    assert isinstance(rendered['ids'][0], int)
+
+
 def test_probe_run_matrix_cleans_workdir(monkeypatch, tmp_path):
     """run_matrix 结束后删除一次性工作目录，并透传返回值。"""
     created = {}
