@@ -121,6 +121,9 @@ def _row_to_dict(meta, row, attachments=None):
             payload[name] = (attachments or {}).get((row['id'], field['id']), [])
             continue
         payload[name] = serialize_field_value(field, row[name])
+    # 默认附件槽位（未绑定附件字段）单独放在 _attachments，
+    # 避免与业务字段重名，也让前端能统一渲染“其他附件”。
+    payload['_attachments'] = (attachments or {}).get((row['id'], None), [])
     return payload
 
 

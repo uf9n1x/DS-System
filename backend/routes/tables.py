@@ -397,7 +397,13 @@ def list_attachments_endpoint(table_id, row_id):
     """列出某行的附件。"""
     user = get_current_user()
     meta = get_table_meta(table_id, user, 'view')
-    return jsonify({'attachments': list_row_attachments(meta, row_id)}), 200
+    grouped = list_row_attachments(meta, row_id)
+    # JSON 对象的键只能是字符串；默认槽位（field_id=None）统一命名为 default
+    payload = {
+        ('default' if field_id is None else str(field_id)): items
+        for field_id, items in grouped.items()
+    }
+    return jsonify({'attachments': payload}), 200
 
 
 @bp.route(
@@ -411,9 +417,13 @@ def upload_attachment_endpoint(table_id, row_id):
     user = get_current_user()
     meta = get_table_meta(table_id, user, 'edit')
     field_id = request.form.get('field_id', type=int)
-    field = db.session.get(TableField, field_id) if field_id else None
-    if field is None or field.table_meta_id != meta.id:
-        raise ApiError('附件字段不存在', 404)
+    field = None
+    if field_id is not None:
+        field = db.session.get(TableField, field_id)
+        if field is None or field.table_meta_id != meta.id:
+            raise ApiError('附件字段不存在', 404)
+        if field.field_type != 'attachment':
+            raise ApiError('目标字段不是附件字段', 400)
     upload = request.files.get('file')
     if upload is None or not upload.filename:
         raise ApiError('请选择要上传的文件')

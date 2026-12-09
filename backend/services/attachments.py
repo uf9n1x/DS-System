@@ -15,21 +15,22 @@ from .acl import assert_node_visible, permission_at_least
 MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
 
 
-def attachment_dir(meta, row_id, field_id):
+def attachment_dir(meta, row_id, field_id=None):
     """
     返回并创建附件目录。
 
     Args:
         meta: 表元数据。
         row_id: 行主键。
-        field_id: 字段主键。
+        field_id: 字段主键；None 表示默认附件槽位。
 
     Returns:
         str: 绝对目录路径。
     """
     path = os.path.join(
         get_upload_folder(), 'attachments',
-        str(meta.id), str(row_id), str(field_id)
+        str(meta.id), str(row_id),
+        'default' if field_id is None else str(field_id),
     )
     os.makedirs(path, exist_ok=True)
     return path
@@ -61,7 +62,7 @@ def save_attachment(meta, field, row_id, user, stream, filename, mime=None):
 
     Args:
         meta: 表元数据。
-        field: TableField 对象，必须为 attachment 类型。
+        field: TableField 对象，必须为 attachment 类型；None 表示默认附件槽位。
         row_id: 行主键。
         user: 操作人。
         stream: 文件字节或文件对象。
@@ -72,7 +73,9 @@ def save_attachment(meta, field, row_id, user, stream, filename, mime=None):
         Attachment: 附件记录。
     """
     _require_edit(meta, user)
-    if field.field_type != 'attachment' or field.table_meta_id != meta.id:
+    if field is not None and (
+        field.field_type != 'attachment' or field.table_meta_id != meta.id
+    ):
         raise ApiError('目标字段不是该表的附件字段')
 
     data = stream.read() if hasattr(stream, 'read') else stream
@@ -84,7 +87,8 @@ def save_attachment(meta, field, row_id, user, stream, filename, mime=None):
     original = (filename or '').strip() or 'unnamed'
     safe_name = secure_filename(original) or 'unnamed'
     stored = f'{uuid.uuid4().hex}_{safe_name}'
-    directory = attachment_dir(meta, row_id, field.id)
+    field_id = field.id if field is not None else None
+    directory = attachment_dir(meta, row_id, field_id)
     path = os.path.join(directory, stored)
     with open(path, 'wb') as handle:
         handle.write(data)
@@ -93,10 +97,11 @@ def save_attachment(meta, field, row_id, user, stream, filename, mime=None):
         scope='row',
         table_meta_id=meta.id,
         row_id=int(row_id),
-        field_id=field.id,
+        field_id=field_id,
         filename=original,
         stored_name=os.path.join(
-            'attachments', str(meta.id), str(row_id), str(field.id), stored
+            'attachments', str(meta.id), str(row_id),
+            'default' if field is None else str(field.id), stored
         ),
         size=len(data),
         mime=mime,

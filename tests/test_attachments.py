@@ -231,3 +231,98 @@ def test_chinese_attachment_download_ascii_fallback_not_empty(
     assert fallback
     assert fallback != '.txt'
     assert fallback.endswith('.txt')
+
+
+@pytest.fixture()
+def plain_table(app, db_session, make_user):
+    """构造一张没有附件字段的表与一行数据。"""
+    admin = make_user('plain_admin', role='admin')
+    parent = create_node(db_session, '默认附件项目')
+    meta = create_table(admin, parent.id, '无附件字段表', '', [
+        {'display_name': '姓名', 'field_type': 'text'},
+    ])
+    db_session.commit()
+    row = create_row(meta, admin, {'f_1': '李四'})
+    db_session.commit()
+    return meta, row, admin
+
+
+def test_default_slot_saves_without_attachment_field(app, db_session, plain_table):
+    """没有附件字段时，field=None 落默认槽位目录。"""
+    meta, row, admin = plain_table
+
+    attachment = save_attachment(
+        meta, None, row['id'], admin, b'hello', '默认附件.txt', 'text/plain'
+    )
+    db_session.commit()
+
+    assert attachment.field_id is None
+    assert attachment.stored_name.replace('\\', '/').endswith(
+        f'attachments/{meta.id}/{row["id"]}/default/'
+        + attachment.stored_name.replace('\\', '/').rsplit('/', 1)[-1]
+    )
+    assert os.path.exists(_stored_path(attachment))
+
+
+def test_list_row_attachments_keeps_default_slot(app, db_session, plain_table):
+    """默认槽位以 None 为键返回。"""
+    meta, row, admin = plain_table
+    save_attachment(meta, None, row['id'], admin, b'a', 'a.txt')
+    save_attachment(meta, None, row['id'], admin, b'b', 'b.txt')
+    db_session.commit()
+
+    grouped = list_row_attachments(meta, row['id'])
+
+    assert [item['filename'] for item in grouped[None]] == ['a.txt', 'b.txt']
+
+
+def test_row_payload_includes_default_attachments(app, db_session, plain_table):
+    """行序列化在 _attachments 中返回默认槽位附件。"""
+    from backend.services.table_rows import get_row
+
+    meta, row, admin = plain_table
+    save_attachment(meta, None, row['id'], admin, b'a', 'a.txt')
+    db_session.commit()
+
+    payload = get_row(meta, row['id'])
+
+    assert [item['filename'] for item in payload['_attachments']] == ['a.txt']
+
+
+def test_delete_attachment_field_moves_files_to_default_slot(
+    app, db_session, table
+):
+    """删除附件字段时，其附件迁移到默认槽位而不是丢失。"""
+    meta, row, admin = table
+    field = next(item for item in meta.fields if item.field_type == 'attachment')
+    attachment = save_attachment(meta, field, row['id'], admin, b'a', 'a.txt')
+    db_session.commit()
+
+    update_table_structure(admin, meta.id, {
+        'version': meta.version,
+        'delete_field_ids': [field.id],
+    })
+    db_session.commit()
+    db_session.expire_all()
+
+    moved = db_session.get(Attachment, attachment.id)
+    assert moved.field_id is None
+    assert os.path.exists(_stored_path(moved))
+
+
+def test_export_without_attachment_field_has_attachment_column(
+    app, db_session, plain_table
+):
+    """没有附件字段时，导出末尾追加“附件”列。"""
+    from backend.services.table_export import export_table
+
+    meta, row, admin = plain_table
+    save_attachment(meta, None, row['id'], admin, b'a', 'a.txt')
+    db_session.commit()
+
+    content, filename, mime = export_table(meta, admin, fmt='csv')
+    text = content.decode('utf-8-sig')
+
+    assert filename.endswith('.csv')
+    assert text.splitlines()[0].endswith('附件')
+    assert 'a.txt' in text

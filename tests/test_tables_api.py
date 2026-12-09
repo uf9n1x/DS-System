@@ -279,6 +279,42 @@ def test_attachment_upload_and_delete(client, login, make_user, db_session):
     assert db_session.get(Attachment, attachment['id']) is None
 
 
+def test_attachment_upload_without_field_uses_default_slot(
+    client, login, make_user, db_session
+):
+    """没有附件字段时，不传 field_id 也能上传到默认槽位。"""
+    admin = make_user('defaultslot', role='admin')
+    headers = login(admin)
+    category = _create_category(client, headers, '默认附件项目')
+    table = _create_table(client, headers, category['id'])
+    row = client.post(f"/api/tables/{table['id']}/rows", json={
+        'values': {'f_1': '李四'},
+    }, headers=headers).get_json()['row']
+
+    uploaded = client.post(
+        f"/api/tables/{table['id']}/rows/{row['id']}/attachments",
+        data={'file': (BytesIO(b'hello'), 'default.txt')},
+        headers=headers,
+        content_type='multipart/form-data',
+    )
+
+    assert uploaded.status_code == 201
+    attachment = uploaded.get_json()['attachment']
+    assert attachment['field_id'] is None
+
+    listed = client.get(
+        f"/api/tables/{table['id']}/rows/{row['id']}/attachments",
+        headers=headers,
+    ).get_json()['attachments']
+    assert listed['default'][0]['filename'] == 'default.txt'
+
+    rows = client.get(
+        f"/api/tables/{table['id']}/rows", headers=headers,
+    ).get_json()['rows']
+    target = next(item for item in rows if item['id'] == row['id'])
+    assert target['_attachments'][0]['filename'] == 'default.txt'
+
+
 def test_delete_table_soft_deletes_and_purge_removes_physical(
     client, login, make_user, db_session
 ):

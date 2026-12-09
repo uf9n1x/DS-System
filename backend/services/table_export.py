@@ -134,6 +134,12 @@ def _export_matrix(meta, rows):
     """
     fields = active_fields(meta)
     headers = [field['display_name'] for field in fields]
+    has_attachment_field = any(
+        field['field_type'] == 'attachment' for field in fields
+    )
+    if not has_attachment_field:
+        # 没有附件字段时补一列“附件”，让默认槽位也能导出文件名
+        headers.append('附件')
     attachments = _attachment_map(meta, [row['id'] for row in rows])
     matrix = []
     for row in rows:
@@ -144,6 +150,9 @@ def _export_matrix(meta, rows):
                 values.append('\n'.join(item.filename for item in items) or None)
             else:
                 values.append(row.get(field['name']))
+        if not has_attachment_field:
+            items = attachments.get(row['id'], {}).get(None, [])
+            values.append('\n'.join(item.filename for item in items) or None)
         matrix.append(values)
     return headers, matrix
 

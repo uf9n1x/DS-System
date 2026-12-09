@@ -252,6 +252,13 @@ def update_table_structure(user, table_id, payload):
         field = db.session.get(TableField, int(field_id))
         if field is None or field.table_meta_id != meta.id or field.is_deleted:
             raise ApiError('待删除字段不存在', 404)
+        if field.field_type == 'attachment':
+            # 删除附件字段时把附件迁到默认槽位，避免文件失去归属变成孤儿
+            from ..models.attachment import Attachment
+
+            Attachment.query.filter_by(
+                table_meta_id=meta.id, field_id=field.id
+            ).update({'field_id': None}, synchronize_session=False)
         field.is_deleted = True
         field.deleted_at = datetime.now()
 
