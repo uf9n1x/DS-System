@@ -122,3 +122,22 @@
 
 代码回退即可：无表结构变更。默认槽位附件文件留在
 `uploads/attachments/<table_id>/<row_id>/default/`，可手工清理。
+
+## 八、实施结果
+
+- 完成日期：2026-12-09；Task1–Task4 全部完成，里程碑 `v0.18-phase18`
+- 测试：pytest **490 passed**、Vitest **136 passed / 25 files**、
+  E2E **59 passed / 0 skipped**、`npm run test:contrast` 与 `npm run build` 通过
+- 默认槽位：`attachments.field_id` 为 NULL，落盘 `attachments/<table_id>/<row_id>/default/`；
+  上传接口 `field_id` 可选，列表返回 `default` 键，行序列化含 `_attachments`
+- 行抽屉：新增行显示“保存后可添加附件”；保存成功后抽屉保持打开、切到“完成”态、
+  焦点落在“上传附件”；编辑行保留“取消/保存”并可直接管理附件
+- 表格入口：无附件字段时追加虚拟“附件”列，空态显示“添加附件”，非空显示“N 个附件”
+- 面板体验：标题“附件 · 字段名/默认”、合计大小、图片缩略图（鉴权 Blob 预取 + object URL）、
+  上传按钮与下载/删除均 ≥44px，上传中禁用重复提交
+- 权限：只读用户不渲染上传与删除，只保留下载
+- 视觉：1440 / 768 / 375 三档截图见
+  `frontend/test-results/phase18-阶段十八-附件入口-附件界面-1440-768-375-视觉核对/`
+- 偏差：新增行保存后的按钮文案为“完成”（规格 4.2 要求），编辑行仍为“保存”；
+  为兼容旧 smoke 用例，其保存后显式点击“完成”再继续
+- E2E 隔离：上传写入 `backend/uploads_e2e`，业务 `backend/uploads` 零增长

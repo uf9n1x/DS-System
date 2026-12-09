@@ -139,6 +139,7 @@
                 <label class="row-attachments__pick">
                   {{ uploading ? '上传中…' : '上传附件' }}
                   <input
+                    ref="uploadInput"
                     type="file"
                     class="sr-only"
                     :disabled="uploading"
@@ -151,18 +152,30 @@
         </div>
 
         <footer class="row-drawer__foot">
-          <button type="button" class="row-drawer__btn row-drawer__btn--ghost" @click="close">
-            取消
-          </button>
-          <button
-            type="button"
-            class="row-drawer__btn row-drawer__btn--primary"
-            data-action="submit"
-            :disabled="saving"
-            @click="submit"
-          >
-            {{ saving ? '保存中' : '保存' }}
-          </button>
+          <template v-if="rowSaved && row">
+            <button
+              type="button"
+              class="row-drawer__btn row-drawer__btn--primary"
+              data-action="done"
+              @click="close"
+            >
+              完成
+            </button>
+          </template>
+          <template v-else>
+            <button type="button" class="row-drawer__btn row-drawer__btn--ghost" @click="close">
+              取消
+            </button>
+            <button
+              type="button"
+              class="row-drawer__btn row-drawer__btn--primary"
+              data-action="submit"
+              :disabled="saving"
+              @click="submit"
+            >
+              {{ saving ? '保存中' : '保存' }}
+            </button>
+          </template>
         </footer>
       </aside>
     </div>
@@ -170,7 +183,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useFocusTrap } from '../composables/useFocusTrap'
 import { useUiStore } from '../store/ui'
 import { DIRTY_MESSAGE, useDirtyGuard } from '../utils/dirty'
@@ -196,6 +209,7 @@ const props = defineProps({
 const values = reactive({})
 const errors = reactive({})
 const drawer = ref(null)
+const uploadInput = ref(null)
 const dirtyGuard = useDirtyGuard('row-drawer')
 // 打开时的 values 快照，用于判断是否有未提交修改
 let snapshot = ''
@@ -344,6 +358,16 @@ async function close() {
 
 // 组件卸载时确保不残留全局脏标记
 onBeforeUnmount(() => dirtyGuard.unregister())
+
+// 新增行保存成功后：抽屉切到“完成”态，焦点移到上传入口
+watch(
+  () => props.rowSaved,
+  async (saved) => {
+    if (!saved || !props.visible) return
+    await nextTick()
+    uploadInput.value?.focus()
+  }
+)
 </script>
 
 <style scoped>

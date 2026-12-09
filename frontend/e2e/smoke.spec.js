@@ -204,6 +204,9 @@ test('资料表可新增行并进入字段设计', async ({ page }) => {
   await drawer.locator('[data-field="f_2"]').fill('7')
   await drawer.getByRole('button', { name: '保存' }).click()
   await expect(page.getByText('E2E新增行')).toBeVisible()
+  // 阶段十八起新增行保存后抽屉保持打开，用“完成”关闭以便继续下一步
+  await page.locator('.row-drawer').getByRole('button', { name: '完成' }).click()
+  await expect(page.locator('.row-drawer')).toHaveCount(0)
 
   await page.getByRole('button', { name: '更多' }).click()
   await page.getByRole('menuitem', { name: '字段设计' }).click()

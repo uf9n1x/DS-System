@@ -82,15 +82,39 @@ describe('RowDrawer 附件区', () => {
   it('新增行保存成功后展示附件区并聚焦上传入口', async () => {
     const wrapper = mountDrawer({ row: null, canEdit: true })
     expect(wrapper.text()).toContain('保存后可添加附件')
+    expect(wrapper.get('[data-action="submit"]').text()).toBe('保存')
 
     await wrapper.setProps({
       row: { id: 2, f_1: '李四' },
       rowSaved: true,
       attachments: { default: [] },
     })
+    await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).toContain('上传附件')
     expect(wrapper.find('input[type="file"]').exists()).toBe(true)
+    // 保存成功后底部切换为“完成”，避免误触再次保存或“取消”
+    expect(wrapper.text()).toContain('完成')
+    expect(wrapper.find('[data-action="submit"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('取消')
+    // 焦点落在上传入口，用户可直接选文件
+    expect(document.activeElement).toBe(wrapper.find('input[type="file"]').element)
+
+    wrapper.unmount()
+  })
+
+  it('编辑已保存行仍显示保存按钮而不是完成', () => {
+    const wrapper = mountDrawer({
+      row: { id: 9, f_1: '王五' },
+      canEdit: true,
+      rowSaved: false,
+      attachments: { default: [] },
+    })
+
+    // 完成态只属于“本次新增行保存成功”，编辑行必须保留保存
+    expect(wrapper.get('[data-action="submit"]').text()).toBe('保存')
+    expect(wrapper.find('[data-action="done"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('取消')
 
     wrapper.unmount()
   })

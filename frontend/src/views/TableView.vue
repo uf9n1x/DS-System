@@ -481,7 +481,8 @@ function toggleChips() {
 // 打开行编辑器
 function openEditor(row = null) {
   editor.row = row
-  editor.rowSaved = Boolean(row?.id)
+  // 仅“本次新增行保存成功”才进入完成态；编辑已有行仍需保留“保存”
+  editor.rowSaved = false
   editor.attachments = {}
   editor.visible = true
   if (row?.id) loadRowAttachments(row.id)

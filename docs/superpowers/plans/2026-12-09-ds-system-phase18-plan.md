@@ -122,15 +122,15 @@
 - Modify: `docs/superpowers/specs/2026-12-09-phase18-attachment-entry.md`
 - Modify: `docs/superpowers/plans/2026-12-09-ds-system-phase18-plan.md`
 
-- [ ] **Step 1: 新增 E2E**
+- [x] **Step 1: 新增 E2E**
   - 无附件字段建表 → 新增行保存 → 抽屉内上传 → 关闭 → 表格显示“1 个附件”
     → 重新打开行仍可见 → 下载成功。
   - 有附件字段建表 → 上传仍归对应字段。
   - 只读用户看不到上传/删除。
-- [ ] **Step 2: 全量 pytest / Vitest / E2E / build / contrast**
-- [ ] **Step 3: 视觉核对 1440/768/375（抽屉附件区、面板缩略图、表格入口）**
-- [ ] **Step 4: 回写计划复选框与规格“实施结果”**
-- [ ] **Step 5: 提交并打 tag**
+- [x] **Step 2: 全量 pytest / Vitest / E2E / build / contrast**
+- [x] **Step 3: 视觉核对 1440/768/375（抽屉附件区、面板缩略图、表格入口）**
+- [x] **Step 4: 回写计划复选框与规格“实施结果”**
+- [x] **Step 5: 提交并打 tag**
 
 ## 自检
 
