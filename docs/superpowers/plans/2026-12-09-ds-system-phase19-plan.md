@@ -96,24 +96,24 @@
 - Modify: `backend/routes/tables.py`
 - Modify: `tests/test_attachments.py` 或新增 `tests/test_table_batch_delete.py`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
   - 删除 2 行（含默认槽位与附件字段附件）：返回 `deleted_rows=2`，
     附件记录与物理文件全部清理，`row_count` 递减 2。
   - 混合存在/不存在 id：`missing` 返回缺失 id，实际删除数正确。
   - 空 ids、超过 500 条、非法值 → 400；无 edit 权限 → 403。
   - 审计 `table.row.batch_delete` 可查。
 
-- [ ] **Step 2: 运行确认红灯**
+- [x] **Step 2: 运行确认红灯**
   - `.\.venv\Scripts\python.exe -m pytest tests/test_table_batch_delete.py -q`
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
   - `delete_rows_bulk(meta, user, ids)`：去重、上限 500、单条 `DELETE ... IN`、
     逐行调用 `ROW_DELETE_HOOKS`、累计附件数、更新 `row_count`。
   - 路由 `POST /api/tables/<id>/rows/batch-delete`：`edit` 权限、
     参数校验、审计、`commit`。
 
-- [ ] **Step 4: 跑聚焦与全量 pytest**
-- [ ] **Step 5: 提交** `feat(table): Task2 行批量删除（pytest N passed）`
+- [x] **Step 4: 跑聚焦与全量 pytest**
+- [x] **Step 5: 提交** `feat(table): Task2 行批量删除（pytest N passed）`
 
 ### Task 3: 选中导出后端
 

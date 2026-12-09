@@ -17,6 +17,7 @@ SYSTEM_COLUMNS = (
 ROW_DELETE_HOOKS = []
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 500
+MAX_BULK_DELETE = 500
 
 
 def register_row_delete_hook(handler):
@@ -400,6 +401,104 @@ def delete_row(meta, user, row_id):
         handler(meta, int(row_id))
     meta.row_count = max((meta.row_count or 0) - 1, 0)
     db.session.flush()
+
+
+def _normalize_bulk_delete_ids(ids):
+    """
+    校验并去重批量删除的行主键。
+
+    Args:
+        ids: 前端提交的 ids，必须为非空列表。
+
+    Returns:
+        list[int]: 去重后保持首次出现顺序的 id 列表。
+
+    Raises:
+        ApiError: ids 非列表、为空、含非法值或去重后超过上限时返回 400。
+    """
+    if not isinstance(ids, list):
+        raise ApiError('ids 必须是数组', 400)
+    if not ids:
+        raise ApiError('请选择要删除的行', 400)
+
+    seen = set()
+    result = []
+    for item in ids:
+        # bool 是 int 的子类，必须显式排除
+        if isinstance(item, bool) or not isinstance(item, int) or item <= 0:
+            raise ApiError('ids 只能包含正整数', 400)
+        if item in seen:
+            continue
+        seen.add(item)
+        result.append(item)
+    if len(result) > MAX_BULK_DELETE:
+        raise ApiError(f'单次最多删除 {MAX_BULK_DELETE} 行', 400)
+    return result
+
+
+def delete_rows_bulk(meta, user, ids):
+    """
+    在单个 ds_data 事务内批量物理删除行，并触发附件清理钩子。
+
+    Args:
+        meta: 表元数据。
+        user: 操作人（权限已在路由层校验）。
+        ids: 待删除的行主键列表。
+
+    Returns:
+        dict: deleted_rows、deleted_attachments 与按请求顺序排列的 missing。
+    """
+    validate_physical_name(meta.physical_name)
+    row_ids = _normalize_bulk_delete_ids(ids)
+    table_name = meta.physical_name
+
+    select_params = {
+        f'select_{index}': row_id for index, row_id in enumerate(row_ids)
+    }
+    select_placeholders = ', '.join(
+        f':select_{index}' for index in range(len(row_ids))
+    )
+    with _data_engine().begin() as connection:
+        existing = connection.execute(
+            text(
+                f'SELECT `id` FROM `{table_name}` '
+                f'WHERE `id` IN ({select_placeholders})'
+            ),
+            select_params,
+        ).scalars().all()
+        existing_ids = {int(item) for item in existing}
+        deleted_ids = [item for item in row_ids if item in existing_ids]
+        missing = [item for item in row_ids if item not in existing_ids]
+
+        if deleted_ids:
+            delete_params = {
+                f'delete_{index}': row_id
+                for index, row_id in enumerate(deleted_ids)
+            }
+            delete_placeholders = ', '.join(
+                f':delete_{index}' for index in range(len(deleted_ids))
+            )
+            connection.execute(
+                text(
+                    f'DELETE FROM `{table_name}` '
+                    f'WHERE `id` IN ({delete_placeholders})'
+                ),
+                delete_params,
+            )
+
+    deleted_attachments = 0
+    for row_id in deleted_ids:
+        for handler in list(ROW_DELETE_HOOKS):
+            cleaned = handler(meta, row_id)
+            deleted_attachments += cleaned or 0
+
+    meta.row_count = max((meta.row_count or 0) - len(deleted_ids), 0)
+    db.session.flush()
+    return {
+        'deleted_rows': len(deleted_ids),
+        'deleted_attachments': deleted_attachments,
+        'missing': missing,
+    }
 
 
 def recount_rows(meta):

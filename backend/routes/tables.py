@@ -31,6 +31,7 @@ from ..services.table_import import (
 from ..services.table_rows import (
     create_row,
     delete_row,
+    delete_rows_bulk,
     list_rows,
     update_row,
 )
@@ -279,6 +280,35 @@ def delete_row_endpoint(table_id, row_id):
     )
     db.session.commit()
     return jsonify({'message': '已删除'}), 200
+
+
+@bp.route(
+    '/<int:table_id>/rows/batch-delete',
+    methods=['POST'],
+    strict_slashes=False,
+)
+@jwt_required()
+def batch_delete_rows_endpoint(table_id):
+    """批量物理删除行及其附件。"""
+    user = get_current_user()
+    meta = get_table_meta(table_id, user, 'edit')
+    data = request.get_json(silent=True) or {}
+    result = delete_rows_bulk(meta, user, data.get('ids'))
+    record_audit(
+        'table.row.batch_delete',
+        target_type='table_row',
+        target_id=meta.id,
+        target_name=meta.physical_name,
+        detail={
+            'requested': result['deleted_rows'] + len(result['missing']),
+            'deleted_rows': result['deleted_rows'],
+            'deleted_attachments': result['deleted_attachments'],
+            'missing': result['missing'],
+        },
+        user=user,
+    )
+    db.session.commit()
+    return jsonify(result), 200
 
 
 @bp.route('/<int:table_id>/rows/import', methods=['POST'], strict_slashes=False)

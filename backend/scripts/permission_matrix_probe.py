@@ -151,6 +151,10 @@ ENDPOINTS = [
      '/api/tables/{table_id}/rows/{row_id}/attachments/{delete_attachment_id}'),
     ('attachments.download', 'GET',
      '/api/tables/{table_id}/rows/{row_id}/attachments/{attachment_id}/download'),
+    ('rows.batch_delete', 'POST',
+     '/api/tables/{table_id}/rows/batch-delete', {'json': {
+         'ids': ['{row_id}'],
+     }}),
     ('doc.get', 'GET', '/api/documents/{document_id}'),
     ('doc.create', 'POST', '/api/documents', {'data': {
         'parent_id': '{open_root_id}',
@@ -471,6 +475,25 @@ def _render_path(template, context, role):
     )
 
 
+def _render_json_value(value, context, role):
+    """
+    递归替换 JSON 载荷中的字符串占位符。
+
+    Args:
+        value: 原始载荷值，可为字符串、列表或其他类型。
+        context: 探针种子上下文。
+        role: 当前角色。
+
+    Returns:
+        object: 替换占位符后的载荷值。
+    """
+    if isinstance(value, str):
+        return _render_path(value, context, role)
+    if isinstance(value, list):
+        return [_render_json_value(item, context, role) for item in value]
+    return value
+
+
 def run_matrix(output_path):
     """执行矩阵探测并写出 Markdown。"""
     _recreate_databases()
@@ -556,10 +579,7 @@ def _run_with_app(app, output_path):
                 for key, value in (kwargs or {}).items():
                     if key == 'json':
                         payload['json'] = {
-                            field: (
-                                _render_path(str(item), context, role)
-                                if isinstance(item, str) else item
-                            )
+                            field: _render_json_value(item, context, role)
                             for field, item in value.items()
                         }
                     elif key == 'data':

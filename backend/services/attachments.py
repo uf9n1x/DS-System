@@ -233,7 +233,7 @@ def purge_attachments_for_table(meta):
 
 def _purge_row_handler(meta, row_id):
     """行删除钩子：清理该行附件。"""
-    purge_row_attachments(meta, row_id)
+    return purge_row_attachments(meta, row_id)
 
 
 def register_hooks():
