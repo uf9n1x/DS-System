@@ -625,11 +625,33 @@ async function reloadAfterConflict() {
   await store.loadRows(props.tableId)
 }
 
+/**
+ * 汇总一行在各附件槽位里的附件总数。
+ *
+ * 默认槽位在行数据里是 `_attachments`，附件字段按字段名直接挂数组；
+ * 两者都计入，避免删除确认漏报。
+ *
+ * @param {object} row 行数据
+ * @returns {number} 附件总数
+ */
+function countRowAttachments(row) {
+  if (!row) return 0
+  const fields = store.meta?.fields || []
+  const slots = [
+    row._attachments || [],
+    ...fields
+      .filter((field) => field.field_type === 'attachment')
+      .map((field) => row[field.name] || []),
+  ]
+  return slots.reduce((total, items) => total + items.length, 0)
+}
+
 // 删除行
 async function removeRow(row) {
+  const attachmentCount = countRowAttachments(row)
   const confirmed = await ui.confirm({
     title: '删除行',
-    message: '删除后不可恢复，确定删除该行？',
+    message: `删除后不可恢复，该行的 ${attachmentCount} 个附件也会一并删除，如有需要，请先下载保存`,
     confirmText: '删除',
     danger: true,
   })

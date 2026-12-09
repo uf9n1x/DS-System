@@ -164,3 +164,75 @@ describe('P14-04 多字段筛选面板', () => {
     wrapper.unmount()
   })
 })
+
+describe('删除行附件提示', () => {
+  beforeEach(() => {
+    getTable.mockReset()
+    getRows.mockReset()
+    toast.mockReset()
+    confirm.mockReset()
+    getTable.mockResolvedValue({ data: { table: TABLE } })
+  })
+
+  /**
+   * 点击第一行的删除按钮，触发确认框。
+   *
+   * @param {object} wrapper Vue Test Utils 包装器
+   * @returns {Promise<void>}
+   */
+  async function clickRemove(wrapper, row) {
+    confirm.mockResolvedValue(false)
+    // DataTable 在本测试里是桩，直接触发它向父组件抛出的删除事件
+    wrapper.findComponent({ name: 'DataTable' }).vm.$emit('remove', row)
+    await flushPromises()
+  }
+
+  it('行内附件会汇总默认槽位与附件字段', async () => {
+    getRows.mockResolvedValue({
+      data: {
+        rows: [{
+          ...ROW,
+          _attachments: [{ id: 1 }, { id: 2 }],
+          f_7: [{ id: 3 }],
+        }],
+        total: 1,
+        page: 1,
+        page_size: 50,
+      },
+    })
+    const wrapper = await mountTable()
+    // 临时补一个附件字段，验证字段槽位也计入总数
+    const store = useTableStore()
+    const originalFields = store.meta.fields
+    store.meta.fields = [
+      ...originalFields,
+      { name: 'f_7', display_name: '材料', field_type: 'attachment' },
+    ]
+
+    await clickRemove(wrapper, {
+      ...ROW,
+      _attachments: [{ id: 1 }, { id: 2 }],
+      f_7: [{ id: 3 }],
+    })
+
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+      message: '删除后不可恢复，该行的 3 个附件也会一并删除，如有需要，请先下载保存',
+    }))
+    store.meta.fields = originalFields
+    wrapper.unmount()
+  })
+
+  it('没有附件时提示为 0 个并仍提醒不可恢复', async () => {
+    getRows.mockResolvedValue({
+      data: { rows: [ROW], total: 1, page: 1, page_size: 50 },
+    })
+    const wrapper = await mountTable()
+
+    await clickRemove(wrapper, ROW)
+
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+      message: '删除后不可恢复，该行的 0 个附件也会一并删除，如有需要，请先下载保存',
+    }))
+    wrapper.unmount()
+  })
+})

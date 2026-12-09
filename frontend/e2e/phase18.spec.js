@@ -253,6 +253,42 @@ test.describe('阶段十八 附件入口', () => {
     await expect(panel).toContainText('字段附件.txt')
   })
 
+  test('删除行确认框说明附件数量并提示先下载', async ({ page, request }) => {
+    const suffix = Date.now().toString(36)
+    const { tableId, headers } = await createPlainTable(request, suffix)
+    const row = await request.post(`/api/tables/${tableId}/rows`, {
+      headers,
+      data: { values: { f_1: 'E2E待删附件行' } },
+    })
+    expect(row.ok()).toBeTruthy()
+    const rowId = (await row.json()).row.id
+    await request.post(`/api/tables/${tableId}/rows/${rowId}/attachments`, {
+      headers,
+      multipart: {
+        file: { name: '待删.txt', mimeType: 'text/plain', buffer: Buffer.from('x') },
+      },
+    })
+    await request.post(`/api/tables/${tableId}/rows/${rowId}/attachments`, {
+      headers,
+      multipart: {
+        file: { name: '待删2.txt', mimeType: 'text/plain', buffer: Buffer.from('y') },
+      },
+    })
+
+    await login(page, 'admin', ADMIN_PASSWORD)
+    await page.goto(`/table/${tableId}`)
+    const rowLocator = page.locator('tbody tr', { hasText: 'E2E待删附件行' })
+    await rowLocator.locator('[data-action="remove"]').click()
+
+    const dialog = page.getByRole('dialog', { name: '删除行' })
+    await expect(dialog).toContainText(
+      '删除后不可恢复，该行的 2 个附件也会一并删除，如有需要，请先下载保存',
+    )
+    // 取消后行仍在，避免误删
+    await dialog.getByRole('button', { name: '取消' }).click()
+    await expect(rowLocator).toHaveCount(1)
+  })
+
   test('附件界面 1440/768/375 视觉核对', async ({ page, request }) => {
     const suffix = Date.now().toString(36)
     const { tableId, tableName, headers } = await createPlainTable(request, suffix)
