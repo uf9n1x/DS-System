@@ -10,14 +10,20 @@ const {
   getTable,
   getRows,
   deleteRow,
+  batchDeleteRows,
+  exportBlobWithMeta,
   toast,
   confirm,
+  saveBlob,
 } = vi.hoisted(() => ({
   getTable: vi.fn(),
   getRows: vi.fn(),
   deleteRow: vi.fn(),
+  batchDeleteRows: vi.fn(),
+  exportBlobWithMeta: vi.fn(),
   toast: vi.fn(),
   confirm: vi.fn(),
+  saveBlob: vi.fn(),
 }))
 
 vi.mock('vue-router', () => ({
@@ -29,12 +35,14 @@ vi.mock('../src/api/tables', () => ({
     get: getTable,
     rows: getRows,
     deleteRow,
+    batchDeleteRows,
+    exportBlobWithMeta,
   },
 }))
 
 vi.mock('../src/api/client', () => ({
   errorMessage: (error, fallback = '操作失败') => error?.message || fallback,
-  saveBlob: vi.fn(),
+  saveBlob,
 }))
 
 vi.mock('../src/store/ui', () => ({
@@ -47,6 +55,7 @@ const TABLE = {
   permission: 'manage',
   fields: [
     { name: 'f_1', display_name: '姓名', field_type: 'text' },
+    { name: 'f_2', display_name: '材料', field_type: 'attachment' },
   ],
 }
 
@@ -123,8 +132,11 @@ describe('表格选中条', () => {
     getTable.mockReset()
     getRows.mockReset()
     deleteRow.mockReset()
+    batchDeleteRows.mockReset()
+    exportBlobWithMeta.mockReset()
     toast.mockReset()
     confirm.mockReset()
+    saveBlob.mockReset()
     getTable.mockResolvedValue({ data: { table: TABLE } })
     getRows.mockImplementation((tableId, params = {}) => Promise.resolve({
       data: {
@@ -136,6 +148,13 @@ describe('表格选中条', () => {
     }))
     confirm.mockResolvedValue(true)
     deleteRow.mockResolvedValue({})
+    batchDeleteRows.mockResolvedValue({
+      data: { deleted_rows: 2, deleted_attachments: 3, missing: [] },
+    })
+    exportBlobWithMeta.mockResolvedValue({
+      blob: new Blob(['xlsx']),
+      headers: {},
+    })
   })
 
   it('选中行后显示计数并传给 DataTable', async () => {
@@ -247,6 +266,160 @@ describe('表格选中条', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-test="selection-bar"]').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('批量删除当前页选中行时提示行数与附件数并在成功后汇总', async () => {
+    getRows.mockResolvedValue({
+      data: {
+        rows: [
+          {
+            id: 1,
+            f_1: '甲',
+            _attachments: [{ id: 11 }, { id: 12 }],
+            f_2: [{ id: 13 }],
+          },
+          {
+            id: 2,
+            f_1: '乙',
+            _attachments: [],
+            f_2: [{ id: 21 }, { id: 22 }],
+          },
+        ],
+        total: 2,
+        page: 1,
+        page_size: 50,
+      },
+    })
+    const wrapper = await mountTable()
+
+    dataTable(wrapper).vm.$emit('select-row', 1, true)
+    dataTable(wrapper).vm.$emit('select-row', 2, true)
+    await nextTick()
+    await wrapper.get('[data-test="selection-delete"]').trigger('click')
+    await flushPromises()
+
+    expect(confirm).toHaveBeenCalledWith({
+      title: '批量删除',
+      message: '删除后不可恢复，选中的 2 行共 5 个附件也会一并删除，如有需要，请先下载保存',
+      confirmText: '删除',
+      danger: true,
+    })
+    expect(batchDeleteRows).toHaveBeenCalledWith('7', [1, 2])
+    expect(getRows).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-test="selection-bar"]').exists()).toBe(false)
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining('已删除 2 行'),
+      'success',
+    )
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining('清理 3 个附件'),
+      'success',
+    )
+
+    wrapper.unmount()
+  })
+
+  it('批量删除跨页选中行时提示不报具体附件数', async () => {
+    confirm.mockResolvedValue(false)
+    const wrapper = await mountTable()
+
+    dataTable(wrapper).vm.$emit('select-row', 1, true)
+    await nextTick()
+    const next = wrapper.findAll('button').find(
+      (button) => button.text() === '下一页',
+    )
+    await next.trigger('click')
+    await flushPromises()
+    dataTable(wrapper).vm.$emit('select-row', 3, true)
+    await nextTick()
+    await wrapper.get('[data-test="selection-delete"]').trigger('click')
+    await flushPromises()
+
+    expect(confirm).toHaveBeenCalledWith({
+      title: '批量删除',
+      message: '删除后不可恢复，选中的 2 行及其附件会一并删除，如有需要，请先下载保存',
+      confirmText: '删除',
+      danger: true,
+    })
+    expect(confirm.mock.calls[0][0].message).not.toContain('共')
+    expect(batchDeleteRows).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
+
+  it('选中导出用逗号连接 ids 且不附带筛选参数', async () => {
+    const wrapper = await mountTable()
+
+    dataTable(wrapper).vm.$emit('select-row', 1, true)
+    dataTable(wrapper).vm.$emit('select-row', 3, true)
+    useTableStore().filters = { f_1: 'x' }
+    await nextTick()
+    await wrapper.get('[data-test="selection-export"]').trigger('click')
+    await flushPromises()
+
+    expect(exportBlobWithMeta).toHaveBeenCalledTimes(1)
+    const [tableId, params] = exportBlobWithMeta.mock.calls[0]
+    expect(tableId).toBe('7')
+    expect(params.ids).toBe('1,3')
+    expect(Object.keys(params).some((key) => key.startsWith('f_'))).toBe(false)
+    expect(params).toMatchObject({
+      format: 'xlsx',
+      sort_dir: 'asc',
+    })
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining('已导出选中 2 行'),
+      'success',
+    )
+
+    wrapper.unmount()
+  })
+
+  it('选中 ZIP 导出仍使用字符串 ids 并提示附件位置', async () => {
+    const wrapper = await mountTable()
+
+    dataTable(wrapper).vm.$emit('select-row', 1, true)
+    dataTable(wrapper).vm.$emit('select-row', 3, true)
+    useTableStore().filters = { f_1: 'x' }
+    await nextTick()
+    const more = wrapper.findAll('button').find(
+      (button) => button.text() === '更多',
+    )
+    await more.trigger('click')
+    const zipItem = wrapper.findAll('[role="menuitem"]').find(
+      (item) => item.text() === '导出含附件（ZIP）',
+    )
+    await zipItem.trigger('click')
+    await flushPromises()
+
+    const [, params] = exportBlobWithMeta.mock.calls[0]
+    expect(params.ids).toBe('1,3')
+    expect(params.include_attachments).toBe('true')
+    expect(Object.keys(params).some((key) => key.startsWith('f_'))).toBe(false)
+    const message = toast.mock.calls.find(
+      ([, type]) => type === 'success',
+    )?.[0]
+    expect(message).toContain('已导出选中 2 行')
+    expect(message).toContain('ZIP 内含 Excel 与附件')
+
+    wrapper.unmount()
+  })
+
+  it('无选中时导出仍携带当前筛选条件', async () => {
+    const wrapper = await mountTable()
+
+    useTableStore().filters = { f_1: '甲' }
+    await nextTick()
+    const exportButton = wrapper.findAll('button').find(
+      (button) => button.text() === '导出',
+    )
+    await exportButton.trigger('click')
+    await flushPromises()
+
+    const [, params] = exportBlobWithMeta.mock.calls[0]
+    expect(params.f_1).toBe('甲')
+    expect(params.ids).toBeUndefined()
 
     wrapper.unmount()
   })

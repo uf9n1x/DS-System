@@ -18,6 +18,9 @@ export const tablesApi = {
     client.put(`/tables/${id}/rows/${rowId}`, payload),
   // 删除行
   deleteRow: (id, rowId) => client.delete(`/tables/${id}/rows/${rowId}`),
+  // 批量删除行
+  batchDeleteRows: (id, ids) =>
+    client.post(`/tables/${id}/rows/batch-delete`, { ids }),
   // 导入预览
   importPreview: (file) => {
     const form = new FormData()

@@ -490,11 +490,65 @@ function clearSelection() {
   selectedIds.value.clear()
 }
 
-// 导出选中：Task5 接入选中行导出
-function exportSelected() {}
+/**
+ * 导出当前选中行。
+ *
+ * 复用整表导出入口，由 exportData 根据选中集合切换到 ids 模式。
+ *
+ * @returns {Promise<void>}
+ */
+async function exportSelected() {
+  await exportData(false)
+}
 
-// 批量删除：Task5 接入批量删除接口
-function deleteSelected() {}
+/**
+ * 批量删除选中行。
+ *
+ * 选中行全部在当前页时可准确汇总附件数；存在跨页选中时附件数无法得知，
+ * 确认文案只提示附件会一并删除。成功后清空选择并刷新当前页。
+ *
+ * @returns {Promise<void>}
+ */
+async function deleteSelected() {
+  const ids = Array.from(selectedIds.value).map(Number)
+  if (!ids.length) return
+
+  const currentPageRows = store.rows.filter((row) => ids.includes(row.id))
+  const allOnCurrentPage = currentPageRows.length === ids.length
+  let message = `删除后不可恢复，选中的 ${ids.length} 行及其附件会一并删除，如有需要，请先下载保存`
+  if (allOnCurrentPage) {
+    const attachmentCount = currentPageRows.reduce(
+      (total, row) => total + countRowAttachments(row),
+      0,
+    )
+    message = `删除后不可恢复，选中的 ${ids.length} 行共 ${attachmentCount} 个附件也会一并删除，如有需要，请先下载保存`
+  }
+
+  const confirmed = await ui.confirm({
+    title: '批量删除',
+    message,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!confirmed) return
+
+  try {
+    const response = await tablesApi.batchDeleteRows(props.tableId, ids)
+    const result = response?.data || {}
+    const deletedRows = Number(result.deleted_rows || 0)
+    const deletedAttachments = Number(result.deleted_attachments || 0)
+    const missing = Array.isArray(result.missing) ? result.missing : []
+    selectedIds.value.clear()
+    await store.loadRows(props.tableId)
+    const missingHint = missing.length ? `；${missing.length} 行已不存在` : ''
+    ui.toast(
+      `已删除 ${deletedRows} 行，清理 ${deletedAttachments} 个附件${missingHint}`,
+      'success',
+    )
+  } catch (error) {
+    ui.toast(errorMessage(error, '批量删除失败'), 'error')
+  }
+}
 
 // 应用筛选
 function applyFilters() {
@@ -996,11 +1050,17 @@ async function onImport(event) {
 
 // 导出数据：先带鉴权取回 Blob，再触发本地下载
 async function exportData(includeAttachments) {
+  const selectedCount = selectedIds.value.size
   const params = { format: 'xlsx' }
   if (includeAttachments) params.include_attachments = 'true'
   if (store.sortBy) params.sort_by = store.sortBy
   params.sort_dir = store.sortDir
-  Object.assign(params, store.filters)
+  if (selectedCount > 0) {
+    // 后端要求逗号分隔字符串；数组会被 axios 序列化为 ids[]，导致筛选失效
+    params.ids = Array.from(selectedIds.value).map(Number).join(',')
+  } else {
+    Object.assign(params, store.filters)
+  }
   const label = includeAttachments ? '导出含附件' : '导出'
   try {
     const { blob, headers } = await tablesApi.exportBlobWithMeta(
@@ -1013,6 +1073,11 @@ async function exportData(includeAttachments) {
     const isZip = contentType.includes('application/zip') || includeAttachments
     const name = `${store.meta?.display_name || '资料表'}.${isZip ? 'zip' : 'xlsx'}`
     saveBlob(blob, name)
+    if (selectedCount > 0) {
+      const suffix = isZip ? '；ZIP 内含 Excel 与附件' : ''
+      ui.toast(`已导出选中 ${selectedCount} 行${suffix}`, 'success')
+      return
+    }
     // 大数据量时后端会给出提示，这里一并展示，避免用户以为导出"没反应"
     if (hint) {
       const suffix = isZip ? '；ZIP 内含 Excel 与附件' : ''

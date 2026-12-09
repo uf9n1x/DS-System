@@ -169,19 +169,19 @@
 **Files:**
 - Modify: `frontend/src/views/TableView.vue`
 - Modify: `frontend/src/api/tables.js`
-- Modify: `frontend/tests/table.spec.js`
+- Modify: `frontend/tests/table-selection.spec.js`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
   - 批量删除调用 `batchDeleteRows` 并传选中 ids；成功后清空选择、刷新列表、toast 汇总。
   - 当前页选中时确认文案含行数与附件数；跨页时不含具体附件数。
   - 选中导出参数含 `ids`、不含 `f_`；成功提示“已导出选中 N 行”。
 
-- [ ] **Step 2: 运行确认红灯**
-- [ ] **Step 3: 实现**
+- [x] **Step 2: 运行确认红灯**
+- [x] **Step 3: 实现**
   - `api/tables.js` 增 `batchDeleteRows(id, ids)`；`exportBlobWithMeta` 支持 `ids`。
   - `TableView` 批量删除确认、调用、清理；导出按选中态分支。
-- [ ] **Step 4: 跑 Vitest 与 build**
-- [ ] **Step 5: 提交** `feat(frontend): Task5 批量删除与选中导出接线（pytest N passed）`
+- [x] **Step 4: 跑 Vitest 与 build**
+- [x] **Step 5: 提交** `feat(frontend): Task5 批量删除与选中导出接线（pytest N passed）`
 
 ### Task 6: 全量验收与文档回写
 
