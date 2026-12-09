@@ -198,6 +198,7 @@
           type="button"
           class="table-view__selection-btn is-danger"
           data-test="selection-delete"
+          :disabled="deleting"
           @click="deleteSelected"
         >
           批量删除
@@ -342,6 +343,8 @@ const loadError = ref('')
 const selectedIds = ref(new Set())
 // 传给 DataTable 的数组视图，避免模板直接传 Set
 const selectedIdList = computed(() => Array.from(selectedIds.value))
+// 批量删除请求进行中，短路重复点击
+const deleting = ref(false)
 const moreOpen = ref(false)
 const importError = ref(null)
 const filterOpen = ref(false)
@@ -510,43 +513,56 @@ async function exportSelected() {
  * @returns {Promise<void>}
  */
 async function deleteSelected() {
+  if (deleting.value) return
   const ids = Array.from(selectedIds.value).map(Number)
   if (!ids.length) return
 
-  const currentPageRows = store.rows.filter((row) => ids.includes(row.id))
-  const allOnCurrentPage = currentPageRows.length === ids.length
-  let message = `删除后不可恢复，选中的 ${ids.length} 行及其附件会一并删除，如有需要，请先下载保存`
-  if (allOnCurrentPage) {
-    const attachmentCount = currentPageRows.reduce(
-      (total, row) => total + countRowAttachments(row),
-      0,
-    )
-    message = `删除后不可恢复，选中的 ${ids.length} 行共 ${attachmentCount} 个附件也会一并删除，如有需要，请先下载保存`
-  }
-
-  const confirmed = await ui.confirm({
-    title: '批量删除',
-    message,
-    confirmText: '删除',
-    danger: true,
-  })
-  if (!confirmed) return
-
+  deleting.value = true
   try {
-    const response = await tablesApi.batchDeleteRows(props.tableId, ids)
-    const result = response?.data || {}
+    const currentPageRows = store.rows.filter((row) => ids.includes(row.id))
+    const allOnCurrentPage = currentPageRows.length === ids.length
+    let message = `删除后不可恢复，选中的 ${ids.length} 行及其附件会一并删除，如有需要，请先下载保存`
+    if (allOnCurrentPage) {
+      const attachmentCount = currentPageRows.reduce(
+        (total, row) => total + countRowAttachments(row),
+        0,
+      )
+      message = `删除后不可恢复，选中的 ${ids.length} 行共 ${attachmentCount} 个附件也会一并删除，如有需要，请先下载保存`
+    }
+
+    const confirmed = await ui.confirm({
+      title: '批量删除',
+      message,
+      confirmText: '删除',
+      danger: true,
+    })
+    if (!confirmed) return
+
+    let result
+    try {
+      const response = await tablesApi.batchDeleteRows(props.tableId, ids)
+      result = response?.data || {}
+    } catch (error) {
+      ui.toast(errorMessage(error, '批量删除失败'), 'error')
+      return
+    }
+
     const deletedRows = Number(result.deleted_rows || 0)
     const deletedAttachments = Number(result.deleted_attachments || 0)
     const missing = Array.isArray(result.missing) ? result.missing : []
     selectedIds.value.clear()
-    await store.loadRows(props.tableId)
     const missingHint = missing.length ? `；${missing.length} 行已不存在` : ''
     ui.toast(
       `已删除 ${deletedRows} 行，清理 ${deletedAttachments} 个附件${missingHint}`,
       'success',
     )
-  } catch (error) {
-    ui.toast(errorMessage(error, '批量删除失败'), 'error')
+    try {
+      await store.loadRows(props.tableId)
+    } catch {
+      ui.toast('批量删除已完成，但列表刷新失败，请手动刷新', 'error')
+    }
+  } finally {
+    deleting.value = false
   }
 }
 

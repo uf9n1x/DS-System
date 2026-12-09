@@ -321,6 +321,110 @@ describe('表格选中条', () => {
     wrapper.unmount()
   })
 
+  it('批量删除成功后列表刷新失败时仍提示删除成功', async () => {
+    getRows.mockReset()
+    getRows
+      .mockResolvedValueOnce({
+        data: {
+          rows: [
+            { id: 1, f_1: '甲' },
+            { id: 2, f_1: '乙' },
+          ],
+          total: 2,
+          page: 1,
+          page_size: 50,
+        },
+      })
+      .mockRejectedValueOnce(new Error('刷新失败'))
+    const wrapper = await mountTable()
+
+    dataTable(wrapper).vm.$emit('select-row', 1, true)
+    dataTable(wrapper).vm.$emit('select-row', 2, true)
+    await nextTick()
+    await wrapper.get('[data-test="selection-delete"]').trigger('click')
+    await flushPromises()
+
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining('已删除 2 行'),
+      'success',
+    )
+    expect(toast).toHaveBeenCalledWith(
+      '批量删除已完成，但列表刷新失败，请手动刷新',
+      'error',
+    )
+    expect(toast).not.toHaveBeenCalledWith('批量删除失败', 'error')
+    expect(wrapper.find('[data-test="selection-bar"]').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('批量删除返回 missing 时在成功提示中说明已不存在行数', async () => {
+    batchDeleteRows.mockResolvedValue({
+      data: { deleted_rows: 1, deleted_attachments: 0, missing: [2] },
+    })
+    const wrapper = await mountTable()
+
+    dataTable(wrapper).vm.$emit('select-row', 1, true)
+    dataTable(wrapper).vm.$emit('select-row', 2, true)
+    await nextTick()
+    await wrapper.get('[data-test="selection-delete"]').trigger('click')
+    await flushPromises()
+
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining('1 行已不存在'),
+      'success',
+    )
+
+    wrapper.unmount()
+  })
+
+  it('批量删除请求失败时保留选中并提示失败', async () => {
+    batchDeleteRows.mockRejectedValue({})
+    const wrapper = await mountTable()
+    const loadCallsBeforeDelete = getRows.mock.calls.length
+
+    dataTable(wrapper).vm.$emit('select-row', 1, true)
+    dataTable(wrapper).vm.$emit('select-row', 2, true)
+    await nextTick()
+    await wrapper.get('[data-test="selection-delete"]').trigger('click')
+    await flushPromises()
+
+    expect(toast).toHaveBeenCalledWith('批量删除失败', 'error')
+    expect(wrapper.find('[data-test="selection-bar"]').exists()).toBe(true)
+    expect(getRows).toHaveBeenCalledTimes(loadCallsBeforeDelete)
+    expect(
+      wrapper.get('[data-test="selection-delete"]').attributes('disabled'),
+    ).toBeUndefined()
+
+    wrapper.unmount()
+  })
+
+  it('连续点击批量删除只发起一次请求', async () => {
+    let resolveDelete
+    batchDeleteRows.mockImplementation(() => new Promise((resolve) => {
+      resolveDelete = resolve
+    }))
+    const wrapper = await mountTable()
+
+    dataTable(wrapper).vm.$emit('select-row', 1, true)
+    dataTable(wrapper).vm.$emit('select-row', 2, true)
+    await nextTick()
+    const deleteButton = wrapper.get('[data-test="selection-delete"]')
+    await deleteButton.trigger('click')
+    await deleteButton.trigger('click')
+    await flushPromises()
+
+    expect(batchDeleteRows).toHaveBeenCalledTimes(1)
+    expect(deleteButton.attributes('disabled')).toBeDefined()
+
+    resolveDelete({
+      data: { deleted_rows: 2, deleted_attachments: 0, missing: [] },
+    })
+    await flushPromises()
+
+    wrapper.unmount()
+  })
+
   it('批量删除跨页选中行时提示不报具体附件数', async () => {
     confirm.mockResolvedValue(false)
     const wrapper = await mountTable()
