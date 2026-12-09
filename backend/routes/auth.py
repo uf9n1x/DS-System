@@ -1,5 +1,7 @@
 """认证相关路由。"""
 
+import re
+
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
@@ -16,6 +18,29 @@ from ..utils.auth import (
 )
 
 bp = Blueprint('auth', __name__, url_prefix='/api/auth')
+
+EMAIL_PATTERN = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+
+
+def _serialize_user(user):
+    """
+    把用户对象序列化为前端需要的字段。
+
+    Args:
+        user: User 实例。
+
+    Returns:
+        dict: 包含基础资料、强制改密标记与注册时间。
+    """
+    return {
+        'id': user.id,
+        'username': user.username,
+        'email': user.email,
+        'role': user.role,
+        'status': user.status,
+        'must_change_password': user.must_change_password,
+        'created_at': user.created_at.isoformat() if user.created_at else None,
+    }
 
 
 @bp.route('/health', methods=['GET'], strict_slashes=False)
@@ -137,14 +162,42 @@ def logout():
 def get_current_user_info():
     """返回当前登录用户信息。"""
     user = get_current_user()
-    return jsonify({'user': {
-        'id': user.id,
-        'username': user.username,
-        'email': user.email,
-        'role': user.role,
-        'status': user.status,
-        'must_change_password': user.must_change_password,
-    }}), 200
+    return jsonify({'user': _serialize_user(user)}), 200
+
+
+@bp.route('/me', methods=['PATCH'], strict_slashes=False)
+@jwt_required()
+def update_current_user_info():
+    """用户自助修改个人资料，目前仅允许修改邮箱。"""
+    user = get_current_user()
+    data = request.get_json(silent=True) or {}
+    if 'email' not in data:
+        return jsonify({'error': '缺少 email 字段'}), 400
+
+    email = (data.get('email') or '').strip() or None
+    if email is not None:
+        if len(email) > 100:
+            return jsonify({'error': '邮箱不能超过 100 个字符'}), 400
+        if not EMAIL_PATTERN.match(email):
+            return jsonify({'error': '邮箱格式不正确'}), 400
+        duplicated = User.query.filter(
+            User.email == email,
+            User.id != user.id,
+        ).first()
+        if duplicated:
+            return jsonify({'error': '邮箱已存在'}), 400
+
+    user.email = email
+    record_audit(
+        'auth.update_profile',
+        target_type='user',
+        target_id=user.id,
+        target_name=user.username,
+        detail={'fields': ['email']},
+        user=user,
+    )
+    db.session.commit()
+    return jsonify({'user': _serialize_user(user)}), 200
 
 
 @bp.route('/change-password', methods=['POST'], strict_slashes=False)

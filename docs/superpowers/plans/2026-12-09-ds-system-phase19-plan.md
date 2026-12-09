@@ -57,7 +57,7 @@
 - Create: `tests/test_auth_profile.py`
 - Create: `frontend/tests/profile.spec.js`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
   - `PATCH /api/auth/me`：改邮箱成功返回新邮箱；空字符串清空；非法格式 400；
     与他人重复 400；改自己当前邮箱不报重复；写审计 `auth.update_profile`。
   - 未登录访问返回 401。
@@ -66,12 +66,12 @@
   - 路由：`/change-password` 重定向到 `profile` 且 `hash === '#password'`；
     `must_change_password` 用户访问 `/table/1` 被导向 `profile`。
 
-- [ ] **Step 2: 运行确认红灯**
+- [x] **Step 2: 运行确认红灯**
   - `.\.venv\Scripts\python.exe -m pytest tests/test_auth_profile.py -q`
   - `cd frontend; npx vitest run tests/profile.spec.js`
   - 记录红灯原因必须是“接口 404 / 组件不存在”，不能是语法或环境错误。
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
   - 后端 `PATCH /api/auth/me`：仅允许改 `email`；长度 ≤100；正则校验；
     唯一性排除自身；空串转 `None`；审计；`db.session.commit()`。
   - `PasswordForm.vue`：从 `ChangePasswordView` 抽取表单与强度条，
@@ -82,11 +82,11 @@
     守卫 `must_change_password` 时跳 `profile` 带 hash；删除 `ChangePasswordView` 导入。
   - `TopBar.vue` 菜单项改“个人设置” → `/profile`；`AppLayout` 面包屑加 profile。
 
-- [ ] **Step 4: 跑聚焦与全量 pytest + Vitest**
+- [x] **Step 4: 跑聚焦与全量 pytest + Vitest**
   - `.\.venv\Scripts\python.exe -m pytest -q`
   - `cd frontend; npm run test:unit`
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
   - `git add` 上述具体文件，提交 `feat(auth): Task1 个人页与改密合并（pytest N passed）`
 
 ### Task 2: 批量删除后端
@@ -214,3 +214,4 @@
 | 批量删除与附件清理 | Task2 + Task5 |
 | 选中导出（xlsx / ZIP） | Task3 + Task5 |
 | 三档视觉与可访问性 | Task4 + Task6 |
+

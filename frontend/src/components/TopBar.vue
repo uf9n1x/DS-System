@@ -119,12 +119,12 @@
             我的申请
           </router-link>
           <router-link
-            to="/change-password"
+            to="/profile"
             class="topbar-menu__item"
             role="menuitem"
             @click="menuOpen = false"
           >
-            修改密码
+            个人设置
           </router-link>
           <div class="my-1 h-px bg-[var(--rule)]" />
           <button

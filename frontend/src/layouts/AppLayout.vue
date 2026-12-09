@@ -79,8 +79,8 @@ const breadcrumb = computed(() => {
     items.push({ id: 'my-requests', name: '我的申请' })
   } else if (route.name === 'notifications') {
     items.push({ id: 'notifications', name: '通知中心' })
-  } else if (route.name === 'changePassword') {
-    items.push({ id: 'change-password', name: '修改密码' })
+  } else if (route.name === 'profile') {
+    items.push({ id: 'profile', name: '个人设置' })
   }
   return items
 })

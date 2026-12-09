@@ -89,7 +89,7 @@ async function handleLogin() {
   try {
     await authStore.login(username.value, password.value)
     if (authStore.user?.must_change_password) {
-      router.push({ name: 'changePassword' })
+      router.push({ name: 'profile', hash: '#password' })
     } else {
       const next = typeof route.query.next === 'string' ? route.query.next : ''
       router.push(next.startsWith('/') ? next : '/')

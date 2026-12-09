@@ -41,6 +41,9 @@ ROLES = [
 ENDPOINTS = [
     ('auth.health', 'GET', '/api/auth/health'),
     ('auth.me', 'GET', '/api/auth/me'),
+    ('auth.update-profile', 'PATCH', '/api/auth/me', {'json': {
+        'email': 'probe_{role}@example.com',
+    }}),
     ('auth.login', 'POST', '/api/auth/login', {'json': {
         'username': 'probe_{role}',
         'password': 'wrong-password',

@@ -102,6 +102,20 @@ export const useAuthStore = defineStore('auth', {
       } finally {
         this.isLoading = false
       }
+    },
+
+    /**
+     * 更新当前用户资料并同步本地缓存。
+     *
+     * @param {object} payload 待更新字段，目前仅支持 email
+     * @returns {Promise<object>} 更新后的用户对象
+     */
+    async updateProfile(payload) {
+      const response = await client.patch('/auth/me', payload)
+      const user = response.data.user
+      localStorage.setItem('user', JSON.stringify(user))
+      this.user = user
+      return user
     }
   }
 })

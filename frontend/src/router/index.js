@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
-import ChangePasswordView from '../views/ChangePasswordView.vue'
+import ProfileView from '../views/ProfileView.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import CategoryView from '../views/CategoryView.vue'
 import TableView from '../views/TableView.vue'
@@ -20,18 +20,14 @@ import { DIRTY_MESSAGE, isAnyDirty } from '../utils/dirty'
 const routes = [
   { path: '/login', name: 'login', component: LoginView },
   { path: '/register', name: 'register', component: RegisterView },
-  {
-    path: '/change-password',
-    name: 'changePassword',
-    component: ChangePasswordView,
-    meta: { requiresAuth: true },
-  },
+  { path: '/change-password', redirect: { name: 'profile', hash: '#password' } },
   {
     path: '/',
     component: AppLayout,
     meta: { requiresAuth: true },
     children: [
       { path: '', redirect: '/category/root' },
+      { path: 'profile', name: 'profile', component: ProfileView },
       {
         path: 'category/:nodeId',
         name: 'category',
@@ -100,8 +96,8 @@ router.beforeEach((to) => {
     return { name: 'login' }
   }
   const user = JSON.parse(localStorage.getItem('user') || 'null')
-  if (token && user?.must_change_password && to.name !== 'changePassword') {
-    return { name: 'changePassword' }
+  if (token && user?.must_change_password && to.name !== 'profile') {
+    return { name: 'profile', hash: '#password' }
   }
   if (to.meta.requiresAdmin) {
     if (!user || user.role !== 'admin') {

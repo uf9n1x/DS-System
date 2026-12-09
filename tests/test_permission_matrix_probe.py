@@ -26,6 +26,7 @@ def test_probe_covers_every_api_route():
     endpoint_map = {
         'auth.health': 'auth.health_check',
         'auth.me': 'auth.get_current_user_info',
+        'auth.update-profile': 'auth.update_current_user_info',
         'auth.login': 'auth.login',
         'auth.logout': 'auth.logout',
         'auth.register': 'auth.register',
