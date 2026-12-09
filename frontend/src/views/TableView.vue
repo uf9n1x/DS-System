@@ -179,7 +179,7 @@
     <EmptyState v-if="!store.loading && !store.rows.length && !loadError" text="暂无数据" />
     <DataTable
       v-else
-      :fields="store.meta?.fields || []"
+      :fields="displayFields"
       :rows="store.rows"
       :can-edit="canEdit"
       :loading="store.loading"
@@ -251,6 +251,9 @@
       :visible="attachmentPanel.visible"
       :items="attachmentPanel.items"
       :can-edit="canEdit"
+      :slot-label="attachmentSlotLabel"
+      :thumbnails="attachmentPanel.thumbnails"
+      :uploading="attachmentPanel.uploading"
       @close="attachmentPanel.visible = false"
       @download="downloadAttachment"
       @remove="removeAttachment"
@@ -322,6 +325,8 @@ const attachmentPanel = reactive({
   row: null,
   field: null,
   items: [],
+  uploading: false,
+  thumbnails: {},
 })
 
 const conflict = reactive({
@@ -341,6 +346,27 @@ const editableFields = computed(() =>
 const attachmentFields = computed(() =>
   (store.meta?.fields || []).filter((field) => field.field_type === 'attachment')
 )
+// 没有附件字段时补一个虚拟“附件”列，让默认槽位有稳定入口
+const displayFields = computed(() => {
+  const fields = store.meta?.fields || []
+  if (attachmentFields.value.length) return fields
+  return [
+    ...fields,
+    {
+      id: 'default',
+      name: '_attachments',
+      display_name: '附件',
+      field_type: 'attachment',
+      is_virtual: true,
+    },
+  ]
+})
+// 面板标题后缀：虚拟列显示“默认”，附件字段显示字段名
+const attachmentSlotLabel = computed(() => {
+  const field = attachmentPanel.field
+  if (!field || field.is_virtual) return '默认'
+  return field.display_name || ''
+})
 const searchableFields = computed(() =>
   (store.meta?.fields || []).filter((field) =>
     ['text', 'textarea', 'select'].includes(field.field_type)
@@ -618,25 +644,67 @@ async function removeRow(row) {
 // 打开附件面板
 async function openAttachments({ row, field }) {
   try {
+    revokeThumbnails()
     const response = await tablesApi.attachments(props.tableId, row.id)
     attachmentPanel.row = row
     attachmentPanel.field = field
-    attachmentPanel.items = response.data.attachments[field.id] || []
+    // 虚拟列与默认槽位都用字符串键 default
+    const key = field?.is_virtual ? 'default' : String(field?.id)
+    attachmentPanel.items = response.data.attachments[key] || []
     attachmentPanel.visible = true
+    loadThumbnails(attachmentPanel.items)
   } catch (error) {
     ui.toast(errorMessage(error, '加载附件失败'), 'error')
   }
+}
+
+/**
+ * 为图片附件预取缩略图 Blob，生成 object URL。
+ *
+ * `<img>` 不会带 Authorization 头，必须走带鉴权的下载接口。
+ *
+ * @param {Array} items 附件列表
+ * @returns {Promise<void>}
+ */
+async function loadThumbnails(items) {
+  revokeThumbnails()
+  const imageItems = items.filter((item) => (
+    /^image\/(png|jpe?g|gif|webp)$/i.test(item.mime || '')
+  ))
+  await Promise.all(imageItems.map(async (item) => {
+    try {
+      const blob = await tablesApi.downloadAttachment(
+        props.tableId, attachmentPanel.row.id, item.id
+      )
+      attachmentPanel.thumbnails[item.id] = URL.createObjectURL(blob)
+    } catch {
+      // 缩略图失败不影响列表，保留文件名
+    }
+  }))
+}
+
+/**
+ * 释放缩略图 object URL，避免内存泄漏。
+ *
+ * @returns {void}
+ */
+function revokeThumbnails() {
+  Object.values(attachmentPanel.thumbnails).forEach((url) => {
+    URL.revokeObjectURL(url)
+  })
+  attachmentPanel.thumbnails = {}
 }
 
 // 上传附件
 async function uploadAttachment(event) {
   const file = event.target.files?.[0]
   if (!file) return
+  attachmentPanel.uploading = true
   try {
     await tablesApi.uploadAttachment(
       props.tableId,
       attachmentPanel.row.id,
-      attachmentPanel.field.id,
+      attachmentPanel.field?.is_virtual ? null : attachmentPanel.field?.id,
       file
     )
     event.target.value = ''
@@ -644,6 +712,8 @@ async function uploadAttachment(event) {
     await store.loadRows(props.tableId)
   } catch (error) {
     ui.toast(errorMessage(error, '上传失败'), 'error')
+  } finally {
+    attachmentPanel.uploading = false
   }
 }
 
@@ -907,6 +977,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', onDocumentClick)
   window.removeEventListener('resize', scheduleChipMeasurement)
   chipsObserver?.disconnect()
+  revokeThumbnails()
 })
 </script>
 

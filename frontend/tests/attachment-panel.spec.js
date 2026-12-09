@@ -36,4 +36,48 @@ describe('attachment panel', () => {
     expect(wrapper.find('.attachment-panel__remove').exists()).toBe(true)
     expect(wrapper.find('.attachment-panel__upload').exists()).toBe(true)
   })
+
+  it('shows total count and size', () => {
+    const wrapper = mount(AttachmentPanel, {
+      props: {
+        visible: true,
+        items: [
+          { id: 1, filename: 'a.txt', size: 1024 },
+          { id: 2, filename: 'b.txt', size: 3072 },
+        ],
+        canEdit: false,
+      },
+      attachTo: document.body,
+    })
+
+    expect(wrapper.text()).toContain('共 2 个')
+    expect(wrapper.text()).toContain('4.0 KB')
+  })
+
+  it('renders thumbnail for image attachments', () => {
+    const wrapper = mount(AttachmentPanel, {
+      props: {
+        visible: true,
+        items: [{ id: 3, filename: '图.png', size: 100, mime: 'image/png' }],
+        canEdit: false,
+        thumbnails: { 3: 'blob:preview-3' },
+      },
+      attachTo: document.body,
+    })
+
+    const image = wrapper.find('.attachment-panel__thumb')
+    expect(image.exists()).toBe(true)
+    expect(image.attributes('src')).toBe('blob:preview-3')
+  })
+
+  it('upload entry exposes a file input for editable users', () => {
+    const wrapper = mount(AttachmentPanel, {
+      props: { visible: true, items: [], canEdit: true },
+      attachTo: document.body,
+    })
+
+    const upload = wrapper.get('.attachment-panel__upload')
+    expect(upload.text()).toContain('上传附件')
+    expect(upload.find('input[type="file"]').exists()).toBe(true)
+  })
 })

@@ -60,10 +60,17 @@
                 v-if="field.field_type === 'attachment'"
                 type="button"
                 class="data-table__attachment"
+                :class="{ 'is-empty': !(row[field.name] || []).length }"
                 :aria-label="`${field.display_name}附件`"
                 @click="$emit('attachments', { row, field })"
               >
-                {{ (row[field.name] || []).length }} 个
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M9 12.5l5.2-5.2a3 3 0 014.2 4.2l-6.4 6.4a5 5 0 01-7.1-7.1l6-6" />
+                </svg>
+                <span v-if="(row[field.name] || []).length">
+                  {{ (row[field.name] || []).length }} 个附件
+                </span>
+                <span v-else>添加附件</span>
               </button>
               <span
                 v-else
@@ -317,11 +324,36 @@ td.is-number {
 }
 
 .data-table__attachment {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs);
   color: var(--accent);
   font-size: var(--text-xs);
   font-family: var(--font-mono);
 }
 
+.data-table__attachment svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.data-table__attachment.is-empty {
+  border: 1px dashed var(--line-strong);
+  font-family: var(--font-sans);
+}
+
+.data-table__attachment:hover {
+  background: var(--accent-soft);
+}
+
+.data-table__attachment:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .data-table__actions-head {
   text-align: right;
 }

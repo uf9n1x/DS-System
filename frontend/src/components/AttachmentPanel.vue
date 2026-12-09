@@ -9,7 +9,7 @@
       tabindex="-1"
     >
       <header class="attachment-panel__head">
-        <h2>附件</h2>
+        <h2>{{ title }}</h2>
         <button
           type="button"
           class="attachment-panel__close"
@@ -22,8 +22,17 @@
           </svg>
         </button>
       </header>
+      <p v-if="items.length" class="attachment-panel__summary">
+        共 {{ items.length }} 个，合计 {{ totalSize }}
+      </p>
       <div class="attachment-panel__list">
         <div v-for="item in items" :key="item.id" class="attachment-panel__item">
+          <img
+            v-if="thumbnails[item.id]"
+            class="attachment-panel__thumb"
+            :src="thumbnails[item.id]"
+            :alt="`${item.filename} 缩略图`"
+          />
           <span class="attachment-panel__name">{{ item.filename }}</span>
           <span class="attachment-panel__size">{{ Math.round(item.size / 1024) }} KB</span>
           <button type="button" class="attachment-panel__download" @click="$emit('download', item)">
@@ -38,10 +47,12 @@
             删除
           </button>
         </div>
-        <p v-if="!items.length" class="attachment-panel__empty">暂无附件</p>
+        <p v-if="!items.length" class="attachment-panel__empty">
+          暂无附件，点击下方上传
+        </p>
       </div>
       <label v-if="canEdit" class="attachment-panel__upload">
-        上传附件
+        {{ uploading ? '上传中…' : '上传附件' }}
         <input type="file" class="sr-only" @change="$emit('upload', $event)" />
       </label>
     </div>
@@ -57,9 +68,27 @@ const props = defineProps({
   visible: { type: Boolean, default: false },
   items: { type: Array, default: () => [] },
   canEdit: { type: Boolean, default: false },
+  // 面板标题后缀：字段名或“默认”
+  slotLabel: { type: String, default: '' },
+  // 附件 ID 到缩略图 object URL 的映射
+  thumbnails: { type: Object, default: () => ({}) },
+  uploading: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'download', 'remove', 'upload'])
 const dialog = ref(null)
+
+// 标题：有槽位名时显示“附件 · 槽位”，否则只显示“附件”
+const title = computed(() => (
+  props.slotLabel ? `附件 · ${props.slotLabel}` : '附件'
+))
+
+// 合计大小：按 B/KB/MB 自适应
+const totalSize = computed(() => {
+  const total = props.items.reduce((sum, item) => sum + (Number(item.size) || 0), 0)
+  if (total < 1024) return `${total} B`
+  if (total < 1024 * 1024) return `${(total / 1024).toFixed(1)} KB`
+  return `${(total / 1024 / 1024).toFixed(1)} MB`
+})
 
 useFocusTrap(
   dialog,
@@ -122,13 +151,31 @@ useFocusTrap(
   margin-top: var(--space-3);
 }
 
+.attachment-panel__summary {
+  margin-top: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
 .attachment-panel__item {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 10px 0;
+  min-height: 44px;
+  padding: 6px 0;
   border-bottom: 1px solid var(--line);
   font-size: var(--text-sm);
+}
+
+.attachment-panel__thumb {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  object-fit: cover;
+  background: var(--paper-sunken);
 }
 
 .attachment-panel__name {
@@ -145,11 +192,21 @@ useFocusTrap(
 }
 
 .attachment-panel__remove {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
   font-size: var(--text-xs);
   color: var(--danger);
 }
 
 .attachment-panel__download {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
   font-size: var(--text-xs);
   color: var(--accent);
 }
@@ -162,7 +219,7 @@ useFocusTrap(
 
 .attachment-panel__upload {
   display: inline-flex;
-  height: 36px;
+  min-height: 44px;
   align-items: center;
   margin-top: var(--space-4);
   padding: 0 14px;
@@ -171,5 +228,12 @@ useFocusTrap(
   font-size: var(--text-xs);
   color: var(--accent);
   cursor: pointer;
+}
+
+.attachment-panel__upload:focus-within,
+.attachment-panel__download:focus-visible,
+.attachment-panel__remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 </style>

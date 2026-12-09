@@ -99,19 +99,19 @@
 - Modify: `frontend/src/api/tables.js`
 - Modify: `frontend/tests/attachment-panel.spec.js`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
   - 空附件单元格显示“添加附件”。
   - 面板显示“共 N 个，合计 X MB”。
   - 图片附件显示缩略图 `<img>`。
   - 上传按钮高度 ≥44。
-- [ ] **Step 2: 运行确认红灯**
-- [ ] **Step 3: 实现**
+- [x] **Step 2: 运行确认红灯**
+- [x] **Step 3: 实现**
   - 无附件字段时表格追加虚拟“附件”列。
   - 面板按槽位标题、合计、缩略图；object URL 在关闭/卸载时 revoke。
   - 上传按钮 44px；下载/删除 44×44 点击区。
   - 上传中禁用重复提交。
-- [ ] **Step 4: 跑 Vitest 与 build**
-- [ ] **Step 5: 提交**
+- [x] **Step 4: 跑 Vitest 与 build**
+- [x] **Step 5: 提交**
 
 ### Task 4: 全量验收与文档回写
 
