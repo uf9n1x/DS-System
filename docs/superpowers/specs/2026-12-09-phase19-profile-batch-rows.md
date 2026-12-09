@@ -215,3 +215,37 @@ Body: { "ids": [1, 2, 3] }
 - 前端回退到 `v0.18-phase18` 即可恢复原改密页与无复选框表格。
 - 后端新增接口与参数均为增量，回退代码后旧前端不受影响。
 - 无数据库表结构变更，无需数据迁移。
+
+## 八、实施结果
+
+- 验收日期：2026-12-09
+- 测试结果：pytest **533 passed**、Vitest **165 passed / 27 files**、
+  E2E **65 passed / 0 skipped**（新增 `frontend/e2e/phase19.spec.js` 5 个用例）、
+  `npm run build` 通过、`npm run test:contrast` 通过
+- E2E 隔离：使用 `ds_system_e2e` / `ds_data_e2e` 与 `backend/uploads_e2e`；
+  业务 `backend/uploads` 保持 **1756** 个文件，零增长
+- 业务库只读统计：users **5** / nodes **14** / table_meta **3**，与验收前基线一致
+- 视觉截图：`frontend/test-results/phase19-task6/`
+  - `profile-1440.png` / `profile-768.png` / `profile-375.png`
+  - `table-selection-1440.png` / `table-selection-768.png` / `table-selection-375.png`
+- 视觉结论：三档均满足 `document.documentElement.scrollWidth <= window.innerWidth + 1`；
+  表格横向滚动后复选框列 leftOffset ≈ 0、操作列 rightOffset ≈ 0，复选框列宽 44px，
+  操作列未被挤压；375 档选中条换行（数量独占一行、3 个操作按钮另起一行）
+  且不超出视口
+- 视觉修复：选中行的右侧粘性操作列原先使用 8% 透明选中底色，横向滚动时底层
+  长文本会透出并遮挡“编辑/删除”；已改为“不透明纸面底色 + 选中色渐变叠加”。
+  同时让 375 档选中条的“已选 N 行”独占一行，避免按钮被挤成横向溢出
+- 关键裁定：**保留严格的 `must_change_password` 守卫**。后端白名单继续限制业务 API；
+  验收标准 #3 解释为“不再困在独立改密页，可取消/登出，改密后恢复浏览”，
+  而不是“改密前可浏览资料库”。强制改密用户登录后固定落在 `/profile#password`，
+  可离开密码卡、查看个人资料或登出，但访问其他业务路由仍会被打回个人页
+- 增量接口：`GET /api/auth/me` 返回 `created_at`（个人页展示注册时间所需）；
+  新增 `PATCH /api/auth/me`（改邮箱）、`POST /api/tables/<id>/rows/batch-delete`
+  （批量删除）、导出接口 `ids` 参数（选中导出）
+- 已知部署注意：选中导出 `ids` 上限 5000，是 **GET 查询串**。Nginx 默认请求行
+  缓冲约 8KB，超大选中量在反向代理下可能返回 414；本地与 waitress 直连不受影响。
+  本次不修改部署配置，仅记录该约束
+- 数据库：**无表结构变更**，无需数据迁移
+- 偏差：Task6 视觉验收发现并修复了上述两处前端样式问题，涉及
+  `frontend/src/components/DataTable.vue` 与 `frontend/src/views/TableView.vue`；
+  里程碑 tag 按控制方要求由审查通过后统一创建，本次未打 tag

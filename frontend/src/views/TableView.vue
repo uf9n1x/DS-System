@@ -1693,6 +1693,11 @@ onBeforeUnmount(() => {
   .table-view__pager {
     justify-content: flex-start;
   }
+
+  /* 375 档选中条必须换行：数量独占一行，操作按钮另起一行，避免横向溢出 */
+  .table-view__selection-count {
+    flex-basis: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,8 +1,8 @@
 # DS-System 知识库实施计划总索引
 
 - 规格：`docs/superpowers/specs/2026-12-02-ds-system-knowledge-base-design.md`
-- 计划总数：17 份
-- 编写日期：2026-12-02 至 2026-12-08
+- 计划总数：19 份
+- 编写日期：2026-12-02 至 2026-12-09
 
 ## 阶段一览
 
@@ -25,6 +25,8 @@
 | 十五 | `2026-12-07-ds-system-phase15-plan.md` | 6 | 左侧分类树体验重构：类型图标与徽章、权限降噪、键盘导航、层级引导、快速筛选 |
 | 十六 | `2026-12-07-ds-system-phase16-plan.md` | 9 | Archive 视觉体系重构：暖纸墨色朱砂令牌、外壳、索引条目、表格、阅读器、认证页与浮层 |
 | 十七 | `2026-12-08-ds-system-phase17-plan.md` | 6 | docx 高保真预览、Vditor 所见即所得、Markdown 插图与签名 URL |
+| 十八 | `2026-12-09-ds-system-phase18-plan.md` | 4 | 行附件入口闭环：默认槽位、虚拟附件列、新增行保存后上传、附件面板增强 |
+| 十九 | `2026-12-09-ds-system-phase19-plan.md` | 6 | 个人页（改密合并）、表格复选框与跨页选择、批量删除、选中导出 |
 
 ## 执行顺序与依赖
 
@@ -114,6 +116,23 @@
 - E2E 隔离：上传落 `backend/uploads_e2e`，跑完业务 `backend/uploads` 零增长
 - 业务库只读基线：users **5** / nodes **14** / table_meta **3**
 - 里程碑：`v0.18-phase18`
+
+## 阶段十九状态
+
+- 状态：**已执行并验收**（2026-12-09），Task1–Task6 全部完成
+- 范围：个人页取代独立改密页（改邮箱/改密合并）、表格首列复选框与跨页选择、
+  行批量删除（附件一并清理）、选中导出（xlsx / 含附件 ZIP）；
+  不改数据库表结构、权限模型与上传白名单
+- 结果：pytest **533 passed**、前端 Vitest **165 passed / 27 files**、
+  E2E **65 passed / 0 skipped**、`npm run build` 通过、`npm run test:contrast` 通过
+- 视觉：1440 / 768 / 375 三档个人页与带 2 行选中的表格页截图均无横向溢出；
+  375 档选中条换行且按钮不超出视口；复选框列固定 44px 贴左、操作列贴右不挤压；
+  修复选中行右侧粘性操作列使用 8% 透明底色导致横向滚动时底层文本透出的问题
+- E2E 隔离：使用 `ds_system_e2e` / `ds_data_e2e` 与 `backend/uploads_e2e`，
+  跑完业务 `backend/uploads` 零增长（1756 → 1756）
+- 业务库只读基线：users **5** / nodes **14** / table_meta **3**
+- 截图：`frontend/test-results/phase19-task6/`（profile-*.png、table-selection-*.png）
+- 里程碑建议：`v0.19-phase19`（由控制方审查后统一创建）
 
 每个阶段独立可验收，但**不要跳阶段**：后一阶段直接消费前一阶段的服务函数与数据表。
 

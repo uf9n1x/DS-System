@@ -431,16 +431,25 @@ tbody tr.is-selected {
   background: var(--accent-soft);
 }
 
-tbody tr.is-selected td,
-tbody tr.is-selected td.data-table__sticky-left,
-tbody tr.is-selected td.data-table__sticky-right {
+tbody tr.is-selected td {
   background: var(--accent-soft);
 }
 
-tbody tr.is-selected:hover td,
+/* 粘性列会盖住横向滚动的内容，必须用不透明底色叠加选中色，避免底层文本透出 */
+tbody tr.is-selected td.data-table__sticky-left,
+tbody tr.is-selected td.data-table__sticky-right {
+  background-color: var(--paper-raised);
+  background-image: linear-gradient(var(--accent-soft), var(--accent-soft));
+}
+
+tbody tr.is-selected:hover td {
+  background: var(--accent-soft);
+}
+
 tbody tr.is-selected:hover td.data-table__sticky-left,
 tbody tr.is-selected:hover td.data-table__sticky-right {
-  background: var(--accent-soft);
+  background-color: var(--paper-hover);
+  background-image: linear-gradient(var(--accent-soft), var(--accent-soft));
 }
 
 tbody tr:last-child td {

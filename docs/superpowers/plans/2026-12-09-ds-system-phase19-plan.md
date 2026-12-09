@@ -192,16 +192,16 @@
 - Modify: `docs/superpowers/specs/2026-12-09-phase19-profile-batch-rows.md`
 - Modify: `docs/superpowers/plans/2026-12-09-ds-system-phase19-plan.md`
 
-- [ ] **Step 1: 新增 E2E**
+- [x] **Step 1: 新增 E2E**
   - 个人页：改邮箱成功、非法邮箱报错、改密取消可返回。
-  - 强制改密用户登录后落在 `/profile#password`，可返回资料库。
+  - 强制改密用户登录后落在 `/profile#password`，可取消/登出；改密后恢复浏览。
   - 批量删除：造 3 行（含附件），选 2 行删除，确认文案、列表与附件清理正确。
   - 选中导出：选 2 行导出，`X-Export-Rows` 为 2。
 
-- [ ] **Step 2: 全量 pytest / Vitest / E2E / build / contrast**
-- [ ] **Step 3: 视觉核对 1440/768/375（个人页、选中条、复选框列）**
-- [ ] **Step 4: 回写计划复选框与规格“实施结果”**
-- [ ] **Step 5: 提交并打 tag `v0.19-phase19`**
+- [x] **Step 2: 全量 pytest / Vitest / E2E / build / contrast**
+- [x] **Step 3: 视觉核对 1440/768/375（个人页、选中条、复选框列）**
+- [x] **Step 4: 回写计划复选框与规格“实施结果”**
+- [x] **Step 5: 提交（tag `v0.19-phase19` 由控制方审查后统一创建）**
 
 ## 自检
 
