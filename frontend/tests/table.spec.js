@@ -18,7 +18,7 @@ const rows = [
 describe('table components', () => {
   it('renders empty values, numeric alignment and row actions', async () => {
     const wrapper = mount(DataTable, {
-      props: { fields, rows, canEdit: true, loading: false },
+      props: { fields, rows, canEdit: true, loading: false, selectedIds: [1] },
     })
 
     expect(wrapper.text()).toContain('甲')
@@ -29,17 +29,54 @@ describe('table components', () => {
     expect(wrapper.get('[data-field="f_2"]').classes()).toContain('is-number')
     expect(wrapper.get('[data-action="edit"]').isVisible()).toBe(true)
     expect(wrapper.get('[data-field="f_1"]').classes())
+      .not.toContain('data-table__sticky-left')
+    expect(wrapper.get('th.data-table__select-col').classes())
       .toContain('data-table__sticky-left')
+    expect(wrapper.get('input[aria-label="全选本页"]').exists()).toBe(true)
+    expect(wrapper.findAll('tbody input[type="checkbox"]')).toHaveLength(2)
+    expect(wrapper.get('tbody input[aria-label="选择第 1 行"]').exists()).toBe(true)
+    expect(wrapper.get('tbody input[aria-label="选择第 2 行"]').exists()).toBe(true)
     expect(wrapper.get('.data-table__sticky-right').classes())
       .toContain('data-table__sticky-right')
     expect(wrapper.get('[data-field="f_1"] .data-table__cell-text').attributes('title'))
       .toBe('甲')
+
+    const selectedRow = wrapper.findAll('tbody tr')[0]
+    expect(selectedRow.classes()).toContain('is-selected')
+    expect(selectedRow.attributes('aria-selected')).toBe('true')
+    expect(wrapper.findAll('tbody tr')[1].attributes('aria-selected')).toBe('false')
 
     await wrapper.get('[data-action="edit"]').trigger('click')
     expect(wrapper.emitted('edit')[0][0].id).toBe(1)
 
     await wrapper.get('[data-action="remove"]').trigger('click')
     expect(wrapper.emitted('remove')[0][0].id).toBe(1)
+  })
+
+  it('emits page and row selection with page-local checkbox state', async () => {
+    const wrapper = mount(DataTable, {
+      props: { fields, rows, canEdit: false, loading: false, selectedIds: [1] },
+    })
+
+    const header = wrapper.get('input[aria-label="全选本页"]')
+    expect(header.element.checked).toBe(false)
+    expect(header.element.indeterminate).toBe(true)
+
+    await header.setValue(true)
+    expect(wrapper.emitted('select-page')).toEqual([[true]])
+
+    const rowBoxes = wrapper.findAll('tbody input[type="checkbox"]')
+    expect(rowBoxes[0].element.checked).toBe(true)
+    expect(rowBoxes[1].element.checked).toBe(false)
+    await rowBoxes[1].setValue(true)
+    expect(wrapper.emitted('select-row')[0]).toEqual([2, true])
+
+    const all = mount(DataTable, {
+      props: { fields, rows, canEdit: false, loading: false, selectedIds: [1, 2] },
+    })
+    const allHeader = all.get('input[aria-label="全选本页"]')
+    expect(allHeader.element.checked).toBe(true)
+    expect(allHeader.element.indeterminate).toBe(false)
   })
 
   it('shows skeleton while loading and retry on error', async () => {

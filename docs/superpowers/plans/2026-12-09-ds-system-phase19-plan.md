@@ -147,22 +147,22 @@
 - Modify: `frontend/src/views/TableView.vue`
 - Modify: `frontend/tests/table.spec.js`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
   - 表头复选框 `aria-label="全选本页"`，行复选框 `aria-label="选择第 N 行"`。
   - 全选当前页触发 `select-page(true)`；半选状态 `indeterminate`。
   - `selectedIds` 命中行显示选中态。
   - `TableView` 选中后出现“已选 N 行”，翻页后选择保留，“清空选择”归零。
 
-- [ ] **Step 2: 运行确认红灯**
-- [ ] **Step 3: 实现**
+- [x] **Step 2: 运行确认红灯**
+- [x] **Step 3: 实现**
   - `DataTable` 首列 44px sticky 复选框列；`selectedIds` prop；
     `select-row` / `select-page` 事件；`indeterminate` 绑定。
   - `TableView` `selectedIds = ref(new Set())`；全选当前页；选中条；
     行删除后同步移除。
   - 375 档选中条换行，复选框不挤压操作列。
 
-- [ ] **Step 4: 跑 Vitest 与 build**
-- [ ] **Step 5: 提交** `feat(frontend): Task4 表格复选框与选中条（pytest N passed）`
+- [x] **Step 4: 跑 Vitest 与 build**
+- [x] **Step 5: 提交** `feat(frontend): Task4 表格复选框与选中条（pytest N passed）`
 
 ### Task 5: 前端批量删除与选中导出接线
 

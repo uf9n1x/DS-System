@@ -176,11 +176,49 @@
       </div>
     </Transition>
 
+    <Transition name="selection-bar">
+      <div
+        v-if="selectedIds.size > 0"
+        class="table-view__selection-bar"
+        data-test="selection-bar"
+      >
+        <span class="table-view__selection-count" data-test="selection-count">
+          已选 {{ selectedIds.size }} 行
+        </span>
+        <button
+          type="button"
+          class="table-view__selection-btn"
+          data-test="selection-export"
+          @click="exportSelected"
+        >
+          导出选中
+        </button>
+        <button
+          v-if="canEdit"
+          type="button"
+          class="table-view__selection-btn is-danger"
+          data-test="selection-delete"
+          @click="deleteSelected"
+        >
+          批量删除
+        </button>
+        <button
+          type="button"
+          class="table-view__selection-btn"
+          data-test="selection-clear"
+          @click="clearSelection"
+        >
+          清空选择
+        </button>
+      </div>
+    </Transition>
+
     <EmptyState v-if="!store.loading && !store.rows.length && !loadError" text="暂无数据" />
     <DataTable
       v-else
       :fields="displayFields"
       :rows="store.rows"
+      :selected-ids="selectedIdList"
       :can-edit="canEdit"
       :loading="store.loading"
       :error="loadError"
@@ -191,6 +229,8 @@
       @sort="sortBy"
       @retry="load"
       @attachments="openAttachments"
+      @select-row="selectRow"
+      @select-page="selectPage"
     />
 
     <div class="table-view__pager" data-test="table-pager">
@@ -298,6 +338,10 @@ const store = useTableStore()
 const ui = useUiStore()
 const filterInputs = reactive({})
 const loadError = ref('')
+// 跨页选中集合：翻页、排序、筛选不自动清空，切换表格时清空
+const selectedIds = ref(new Set())
+// 传给 DataTable 的数组视图，避免模板直接传 Set
+const selectedIdList = computed(() => Array.from(selectedIds.value))
 const moreOpen = ref(false)
 const importError = ref(null)
 const filterOpen = ref(false)
@@ -409,6 +453,48 @@ function sortBy(name) {
   }
   store.loadRows(props.tableId)
 }
+
+/**
+ * 切换单行选中态。
+ *
+ * @param {number} id 行主键
+ * @param {boolean} checked 是否选中
+ * @returns {void}
+ */
+function selectRow(id, checked) {
+  if (checked) {
+    selectedIds.value.add(id)
+  } else {
+    selectedIds.value.delete(id)
+  }
+}
+
+/**
+ * 全选/取消当前页：只增删当前页 id，其他页已选保留。
+ *
+ * @param {boolean} checked 是否全选当前页
+ * @returns {void}
+ */
+function selectPage(checked) {
+  store.rows.forEach((row) => {
+    if (checked) {
+      selectedIds.value.add(row.id)
+    } else {
+      selectedIds.value.delete(row.id)
+    }
+  })
+}
+
+// 清空所有选中
+function clearSelection() {
+  selectedIds.value.clear()
+}
+
+// 导出选中：Task5 接入选中行导出
+function exportSelected() {}
+
+// 批量删除：Task5 接入批量删除接口
+function deleteSelected() {}
 
 // 应用筛选
 function applyFilters() {
@@ -658,6 +744,7 @@ async function removeRow(row) {
   if (!confirmed) return
   try {
     await tablesApi.deleteRow(props.tableId, row.id)
+    selectedIds.value.delete(row.id)
     await store.loadRows(props.tableId)
   } catch (error) {
     ui.toast(errorMessage(error), 'error')
@@ -968,6 +1055,7 @@ watch(() => activeFilters.value.length, () => {
 watch(() => props.tableId, (nextId, previousId) => {
   if (!nextId || nextId === previousId) return
   store.reset()
+  selectedIds.value.clear()
   filterOpen.value = false
   chipsExpanded.value = false
   Object.keys(filterInputs).forEach((key) => delete filterInputs[key])
@@ -1139,6 +1227,74 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: var(--space-3);
   min-height: 36px;
+}
+
+.table-view__selection-bar {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+
+.table-view__selection-count {
+  margin-right: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--accent-strong);
+  white-space: nowrap;
+}
+
+.table-view__selection-btn {
+  height: 36px;
+  flex: none;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+
+.table-view__selection-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.table-view__selection-btn.is-danger {
+  color: var(--danger);
+}
+
+.table-view__selection-btn.is-danger:hover {
+  border-color: var(--danger-line-strong);
+  background: var(--danger-soft);
+}
+
+.table-view__selection-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.selection-bar-enter-active,
+.selection-bar-leave-active {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+.selection-bar-enter-from,
+.selection-bar-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .table-view__import-error {
@@ -1460,7 +1616,9 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .table-filter-enter-active,
-  .table-filter-leave-active {
+  .table-filter-leave-active,
+  .selection-bar-enter-active,
+  .selection-bar-leave-active {
     transition: none;
   }
 }

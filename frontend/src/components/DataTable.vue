@@ -16,12 +16,26 @@
         <thead>
           <tr>
             <th
-              v-for="(field, index) in fields"
+              class="data-table__select-col data-table__sticky-left"
+              scope="col"
+              style="width: 44px"
+            >
+              <label class="data-table__check">
+                <input
+                  type="checkbox"
+                  aria-label="全选本页"
+                  :checked="allSelected"
+                  :indeterminate="someSelected"
+                  @change="onSelectPage"
+                />
+              </label>
+            </th>
+            <th
+              v-for="field in fields"
               :key="field.name"
               :style="columnStyle(field)"
               :class="{
                 'is-number': isNumber(field),
-                'data-table__sticky-left': index === 0,
               }"
               scope="col"
             >
@@ -46,14 +60,29 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in rows" :key="row.id" class="row-hover">
+          <tr
+            v-for="(row, rowIndex) in rows"
+            :key="row.id"
+            class="row-hover"
+            :class="{ 'is-selected': isRowSelected(row) }"
+            :aria-selected="isRowSelected(row) ? 'true' : 'false'"
+          >
+            <td class="data-table__select-col data-table__sticky-left">
+              <label class="data-table__check">
+                <input
+                  type="checkbox"
+                  :aria-label="`选择第 ${rowIndex + 1} 行`"
+                  :checked="isRowSelected(row)"
+                  @change="onSelectRow(row, $event)"
+                />
+              </label>
+            </td>
             <td
-              v-for="(field, index) in fields"
+              v-for="field in fields"
               :key="field.name"
               :data-field="field.name"
               :class="{
                 'is-number': isNumber(field),
-                'data-table__sticky-left': index === 0,
               }"
             >
               <button
@@ -114,8 +143,10 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
+
 // 数据表：吸顶表头、数字右对齐、空值统一显示破折号
-defineProps({
+const props = defineProps({
   fields: { type: Array, default: () => [] },
   rows: { type: Array, default: () => [] },
   canEdit: { type: Boolean, default: false },
@@ -123,8 +154,66 @@ defineProps({
   error: { type: String, default: '' },
   sortBy: { type: String, default: null },
   sortDir: { type: String, default: 'asc' },
+  selectedIds: { type: Array, default: () => [] },
 })
-defineEmits(['edit', 'remove', 'sort', 'retry', 'attachments'])
+const emit = defineEmits([
+  'edit',
+  'remove',
+  'sort',
+  'retry',
+  'attachments',
+  'select-row',
+  'select-page',
+])
+
+// 当前页选中集合：跨页 id 不参与本页表头状态计算
+const selectedSet = computed(() => new Set(props.selectedIds))
+
+// 当前页已选行数
+const pageSelectedCount = computed(() => (
+  props.rows.filter((row) => selectedSet.value.has(row.id)).length
+))
+
+// 当前页是否全部选中
+const allSelected = computed(() => (
+  props.rows.length > 0 && pageSelectedCount.value === props.rows.length
+))
+
+// 当前页是否处于半选状态
+const someSelected = computed(() => (
+  pageSelectedCount.value > 0 && !allSelected.value
+))
+
+/**
+ * 判断某行是否已选中。
+ *
+ * @param {object} row 行数据
+ * @returns {boolean} 是否选中
+ */
+function isRowSelected(row) {
+  return selectedSet.value.has(row.id)
+}
+
+/**
+ * 表头复选框变化：只传递当前页的全选意图，由父组件决定增删范围。
+ *
+ * @param {Event} event 复选框 change 事件
+ * @returns {void}
+ */
+function onSelectPage(event) {
+  emit('select-page', event.target.checked)
+}
+
+/**
+ * 行复选框变化：传递行 id 与勾选状态。
+ *
+ * @param {object} row 行数据
+ * @param {Event} event 复选框 change 事件
+ * @returns {void}
+ */
+function onSelectRow(row, event) {
+  emit('select-row', row.id, event.target.checked)
+}
 
 // 数字列右对齐
 function isNumber(field) {
@@ -254,6 +343,35 @@ td {
   white-space: nowrap;
 }
 
+.data-table__select-col {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  padding: 0;
+  text-align: center;
+}
+
+.data-table__check {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  cursor: pointer;
+}
+
+.data-table__check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.data-table__check input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .data-table__cell-text {
   display: inline-block;
   max-width: 240px;
@@ -307,6 +425,22 @@ tbody tr:nth-child(even) td.data-table__sticky-right {
 tbody tr:hover td.data-table__sticky-left,
 tbody tr:hover td.data-table__sticky-right {
   background: var(--paper-hover);
+}
+
+tbody tr.is-selected {
+  background: var(--accent-soft);
+}
+
+tbody tr.is-selected td,
+tbody tr.is-selected td.data-table__sticky-left,
+tbody tr.is-selected td.data-table__sticky-right {
+  background: var(--accent-soft);
+}
+
+tbody tr.is-selected:hover td,
+tbody tr.is-selected:hover td.data-table__sticky-left,
+tbody tr.is-selected:hover td.data-table__sticky-right {
+  background: var(--accent-soft);
 }
 
 tbody tr:last-child td {
