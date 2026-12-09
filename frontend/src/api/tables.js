@@ -53,7 +53,8 @@ export const tablesApi = {
   // 上传附件
   uploadAttachment: (id, rowId, fieldId, file) => {
     const form = new FormData()
-    form.append('field_id', fieldId)
+    // fieldId 为空表示默认附件槽位，由后端落 field_id=NULL
+    if (fieldId) form.append('field_id', fieldId)
     form.append('file', file)
     return client.post(`/tables/${id}/rows/${rowId}/attachments`, form)
   },

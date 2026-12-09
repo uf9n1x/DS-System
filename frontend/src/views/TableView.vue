@@ -233,10 +233,18 @@
     <RowDrawer
       :visible="editor.visible"
       :fields="editableFields"
+      :attachment-fields="attachmentFields"
       :row="editor.row"
       :saving="editor.saving"
+      :attachments="editor.attachments"
+      :can-edit="canEdit"
+      :row-saved="editor.rowSaved"
+      :uploading="editor.uploading"
       @close="editor.visible = false"
       @submit="saveRow"
+      @attachment-upload="uploadRowAttachment"
+      @attachment-remove="removeRowAttachment"
+      @attachment-download="downloadRowAttachment"
     />
 
     <AttachmentPanel
@@ -303,6 +311,10 @@ const editor = reactive({
   visible: false,
   row: null,
   saving: false,
+  // 新增行保存成功后置 true，抽屉保持打开并展开附件区
+  rowSaved: false,
+  attachments: {},
+  uploading: false,
 })
 
 const attachmentPanel = reactive({
@@ -324,6 +336,10 @@ const canEdit = computed(() =>
 const canManage = computed(() => store.meta?.permission === 'manage')
 const editableFields = computed(() =>
   (store.meta?.fields || []).filter((field) => field.field_type !== 'attachment')
+)
+// 附件字段单独传给抽屉，用于上传时选择归属
+const attachmentFields = computed(() =>
+  (store.meta?.fields || []).filter((field) => field.field_type === 'attachment')
 )
 const searchableFields = computed(() =>
   (store.meta?.fields || []).filter((field) =>
@@ -439,7 +455,92 @@ function toggleChips() {
 // 打开行编辑器
 function openEditor(row = null) {
   editor.row = row
+  editor.rowSaved = Boolean(row?.id)
+  editor.attachments = {}
   editor.visible = true
+  if (row?.id) loadRowAttachments(row.id)
+}
+
+/**
+ * 读取某行的附件并按槽位分组。
+ *
+ * 默认槽位在接口里是字符串键 default；附件字段是字段 ID 字符串。
+ *
+ * @param {number} rowId 行主键
+ * @returns {Promise<void>}
+ */
+async function loadRowAttachments(rowId) {
+  try {
+    const response = await tablesApi.attachments(props.tableId, rowId)
+    editor.attachments = response.data.attachments || {}
+  } catch (error) {
+    ui.toast(errorMessage(error, '加载附件失败'), 'error')
+  }
+}
+
+/**
+ * 在行抽屉里上传附件。
+ *
+ * @param {{file: File, fieldId: string|null}} payload 文件与槽位
+ * @returns {Promise<void>}
+ */
+async function uploadRowAttachment({ file, fieldId }) {
+  if (!editor.row?.id) return
+  editor.uploading = true
+  try {
+    await tablesApi.uploadAttachment(
+      props.tableId, editor.row.id, fieldId, file
+    )
+    await loadRowAttachments(editor.row.id)
+    await store.loadRows(props.tableId)
+    ui.toast('附件已上传', 'success')
+  } catch (error) {
+    ui.toast(errorMessage(error, '上传失败'), 'error')
+  } finally {
+    editor.uploading = false
+  }
+}
+
+/**
+ * 在行抽屉里删除附件。
+ *
+ * @param {{id: number, filename: string}} item 附件
+ * @returns {Promise<void>}
+ */
+async function removeRowAttachment(item) {
+  if (!editor.row?.id) return
+  const confirmed = await ui.confirm({
+    title: '删除附件',
+    message: `确定删除“${item.filename}”？`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!confirmed) return
+  try {
+    await tablesApi.deleteAttachment(props.tableId, editor.row.id, item.id)
+    await loadRowAttachments(editor.row.id)
+    await store.loadRows(props.tableId)
+  } catch (error) {
+    ui.toast(errorMessage(error, '删除失败'), 'error')
+  }
+}
+
+/**
+ * 在行抽屉里下载附件。
+ *
+ * @param {{id: number, filename: string}} item 附件
+ * @returns {Promise<void>}
+ */
+async function downloadRowAttachment(item) {
+  if (!editor.row?.id) return
+  try {
+    const blob = await tablesApi.downloadAttachment(
+      props.tableId, editor.row.id, item.id
+    )
+    saveBlob(blob, item.filename || 'attachment')
+  } catch (error) {
+    ui.toast(errorMessage(error, '下载失败'), 'error')
+  }
 }
 
 // 保存行（新增或更新）
@@ -451,11 +552,16 @@ async function saveRow(values) {
         values,
         version: editor.row._version,
       })
+      editor.visible = false
+      await store.loadRows(props.tableId)
     } else {
-      await tablesApi.createRow(props.tableId, values)
+      // 新增行保存后不关闭抽屉：立刻展开附件区，用户可直接上传附件
+      const response = await tablesApi.createRow(props.tableId, values)
+      editor.row = response.data.row
+      editor.rowSaved = true
+      await store.loadRows(props.tableId)
+      await loadRowAttachments(editor.row.id)
     }
-    editor.visible = false
-    await store.loadRows(props.tableId)
   } catch (error) {
     if (error.response?.status === 409) {
       conflict.visible = true

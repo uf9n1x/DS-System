@@ -76,19 +76,19 @@
 - Modify: `frontend/src/views/TableView.vue`
 - Modify: `frontend/tests/document.spec.js` 或新增 `frontend/tests/row-drawer-attachments.spec.js`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
   - 新增行：显示“保存后可添加附件”，无 file input。
   - 编辑行：显示附件列表与“上传附件”，触发 upload 事件携带槽位。
   - 只读：无上传/删除。
   - 新增行保存成功后：抽屉保持打开，附件区出现，焦点在“上传附件”。
-- [ ] **Step 2: 运行确认红灯**
-- [ ] **Step 3: 实现**
+- [x] **Step 2: 运行确认红灯**
+- [x] **Step 3: 实现**
   - `RowDrawer` 增 `attachments`、`canEdit`、`rowSaved`、`uploading`。
   - 附件区可折叠；375 档内部滚动。
   - `TableView.saveRow` 新增行成功后不关闭抽屉，改为 `rowSaved=true` 并加载附件。
   - 附件上传/删除事件由 `TableView` 处理，复用现有 API。
-- [ ] **Step 4: 跑 Vitest 与 build**
-- [ ] **Step 5: 提交**
+- [x] **Step 4: 跑 Vitest 与 build**
+- [x] **Step 5: 提交**
 
 ### Task 3: 表格入口与面板体验
 

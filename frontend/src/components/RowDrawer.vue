@@ -71,6 +71,83 @@
 
             <p v-if="errors[field.name]" class="row-field__error">{{ errors[field.name] }}</p>
           </div>
+
+          <section class="row-attachments" data-test="row-attachments">
+            <header class="row-attachments__head">
+              <h3>附件</h3>
+              <span v-if="canEdit && attachmentsReady" class="row-attachments__hint">
+                上传后立即生效
+              </span>
+            </header>
+
+            <p v-if="!attachmentsReady" class="row-attachments__tip">
+              保存后可添加附件
+            </p>
+            <template v-else>
+              <div
+                v-for="group in attachmentGroups"
+                :key="group.key"
+                class="row-attachments__group"
+              >
+                <h4>{{ group.label }}</h4>
+                <ul class="row-attachments__list">
+                  <li
+                    v-for="item in group.items"
+                    :key="item.id"
+                    class="row-attachments__item"
+                  >
+                    <span class="row-attachments__name" :title="item.filename">
+                      {{ item.filename }}
+                    </span>
+                    <span class="row-attachments__size">{{ formatSize(item.size) }}</span>
+                    <button
+                      type="button"
+                      class="row-attachments__action"
+                      @click="$emit('attachment-download', item)"
+                    >
+                      下载
+                    </button>
+                    <button
+                      v-if="canEdit"
+                      type="button"
+                      class="row-attachments__action row-attachments__action--danger"
+                      @click="$emit('attachment-remove', item)"
+                    >
+                      删除
+                    </button>
+                  </li>
+                </ul>
+                <p v-if="!group.items.length" class="row-attachments__empty">
+                  暂无附件
+                </p>
+              </div>
+
+              <div v-if="canEdit" class="row-attachments__upload">
+                <label v-if="attachmentFields.length" class="row-attachments__slot">
+                  <span>附件字段</span>
+                  <select v-model="uploadSlot" class="row-field__control">
+                    <option value="">默认附件</option>
+                    <option
+                      v-for="field in attachmentFields"
+                      :key="field.id"
+                      :value="String(field.id)"
+                    >
+                      {{ field.display_name }}
+                    </option>
+                  </select>
+                </label>
+                <label class="row-attachments__pick">
+                  {{ uploading ? '上传中…' : '上传附件' }}
+                  <input
+                    type="file"
+                    class="sr-only"
+                    :disabled="uploading"
+                    @change="onPick"
+                  />
+                </label>
+              </div>
+            </template>
+          </section>
         </div>
 
         <footer class="row-drawer__foot">
@@ -99,13 +176,22 @@ import { useUiStore } from '../store/ui'
 import { DIRTY_MESSAGE, useDirtyGuard } from '../utils/dirty'
 
 // 行编辑抽屉：必填即时校验，提交前不改动数据类型
+const emit = defineEmits([
+  'close', 'submit', 'attachment-upload', 'attachment-remove',
+  'attachment-download',
+])
+
 const props = defineProps({
   visible: { type: Boolean, default: false },
   fields: { type: Array, default: () => [] },
   row: { type: Object, default: null },
   saving: { type: Boolean, default: false },
+  attachments: { type: Object, default: () => ({}) },
+  attachmentFields: { type: Array, default: () => [] },
+  canEdit: { type: Boolean, default: false },
+  rowSaved: { type: Boolean, default: false },
+  uploading: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close', 'submit'])
 
 const values = reactive({})
 const errors = reactive({})
@@ -113,6 +199,63 @@ const drawer = ref(null)
 const dirtyGuard = useDirtyGuard('row-drawer')
 // 打开时的 values 快照，用于判断是否有未提交修改
 let snapshot = ''
+// 当前选择的附件槽位：'' 表示默认附件，其它值为附件字段 ID
+const uploadSlot = ref('')
+
+// 附件字段列表：用于上传时选择归属
+const attachmentFields = computed(() => props.attachmentFields)
+
+// 编辑已保存行默认视为已保存；新增行需父组件在保存成功后显式置 true
+const attachmentsReady = computed(() => props.rowSaved || Boolean(props.row?.id))
+
+/**
+ * 把按槽位分组的附件整理为界面分组。
+ *
+ * 有附件字段时按字段名显示；没有字段或默认槽位有文件时显示“默认附件”。
+ *
+ * @returns {Array<{key: string, label: string, items: Array}>} 分组列表
+ */
+const attachmentGroups = computed(() => {
+  const groups = []
+  const defaultItems = props.attachments?.default || []
+  if (defaultItems.length || !attachmentFields.value.length) {
+    groups.push({ key: 'default', label: '默认附件', items: defaultItems })
+  }
+  attachmentFields.value.forEach((field) => {
+    groups.push({
+      key: String(field.id),
+      label: field.display_name,
+      items: props.attachments?.[String(field.id)] || [],
+    })
+  })
+  return groups
+})
+
+/**
+ * 把字节数格式化为可读大小。
+ *
+ * @param {number} size 字节数
+ * @returns {string} 例如 2.0 KB
+ */
+function formatSize(size) {
+  const value = Number(size) || 0
+  if (value < 1024) return `${value} B`
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`
+  return `${(value / 1024 / 1024).toFixed(1)} MB`
+}
+
+/**
+ * 选择文件后把槽位与文件交给父组件上传。
+ *
+ * @param {Event} event 文件选择事件
+ * @returns {void}
+ */
+function onPick(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+  emit('attachment-upload', { file, fieldId: uploadSlot.value || null })
+  event.target.value = ''
+}
 
 // 焦点陷阱：打开聚焦首个字段，ESC 关闭并归还焦点
 useFocusTrap(drawer, computed(() => props.visible), close)
@@ -310,6 +453,135 @@ onBeforeUnmount(() => dirtyGuard.unregister())
 .row-field__error {
   font-size: 11px;
   color: var(--danger);
+}
+
+.row-attachments {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.row-attachments__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.row-attachments__head h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.row-attachments__hint,
+.row-attachments__tip {
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+.row-attachments__tip {
+  margin-top: var(--space-2);
+  padding: 10px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-sunken);
+}
+
+.row-attachments__group {
+  margin-top: var(--space-3);
+}
+
+.row-attachments__group h4 {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.row-attachments__list {
+  margin-top: var(--space-1);
+  list-style: none;
+}
+
+.row-attachments__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.row-attachments__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-attachments__size {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.row-attachments__action {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  color: var(--accent);
+}
+
+.row-attachments__action--danger {
+  color: var(--danger);
+}
+
+.row-attachments__action:focus-visible,
+.row-attachments__pick:focus-within,
+.row-attachments__slot select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.row-attachments__empty {
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+.row-attachments__upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.row-attachments__slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.row-attachments__slot select {
+  min-height: 44px;
+}
+
+.row-attachments__pick {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--accent);
+  cursor: pointer;
 }
 
 .row-drawer__foot {
