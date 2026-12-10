@@ -111,9 +111,11 @@ export async function renderDocxTo(source, container, styleContainer = null) {
  *
  * @param {Blob} blob PDF 内容
  * @param {HTMLElement} container 承载 canvas 的容器
+ * @param {{isCancelled?: () => boolean}} [options] 取消检查，切换文档时中止旧渲染
  * @returns {Promise<{pageCount: number, rendered: number, truncated: boolean, destroy: Function}>}
  */
-export async function renderPdf(blob, container) {
+export async function renderPdf(blob, container, options = {}) {
+  const isCancelled = options.isCancelled || (() => false)
   if (!blob || blob.size > PDF_MAX_BYTES) {
     throw new Error('PDF 文件超过 20MB，请下载后查看')
   }
@@ -132,8 +134,20 @@ export async function renderPdf(blob, container) {
   const dpr = Math.min(window.devicePixelRatio || 1, PDF_MAX_DPR)
   const width = container.clientWidth || 720
 
+  // 先渲染到未挂载的临时容器，全部完成后再一次性替换可视容器。
+  // 为什么：逐页 append 到可视容器时，若期间发生切换文档/版本，旧渲染不会
+  // 被取消，它会继续把后面的页追加进新文档的容器，造成页序错乱、前几页丢失
+  // （用户看到的就是"预览从第 N 页开始"）。
+  const staging = document.createElement('div')
+  staging.className = 'reader__pdf-pages'
   const canvases = []
   for (let index = 1; index <= rendered; index += 1) {
+    // 已切换文档：立即停止，别把剩余页渲染进别人的容器
+    if (isCancelled()) {
+      canvases.forEach((canvas) => canvas.remove())
+      try { await pdf.destroy() } catch (error) { /* 已销毁，忽略 */ }
+      return null
+    }
     const page = await pdf.getPage(index)
     const baseViewport = page.getViewport({ scale: 1 })
     const scale = Math.max(width / baseViewport.width, 0.2)
@@ -150,9 +164,16 @@ export async function renderPdf(blob, container) {
       viewport,
       transform: dpr === 1 ? null : [dpr, 0, 0, dpr, 0, 0],
     }).promise
-    container.appendChild(canvas)
+    staging.appendChild(canvas)
     canvases.push(canvas)
   }
+  if (isCancelled()) {
+    canvases.forEach((canvas) => canvas.remove())
+    try { await pdf.destroy() } catch (error) { /* 已销毁，忽略 */ }
+    return null
+  }
+  // 原子替换，旧渲染即使还在跑也污染不到可视容器
+  container.replaceChildren(...staging.childNodes)
 
   return {
     pageCount,

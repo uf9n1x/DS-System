@@ -280,9 +280,12 @@ async function renderPreview() {
     if (isPdfPreview.value) {
       await releasePdf()
       if (token !== renderToken || !pdfContainer.value) return
-      const handle = await renderPdf(blob, pdfContainer.value)
-      if (token !== renderToken) {
-        await handle.destroy()
+      const handle = await renderPdf(blob, pdfContainer.value, {
+        isCancelled: () => token !== renderToken,
+      })
+      // 渲染期间已切换文档：renderPdf 返回 null，交给新渲染接管
+      if (!handle || token !== renderToken) {
+        if (handle) await handle.destroy()
         return
       }
       pdfHandle = handle
@@ -546,6 +549,10 @@ watch(draft, (value) => {
 }
 
 .reader__pdf {
+  /* 不能继承 .reader__media 的 flex 居中：PDF 多页总高度远超容器，
+     flex 的 align-items:center 会把内容上下各裁掉一半，顶部几页永远
+     滚不到（表现为"预览从第 N 页开始"）。这里改为块级正常流。 */
+  display: block;
   padding: var(--space-4);
   overflow: auto;
   background: var(--paper-sunken);
