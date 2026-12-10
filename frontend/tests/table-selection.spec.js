@@ -480,6 +480,32 @@ describe('表格选中条', () => {
     wrapper.unmount()
   })
 
+  it('选中导出返回行数与选中数不一致时给出错误而不是假成功', async () => {
+    const wrapper = await mountTable()
+
+    exportBlobWithMeta.mockResolvedValue({
+      blob: new Blob(['xlsx']),
+      headers: { 'x-export-rows': '60' },
+    })
+    dataTable(wrapper).vm.$emit('select-row', 1, true)
+    dataTable(wrapper).vm.$emit('select-row', 3, true)
+    await nextTick()
+    await wrapper.get('[data-test="selection-export"]').trigger('click')
+    await flushPromises()
+
+    expect(saveBlob).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining('导出结果与选中行数不一致'),
+      'error',
+    )
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.stringContaining('已导出选中 2 行'),
+      'success',
+    )
+
+    wrapper.unmount()
+  })
+
   it('选中 ZIP 导出仍使用字符串 ids 并提示附件位置', async () => {
     const wrapper = await mountTable()
 

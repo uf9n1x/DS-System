@@ -93,8 +93,16 @@ def _parse_export_ids():
         list[int] | None: 参数不存在时返回 None；存在时返回去重后的合法 id。
 
     Raises:
-        ApiError: 参数存在但没有任何合法 id，或去重后超过上限时返回 400。
+        ApiError: 参数存在但没有任何合法 id，或去重后超过上限时返回 400；
+            使用 `ids[]` 数组形式时也返回 400（不能静默退化成整表导出）。
     """
+    # axios 默认把数组序列化成 ids[]=1&ids[]=2；若只认精确的 ids 键，
+    # 参数会被静默忽略并导出整表，用户会误以为"导出选中"失效。
+    # 这里显式拒绝，让调用方立刻发现序列化方式错误。
+    if any(key.startswith('ids[') for key in request.args.keys()):
+        raise ApiError(
+            'ids 必须使用逗号分隔形式，例如 ids=1,2,3', 400
+        )
     if 'ids' not in request.args:
         return None
 

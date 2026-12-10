@@ -147,6 +147,30 @@ def test_ids_all_invalid_returns_400(client, login, export_data, ids_value):
     assert response.status_code == 400
 
 
+@pytest.mark.parametrize('query', [
+    'ids[]=1&ids[]=2',
+    'ids%5B%5D=1&ids%5B%5D=2',
+])
+def test_ids_array_form_is_rejected_not_whole_table(
+    client, login, export_data, query
+):
+    """
+    数组形式 ids[] 必须显式 400，不能静默退化成整表导出。
+
+    历史缺陷：axios 默认把数组序列化为 `ids[]=1&ids[]=2`，路由只识别精确的
+    `ids` 键，于是忽略参数并导出全部行，用户会误以为"导出选中"失效。
+    """
+    data = export_data
+
+    response = client.get(
+        f'{_export_url(data.meta.id)}?format=xlsx&{query}',
+        headers=login(data.admin),
+    )
+
+    assert response.status_code == 400
+    assert 'ids' in response.get_json()['error']
+
+
 def test_ids_over_5000_returns_400(client, login, export_data):
     """去重后超过 5000 个 id 时返回 400。"""
     data = export_data

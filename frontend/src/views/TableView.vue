@@ -1087,6 +1087,19 @@ async function exportData(includeAttachments) {
     // Content-Type 是后端实际容器的权威信号；includeAttachments 用于兼容旧响应
     const contentType = String(headers['content-type'] || '')
     const isZip = contentType.includes('application/zip') || includeAttachments
+    // 选中态必须校验后端实际导出行数：旧后端会忽略 ids 并整表导出，
+    // 若直接保存文件并提示成功，用户会以为"导出选中"生效。
+    if (selectedCount > 0 && rows !== undefined) {
+      const exportedRows = Number(rows)
+      if (!Number.isFinite(exportedRows) || exportedRows !== selectedCount) {
+        ui.toast(
+          `导出结果与选中行数不一致（选中 ${selectedCount} 行，实际 ${rows} 行），` +
+          '请刷新页面后重试',
+          'error',
+        )
+        return
+      }
+    }
     const name = `${store.meta?.display_name || '资料表'}.${isZip ? 'zip' : 'xlsx'}`
     saveBlob(blob, name)
     if (selectedCount > 0) {
