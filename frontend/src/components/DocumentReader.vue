@@ -1,5 +1,5 @@
 <template>
-  <section class="reader">
+  <section ref="rootEl" class="reader">
     <header class="reader__head">
       <span class="reader__file">{{ version?.filename || '—' }}</span>
       <button
@@ -84,7 +84,7 @@
 
 <script setup>
 import {
-  computed, defineAsyncComponent, h, onBeforeUnmount, ref, watch,
+  computed, defineAsyncComponent, h, nextTick, onBeforeUnmount, ref, watch,
 } from 'vue'
 import { useUiStore } from '../store/ui'
 import EmptyState from './EmptyState.vue'
@@ -196,8 +196,35 @@ const pdfContainer = ref(null)
 const pdfError = ref('')
 const pdfPageCount = ref(0)
 const pdfTruncated = ref(false)
+const rootEl = ref(null)
 let pdfHandle = null
 let renderToken = 0
+
+/**
+ * 把承载预览的滚动容器复位到顶部。
+ *
+ * 为什么需要：AppLayout 的内容区是常驻的 `overflow-y-auto` 容器，切换文档时
+ * 不会重建，滚动位置会沿用上一篇。PDF 从第 1 页渲染但用户看到的是中间某页，
+ * 会被误认为"预览不是从头开始"。
+ *
+ * @returns {void}
+ */
+function resetPreviewScroll() {
+  // 预览容器自身可能就是滚动容器（PDF 的 .reader__media 有 overflow:auto），
+  // 因此从它的父级开始向上找，避免漏掉这一层。
+  const start = pdfContainer.value || docxBody.value || rootEl.value
+  if (!start) return
+  let element = start
+  while (element) {
+    const inline = element.style?.overflowY
+    const computed = window.getComputedStyle(element).overflowY
+    if (/(auto|scroll)/.test(inline || computed)) {
+      element.scrollTop = 0
+      return
+    }
+    element = element.parentElement
+  }
+}
 
 // 释放上一次 PDF 渲染的资源（规格 3.2 第 4 条：切换版本必须回收内存）
 async function releasePdf() {
@@ -285,6 +312,9 @@ watch(
 watch(
   () => [props.version?.id, props.previewUrl, isDocxPreview.value, isPdfPreview.value],
   () => {
+    // 切换文档/版本时从头展示，避免沿用上一篇的滚动位置。
+    // 等 DOM 就绪再找祖先滚动容器：immediate 首次触发时 ref 尚未挂载。
+    nextTick(resetPreviewScroll)
     renderPreview()
   },
   { immediate: true }
