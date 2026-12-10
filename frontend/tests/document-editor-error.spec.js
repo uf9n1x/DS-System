@@ -22,8 +22,10 @@ describe('DocumentReader 编辑器加载失败', () => {
     await wrapper.get('[data-action="edit"]').trigger('click')
 
     await vi.waitFor(() => {
-      expect(wrapper.text()).toContain('编辑器加载失败，请重试')
+      expect(wrapper.text()).toContain('编辑器加载失败，请刷新页面后重试')
     })
+    // chunk 404 后旧标签页必须能一键刷新恢复，而不是卡在错误占位
+    expect(wrapper.get('.reader__editor-reload').text()).toBe('刷新页面')
 
     const save = wrapper.get('[data-action="save"]')
     expect(save.attributes('disabled')).toBeDefined()

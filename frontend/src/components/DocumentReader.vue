@@ -117,7 +117,14 @@ const MarkdownEditor = defineAsyncComponent({
     render: () => h('div', {
       class: 'reader__editor-error',
       role: 'alert',
-    }, '编辑器加载失败，请重试'),
+    }, [
+      h('p', null, '编辑器加载失败，请刷新页面后重试'),
+      h('button', {
+        type: 'button',
+        class: 'reader__editor-reload',
+        onClick: () => window.location.reload(),
+      }, '刷新页面'),
+    ]),
   },
   /**
    * 编辑器 chunk 加载失败时自动重试一次，仍失败则展示空占位；
@@ -559,11 +566,33 @@ watch(draft, (value) => {
   display: flex;
   flex: 1;
   min-height: 460px;
+  flex-direction: column;
+  gap: 12px;
   align-items: center;
   justify-content: center;
   padding: 24px;
   color: var(--accent);
   font-size: var(--text-sm);
+}
+
+.reader__editor-reload {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--paper-raised);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.reader__editor-reload:hover {
+  background: var(--accent-strong);
+}
+
+.reader__editor-reload:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .reader__prose {
