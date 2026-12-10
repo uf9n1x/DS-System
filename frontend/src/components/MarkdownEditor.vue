@@ -300,11 +300,29 @@ defineExpose({ getValue })
 }
 
 .md-editor :deep(.vditor-toolbar__item .vditor-tooltipped) {
+  /* 上传按钮的 tooltipped 是 <label>，默认 display:block 会让内部 SVG
+     贴上边缘，比其它工具高 15px；统一用 flex 垂直居中。 */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   min-width: 44px;
   height: 44px;
   min-height: 44px;
   padding: 0 8px;
+}
+
+/*
+ * 上传按钮是叠加在图标上的 <input type="file">，Vditor 默认只给 25px 宽、
+ * top:0，而我们的按钮已扩到 44px 高。不同步输入框尺寸会让它只覆盖左上角，
+ * 视觉上图标比其它工具高半格。这里让它铺满整个 44px 可点击区。
+ */
+.md-editor :deep(.vditor-toolbar__item input[type="file"]) {
+  width: 100%;
+  min-width: 44px;
+  height: 44px;
+  top: 0;
+  left: 0;
 }
 
 .md-editor :deep(.vditor-toolbar__item .vditor-tooltipped:focus),
