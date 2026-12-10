@@ -51,4 +51,30 @@ describe('DocumentReader 预览滚动位置', () => {
     wrapper.unmount()
     scroll.remove()
   })
+
+  it('同一文档重新打开时也复位到顶部', async () => {
+    const { scroll, host } = mountWithScroller()
+    const wrapper = mount(DocumentReader, {
+      props: {
+        document: { id: 50, can_preview: true },
+        version: { id: 1, filename: '报告.pdf' },
+        modelValue: '',
+      },
+      attachTo: host,
+    })
+    await wrapper.vm.$nextTick()
+
+    scroll.scrollTop = 1200
+    // 同一个文档/版本再渲染一次（侧栏重复点击同一节点）
+    await wrapper.setProps({
+      document: { id: 50, can_preview: true },
+      version: { id: 1, filename: '报告.pdf' },
+    })
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(scroll.scrollTop).toBe(0)
+
+    wrapper.unmount()
+    scroll.remove()
+  })
 })

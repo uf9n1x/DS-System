@@ -29,7 +29,11 @@
         </div>
       </template>
     </div>
-    <div v-else-if="isPdfPreview" class="reader__media reader__pdf">
+    <div
+      v-else-if="isPdfPreview"
+      :key="`pdf-${document?.id}-${versionId || version?.id}`"
+      class="reader__media reader__pdf"
+    >
       <div v-if="pdfError" class="reader__fallback">
         <EmptyState :text="pdfError">
           <button type="button" class="reader__download" @click="$emit('download')">下载</button>
@@ -211,19 +215,21 @@ let renderToken = 0
  */
 function resetPreviewScroll() {
   // 预览容器自身可能就是滚动容器（PDF 的 .reader__media 有 overflow:auto），
-  // 因此从它的父级开始向上找，避免漏掉这一层。
+  // 因此从它自身开始向上找。不同窗口尺寸下真正滚动的那一层可能是
+  // .reader__media，也可能是 AppLayout 的内容区，所以必须全部复位。
   const start = pdfContainer.value || docxBody.value || rootEl.value
   if (!start) return
   let element = start
   while (element) {
     const inline = element.style?.overflowY
     const computed = window.getComputedStyle(element).overflowY
-    if (/(auto|scroll)/.test(inline || computed)) {
+    if (/(auto|scroll)/.test(inline || computed) && element.scrollTop !== 0) {
       element.scrollTop = 0
-      return
     }
     element = element.parentElement
   }
+  // 文档可能整体滚动（body/html）
+  if (window.scrollY > 0) window.scrollTo(0, 0)
 }
 
 // 释放上一次 PDF 渲染的资源（规格 3.2 第 4 条：切换版本必须回收内存）
@@ -282,6 +288,11 @@ async function renderPreview() {
       pdfHandle = handle
       pdfPageCount.value = handle.pageCount
       pdfTruncated.value = handle.truncated
+      // PDF 的多个 canvas 是逐个 append 的，浏览器滚动锚定（scroll anchoring）
+      // 会在内容增长时把视口"钉"在中间，表现为预览从第 N 页开始。
+      // 渲染完成后必须再复位一次。
+      await nextTick()
+      resetPreviewScroll()
     }
   } catch (error) {
     if (token !== renderToken) return
@@ -538,6 +549,9 @@ watch(draft, (value) => {
   padding: var(--space-4);
   overflow: auto;
   background: var(--paper-sunken);
+  /* PDF 的多个 canvas 是逐个插入的；关闭滚动锚定，避免浏览器在内容增长时
+     把视口"钉"在中间，导致预览看起来从第 N 页开始。 */
+  overflow-anchor: none;
 }
 
 .reader__pdf-pages {
@@ -545,6 +559,7 @@ watch(draft, (value) => {
   flex-direction: column;
   align-items: center;
   gap: var(--space-3);
+  overflow-anchor: none;
 }
 
 .reader__pdf-pages :deep(canvas.pdf-page) {

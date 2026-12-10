@@ -25,7 +25,7 @@
         <div class="mb-4 flex h-9 shrink-0 items-center border-b border-[var(--rule)] pb-2">
           <Breadcrumb :items="breadcrumb" />
         </div>
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div ref="contentEl" class="min-h-0 flex-1 overflow-y-auto">
           <router-view />
         </div>
       </main>
@@ -54,6 +54,7 @@ const auth = useAuthStore()
 
 const activeNodeId = computed(() => route.params.nodeId || null)
 const mobileTreeOpen = ref(false)
+const contentEl = ref(null)
 
 // 根据当前树与路由生成面包屑
 const breadcrumb = computed(() => {
@@ -119,6 +120,9 @@ watch(() => route.fullPath, () => {
 
 // 打开节点：分类/表/文档分别跳转
 function openNode(node) {
+  // 点击当前已打开的同一节点时路由不会变化，组件也不会重新挂载，
+  // 预览区会保留上一次的滚动位置。这里主动把内容区滚回顶部。
+  resetContentScroll()
   if (node.node_type === 'category') {
     router.push({ name: 'category', params: { nodeId: node.id } })
   } else if (node.node_type === 'table') {
@@ -134,6 +138,19 @@ function openNode(node) {
     }
     router.push({ name: 'document', params: { documentId: node.document_id } })
   }
+}
+
+/**
+ * 把主内容区的滚动容器复位到顶部。
+ *
+ * @returns {void}
+ */
+function resetContentScroll() {
+  if (contentEl.value) contentEl.value.scrollTop = 0
+  // PDF/docx 预览自带滚动层，也要一并复位
+  document
+    .querySelectorAll('.reader__pdf, .reader__docx, .reader__text')
+    .forEach((element) => { element.scrollTop = 0 })
 }
 
 // 受限节点申请访问
