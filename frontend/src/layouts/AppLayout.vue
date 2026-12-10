@@ -34,7 +34,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TopBar from '../components/TopBar.vue'
 import SideTree from '../components/SideTree.vue'
@@ -120,9 +120,6 @@ watch(() => route.fullPath, () => {
 
 // 打开节点：分类/表/文档分别跳转
 function openNode(node) {
-  // 点击当前已打开的同一节点时路由不会变化，组件也不会重新挂载，
-  // 预览区会保留上一次的滚动位置。这里主动把内容区滚回顶部。
-  resetContentScroll()
   if (node.node_type === 'category') {
     router.push({ name: 'category', params: { nodeId: node.id } })
   } else if (node.node_type === 'table') {
@@ -138,10 +135,13 @@ function openNode(node) {
     }
     router.push({ name: 'document', params: { documentId: node.document_id } })
   }
+  // 点击当前已打开的同一节点时路由不会变化，组件也不会重新挂载，
+  // 预览区会保留上一次的滚动位置。push 之后再复位，并补一帧兜底。
+  resetContentScrollSoon()
 }
 
 /**
- * 把主内容区的滚动容器复位到顶部。
+ * 在路由切换后把主内容区与预览区复位到顶部。
  *
  * @returns {void}
  */
@@ -151,6 +151,18 @@ function resetContentScroll() {
   document
     .querySelectorAll('.reader__pdf, .reader__docx, .reader__text')
     .forEach((element) => { element.scrollTop = 0 })
+}
+
+/**
+ * 路由更新后再复位滚动，覆盖"重复点击同一节点"与异步渲染两种时序。
+ *
+ * @returns {void}
+ */
+function resetContentScrollSoon() {
+  nextTick(() => {
+    resetContentScroll()
+    window.setTimeout(resetContentScroll, 120)
+  })
 }
 
 // 受限节点申请访问
